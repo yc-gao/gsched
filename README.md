@@ -2,4 +2,5 @@
 
 deps:
 - gflags
+- glog
 
