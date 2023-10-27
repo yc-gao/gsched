@@ -58,7 +58,7 @@ inline int DoBind(const std::string &cpus) {
         CPU_SET(std::stoi(bg[0].Str()), &cpuset);
       } else if (bg.size() == 2) {
         for (int beg = std::stoi(bg[0].Str()), end = std::stoi(bg[1].Str());
-             beg < end; beg++) {
+             beg <= end; beg++) {
           CPU_SET(beg, &cpuset);
         }
       } else {
