@@ -1,9 +1,39 @@
 {
     "name": "hello",
-    "nodes": {},
-    "depends": {},
     "resources": {
-        "all": {},
-        "node0": {}
+        "cpuset0": [
+            0,
+            1,
+            2,
+            3
+        ],
+        "gpuset0": [
+            0
+        ],
+        "mutex0": {}
+    },
+    "nodes": {
+        "node0": {
+            "library": "",
+            "delay": "",
+            "wcet": "",
+            "parameters": {}
+        },
+        "node1": {
+            "library": "",
+            "delay": "",
+            "wcet": "",
+            "parameters": {}
+        }
+    },
+    "depends": {
+        "node1": [
+            "node0"
+        ]
+    },
+    "mappings": {
+        "node0": [
+            "cpuset0"
+        ]
     }
 }
