@@ -1,4 +1,5 @@
 #pragma once
+#include "utils.h"
 #include "Scheduler.h"
 #include "AppConfig.h"
 #include "logging.h"
