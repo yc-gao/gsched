@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "AppConfig.h"
+#include "Process.h"
 
 namespace gsched {
 
@@ -55,9 +56,33 @@ public:
 
 } // namespace
 
+class SchedulerClient {
+public:
+  SchedulerClient(const std::string &server, const std::string &node) {}
+  bool Running() const { return true; }
+
+  void Stop() {}
+  int Run() { return 0; }
+};
+
+class SchedulerServer {
+  asio::io_context io_;
+  asio::local::stream_protocol::acceptor acceptor_;
+
+public:
+  SchedulerServer(const std::string &endpoint) : acceptor_(io_, endpoint) {}
+
+  int Run() {
+    io_.run();
+    return 0;
+  }
+
+  void Stop() {}
+};
+
 class Scheduler {
   const AppConfig &cfg_;
-  uds_server<asio::local::stream_protocol> server_;
+  SchedulerServer server_;
 
 public:
   Scheduler(const AppConfig &cfg) : cfg_(cfg), server_("/tmp/scheduler.sock") {
@@ -67,9 +92,8 @@ public:
 
   bool LaunchNodes() {
     for (auto &&node : cfg_.Nodes()) {
-      // TODO: start process using :
-      // "gsched_loader --scheduler /tmp/scheduler.sock --name node0 --library
-      // libnode0.so"
+      Process::Create("gsched_loader", "--scheduler", "tmp/scheduler.sock",
+                      "--name", node.Name(), "--library", node.Library());
     }
     return true;
   }

@@ -3,6 +3,7 @@
 #include "Scheduler.h"
 #include "AppConfig.h"
 #include "logging.h"
+#include "Component.h"
 
 namespace gsched {
 

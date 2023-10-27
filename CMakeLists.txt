@@ -3,9 +3,10 @@ project(gsched VERSION 0.0.1)
 
 add_subdirectory(3rdparty)
 
-add_library(gsched INTERFACE)
-target_include_directories(gsched INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(gsched INTERFACE glog nlohmann_json::nlohmann_json pthread)
+file(GLOB_RECURSE SRCS gsched/*.cc)
+add_library(gsched SHARED ${SRCS})
+target_include_directories(gsched PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(gsched PUBLIC glog nlohmann_json::nlohmann_json pthread dl)
 
 add_subdirectory(tools)
 
