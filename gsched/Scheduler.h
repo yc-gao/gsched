@@ -43,7 +43,7 @@ public:
       : acceptor_(io_, std::move(endpoint)) {}
 
   void Stop() {}
-  int Run() {}
+  int Run() { return 0; }
 
   void Start() {
     // auto conn = uds_connection<T>::Create(io_);
