@@ -10,11 +10,35 @@
 
 namespace gsched {
 
+namespace {
+
+struct Packet {
+  enum { CONNECT, DISCONNECT, REQUEST, REPORT } type;
+  union {
+    char identity[128]; // for CONNECT
+  };
+};
+
+} // namespace
+
 class SchedulerClient {
+  using Protocol = asio::local::stream_protocol;
   asio::io_context ctx_;
+  Protocol::socket socket_;
+
+  std::string server_;
+  std::vector<char> wbuf_;
 
 public:
-  SchedulerClient(const std::string &server, const std::string &node) {}
+  SchedulerClient(const std::string &server, const std::string &node)
+      : server_(server), socket_(ctx_) {
+    Start();
+  }
+
+  void Start() {
+    // TODO
+  }
+
   void Shutdown() { ctx_.stop(); }
   void Run() { ctx_.run(); }
 };
@@ -23,13 +47,6 @@ class SchedulerServer {
   using Protocol = asio::local::stream_protocol;
   class ClientProxy : public std::enable_shared_from_this<ClientProxy> {
     using Pointer = std::shared_ptr<ClientProxy>;
-
-    struct Packet {
-      enum { CONNECT, DISCONNECT, REQUEST, REPORT } type;
-      union {
-        char identity[128]; // for CONNECT
-      };
-    };
 
     asio::io_context &ctx_;
     Protocol::socket socket_;
