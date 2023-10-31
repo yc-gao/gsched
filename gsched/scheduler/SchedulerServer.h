@@ -7,6 +7,7 @@
 
 #include "common.h"
 #include "gsched/AppConfig.h"
+#include "gsched/Process.h"
 #include "gsched/logging.h"
 
 namespace gsched {
@@ -183,7 +184,17 @@ public:
   }
 
   void Shutdown() { ctx_.stop(); }
-  void Run() { ctx_.run(); }
+  void Run() {
+    std::vector<Process> sub_processes;
+    auto &&nodes = app_cfg_.Nodes();
+    std::transform(nodes.begin(), nodes.end(),
+                   std::back_inserter(sub_processes), [](auto &&node) {
+                     return Process::Create(
+                         "gsched_loader", "--name", node.Name(), "--library",
+                         node.Library(), "--scheduler", "/tmp/scheduler.sock");
+                   });
+    ctx_.run();
+  }
 };
 
 } // namespace gsched
