@@ -141,7 +141,7 @@ public:
           json::iterator it = runnable.begin();
           Pass &pass = e.passes_[it.key()];
 
-          auto &resources = it.value()["ResourceType"];
+          auto &resources = it.value()["Resources"];
           for (int r = 0; r < resources.size(); r++) {
             if (resources[r] == "CPU") {
               pass.resources_.push_back(ResourceType::CPU);
