@@ -21,7 +21,7 @@ class ClientProxy : public std::enable_shared_from_this<ClientProxy<Protocol>> {
   std::vector<std::size_t> buf_;
 
   std::function<void(Pointer)> failure_callback_;
-  std::function<bool(Pointer)> conn_callback_;
+  std::function<bool(Pointer, std::string)> conn_callback_;
   std::function<void(Pointer)> disconn_callback_;
 
 public:
@@ -76,7 +76,7 @@ public:
   void OnFailure(std::function<void(Pointer)> func) {
     failure_callback_ = std::move(func);
   }
-  void OnConnect(std::function<bool(Pointer)> func) {
+  void OnConnect(std::function<bool(Pointer, std::string)> func) {
     conn_callback_ = std::move(func);
   }
   void OnDisconnect(std::function<void(Pointer)> func) {
@@ -96,7 +96,9 @@ public:
     Packet::ConnectRequest *packet =
         reinterpret_cast<Packet::ConnectRequest *>(buf);
 
-    if (!conn_callback_ || conn_callback_(this->shared_from_this())) {
+    if (!conn_callback_ ||
+        conn_callback_(this->shared_from_this(),
+                       std::string(packet->identity, packet->size))) {
       buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
       Packet::make_response(buf_.size(), buf_.data(),
                             Packet::PacketType::CONNECT, 0);
@@ -161,8 +163,9 @@ public:
       client->OnFailure([this](std::shared_ptr<ClientProxy<Protocol>> client) {
         HandleFailure(client);
       });
-      client->OnConnect([this](std::shared_ptr<ClientProxy<Protocol>> client) {
-        return HandleConnect(std::move(client));
+      client->OnConnect([this](std::shared_ptr<ClientProxy<Protocol>> client,
+                               std::string node) {
+        return HandleConnect(std::move(client), std::move(node));
       });
       client->OnDisconnect(
           [this](std::shared_ptr<ClientProxy<Protocol>> client) {
@@ -177,7 +180,8 @@ public:
     // TODO
   }
 
-  bool HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
+  bool HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client,
+                     std::string node) {
     return true;
   }
 
