@@ -48,6 +48,15 @@ public:
   static ComponentFactory &Instance();
 };
 
+template <typename C> class ComponentRegistry {
+  C comp;
+
+public:
+  ComponentRegistry(const std::string &name) {
+    ComponentFactory::Instance().RegisterComponent(name, &comp);
+  }
+};
+
 } // namespace gsched
 
 #define _CAT(a, b) a##b
@@ -55,12 +64,5 @@ public:
 
 #define DEFINE_COMPONENT(name, cls)                                            \
   namespace {                                                                  \
-  class CAT(ComponentRegistry, __COUNTER__) {                                  \
-  public:                                                                      \
-    CAT(ComponentRegistry, __COUNTER__)() {                                    \
-      static cls comp;                                                         \
-      ::gsched::ComponentFactory::Instance().RegisterComponent(name, &comp);   \
-    }                                                                          \
-  };                                                                           \
-  static CAT(ComponentRegistry, __COUNTER__) CAT(g_comp, __COUNTER__);         \
+  static ::gsched::ComponentRegistry<cls> CAT(g_comp_, __COUNTER__)(name);     \
   }

@@ -13,14 +13,8 @@
         "mutex0": {}
     },
     "nodes": {
-        "node0": {
-            "library": "",
-            "delay": "",
-            "wcet": "",
-            "parameters": {}
-        },
-        "node1": {
-            "library": "",
+        "hello": {
+            "library": "libhello_comp.so",
             "delay": "",
             "wcet": "",
             "parameters": {}

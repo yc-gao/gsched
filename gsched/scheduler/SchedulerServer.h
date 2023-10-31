@@ -31,29 +31,31 @@ public:
   void Start() {
     buf_.resize(sizeof(Packet::Header));
     asio::async_read(
-        socket_, asio::buffer(buf_), asio::transfer_all(),
+        socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
         [this, self = this->shared_from_this()](const asio::error_code &error,
                                                 std::size_t bytes_transferred) {
           if (error || bytes_transferred != buf_.size()) {
-            LOG(WARNING) << "recv error: " << error.message();
+            LOG(WARNING) << "recv error, msg: " << error.message()
+                         << ", bytes_transferred: " << bytes_transferred
+                         << ", bytes_required: " << buf_.size();
             OnFailure();
             return;
           }
           Packet::Header header =
               *reinterpret_cast<Packet::Header *>(buf_.data());
           buf_.resize(header.size);
-          asio::async_read(socket_, asio::buffer(buf_), asio::transfer_all(),
-                           [this, header, self = this->shared_from_this()](
-                               const asio::error_code &error,
-                               std::size_t bytes_transferred) {
-                             if (error || bytes_transferred != buf_.size()) {
-                               LOG(WARNING)
-                                   << "recv error: " << error.message();
-                               OnFailure();
-                               return;
-                             }
-                             OnPacket(header, buf_.data());
-                           });
+          asio::async_read(
+              socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
+              [this, header,
+               self = this->shared_from_this()](const asio::error_code &error,
+                                                std::size_t bytes_transferred) {
+                if (error || bytes_transferred != buf_.size()) {
+                  LOG(WARNING) << "recv error: " << error.message();
+                  OnFailure();
+                  return;
+                }
+                OnPacket(header, buf_.data());
+              });
         });
   }
 
@@ -93,12 +95,13 @@ public:
     }
     Packet::ConnectRequest *packet =
         reinterpret_cast<Packet::ConnectRequest *>(buf);
+
     if (!conn_callback_ || conn_callback_(this->shared_from_this())) {
       buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
       Packet::make_response(buf_.size(), buf_.data(),
                             Packet::PacketType::CONNECT, 0);
       asio::async_write(
-          socket_, asio::buffer(buf_), asio::transfer_all(),
+          socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
           [this, self = this->shared_from_this()](
               const asio::error_code &ec, std::size_t bytes_transferred) {
             if (ec || bytes_transferred != buf_.size()) {
@@ -114,7 +117,7 @@ public:
     Packet::make_response(buf_.size(), buf_.data(),
                           Packet::PacketType::DISCONNECT, 0);
     asio::async_write(
-        socket_, asio::buffer(buf_), asio::transfer_all(),
+        socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t bytes_transferred) {
           if (ec || bytes_transferred != buf_.size()) {

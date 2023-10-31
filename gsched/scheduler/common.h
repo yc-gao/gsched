@@ -27,9 +27,11 @@ struct Packet {
 
   static void make_connect(std::size_t size, void *buf,
                            const std::string &identity) {
-    CHECK(size >= sizeof(Header) + sizeof(ConnectRequest) &&
-          sizeof(ConnectRequest::identity) <= identity.size())
-        << "make connect packet failed";
+    CHECK(size >= (sizeof(Header) + sizeof(ConnectRequest)) &&
+          sizeof(ConnectRequest::identity) >= identity.size())
+        << "make connect packet failed, size: " << size
+        << ", needed: " << (sizeof(Header) + sizeof(ConnectRequest))
+        << ", identity size: " << identity.size();
     Header *header = reinterpret_cast<Header *>(buf);
     header->type = PacketType::CONNECT;
     header->size = size - sizeof(*header);

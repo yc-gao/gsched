@@ -50,7 +50,7 @@ public:
     Packet::make_connect(buf_.size(), buf_.data(), identity_);
 
     asio::async_write(
-        socket_, asio::buffer(buf_), asio::transfer_all(),
+        socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t bytes_transferred) {
           if (ec || bytes_transferred != buf_.size()) {
@@ -59,7 +59,7 @@ public:
           }
           buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
           asio::async_read(
-              socket_, asio::buffer(buf_), asio::transfer_all(),
+              socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
               [this, self = this->shared_from_this()](
                   const asio::error_code &ec, std::size_t bytes_transferred) {
                 if (ec || bytes_transferred != buf_.size()) {
@@ -85,7 +85,7 @@ public:
   void DoReading() {
     buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
     asio::async_read(
-        socket_, asio::buffer(buf_), asio::transfer_all(),
+        socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t bytes_transferred) {
           if (ec || bytes_transferred != buf_.size()) {
