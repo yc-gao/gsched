@@ -7,6 +7,7 @@
 
 #include "common.h"
 #include "gsched/AppConfig.h"
+#include "gsched/Component.h"
 #include "gsched/logging.h"
 
 namespace gsched {
@@ -18,7 +19,7 @@ class SchedulerClient {
     using Pointer = std::shared_ptr<ServerProxy>;
 
     asio::io_context &ctx_;
-    Protocol::socket &socket_;
+    Protocol::socket socket_;
     Protocol::endpoint endpoint_;
 
     std::function<void(Pointer)> failure_callback_;
@@ -29,10 +30,9 @@ class SchedulerClient {
     std::vector<char> buf_;
 
   public:
-    ServerProxy(asio::io_context &ctx, Protocol::socket &socket,
-                const Protocol::endpoint &endpoint, const std::string &identity)
-        : ctx_(ctx), socket_(socket), endpoint_(endpoint), identity_(identity) {
-    }
+    ServerProxy(asio::io_context &ctx, const Protocol::endpoint &endpoint,
+                const std::string &identity)
+        : ctx_(ctx), socket_(ctx_), endpoint_(endpoint), identity_(identity) {}
 
     void Start() {
       socket_.async_connect(endpoint_, [this, self = this->shared_from_this()](
@@ -126,28 +126,30 @@ class SchedulerClient {
       }
     }
 
-    static Pointer Create(asio::io_context &ctx, Protocol::socket &socket,
+    static Pointer Create(asio::io_context &ctx,
                           const Protocol::endpoint &endpoint,
                           const std::string &identity) {
-      return Pointer(new ServerProxy(ctx, socket, endpoint, identity));
+      return Pointer(new ServerProxy(ctx, endpoint, identity));
     }
   };
 
   asio::io_context ctx_;
-  Protocol::socket socket_;
+  bool shutdown_{false};
 
   std::string server_;
   std::string node_;
-  std::vector<char> wbuf_;
+  Component *comp_;
 
 public:
   SchedulerClient(const std::string &server, const std::string &node)
-      : server_(server), node_(node), socket_(ctx_) {
+      : server_(server), node_(node),
+        comp_(ComponentFactory::Instance().GetComponent(node_)) {
+    CHECK(!comp_) << "undefined component: " << node_;
     Start();
   }
 
   void Start() {
-    auto proxy = ServerProxy::Create(ctx_, socket_, server_, node_);
+    auto proxy = ServerProxy::Create(ctx_, server_, node_);
     proxy->OnFailure([this](auto proxy) { HandleFailure(std::move(proxy)); });
     proxy->OnConnect(
         [this](auto proxy) { return HandleConnect(std::move(proxy)); });
@@ -155,19 +157,26 @@ public:
   }
 
   void HandleFailure(std::shared_ptr<ServerProxy> proxy) {
-    // TODO deal with failure
+    if (!shutdown_) {
+      Start();
+    }
   }
   bool HandleConnect(std::shared_ptr<ServerProxy> proxy) {
+    if (shutdown_) {
+      return false;
+    }
     proxy->OnResponse(
         [this](auto proxy) { return HandleResp(std::move(proxy)); });
     return true;
   }
   bool HandleResp(std::shared_ptr<ServerProxy> proxy) {
-    // TODO
-    return false;
+    if (shutdown_) {
+      return false;
+    }
+    return true;
   }
 
-  void Shutdown() { ctx_.stop(); }
+  void Shutdown() { shutdown_ = true; }
   void Run() { ctx_.run(); }
 };
 

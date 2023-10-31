@@ -6,7 +6,10 @@
 
 namespace gsched {
 
-class Component {};
+class Component {
+public:
+  virtual void RunOnce() = 0;
+};
 
 class ComponentFactory {
   std::unordered_map<std::string, void *> libraries_;
