@@ -1,0 +1,681 @@
+{
+  "Version": "3.0.0",
+  "standardSchedule": {
+    "Clients": [
+      {
+        "process0": {
+          "Epochs": [
+            {
+              "ato.epoch10_perception": {
+                "Runnables": [
+                  {
+                    "process0_ssm_pass_0": {
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "100.00 ns"
+                    }
+                  },
+                  {
+                    "top_input10Node_pass_0": {
+                      "Dependencies": [
+                        "process0.process0_ssm_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  },
+                  {
+                    "top_input10Node_pass_1": {
+                      "Dependencies": [
+                        "process0.process0_ssm_pass_0",
+                        "process0.top_input10Node_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "10.00 ms"
+                    }
+                  },
+                  {
+                    "top_input10Node_pass_2": {
+                      "Dependencies": [
+                        "process0.process0_ssm_pass_0",
+                        "process0.top_input10Node_pass_1"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "Resources": {},
+          "SOC": "TegraA"
+        }
+      },
+      {
+        "process1": {
+          "Epochs": [
+            {
+              "ato.epoch10_perception": {
+                "Runnables": [
+                  {
+                    "process1_ssm_pass_0": {
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "100.00 ns"
+                    }
+                  },
+                  {
+                    "top_perceptionNode_pass_0": {
+                      "Dependencies": [
+                        "process0.top_input10Node_pass_2",
+                        "process1.process1_ssm_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  },
+                  {
+                    "top_perceptionNode_pass_1": {
+                      "Dependencies": [
+                        "process1.process1_ssm_pass_0",
+                        "process1.top_perceptionNode_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "100.00 ms"
+                    }
+                  },
+                  {
+                    "top_perceptionNode_pass_2": {
+                      "Dependencies": [
+                        "process1.process1_ssm_pass_0",
+                        "process1.top_perceptionNode_pass_1"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "Resources": {},
+          "SOC": "TegraA"
+        }
+      },
+      {
+        "process2": {
+          "Epochs": [
+            {
+              "ato.epoch10_planning": {
+                "Runnables": [
+                  {
+                    "process2_ssm_pass_0": {
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "100.00 ns"
+                    }
+                  },
+                  {
+                    "top_percep_aebNode_pass_0": {
+                      "Dependencies": [
+                        "process2.process2_ssm_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  },
+                  {
+                    "top_percep_aebNode_pass_1": {
+                      "Dependencies": [
+                        "process2.process2_ssm_pass_0",
+                        "process2.top_percep_aebNode_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "10.00 ms"
+                    }
+                  },
+                  {
+                    "top_percep_aebNode_pass_2": {
+                      "Dependencies": [
+                        "process2.process2_ssm_pass_0",
+                        "process2.top_percep_aebNode_pass_1"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "Resources": {},
+          "SOC": "TegraA"
+        }
+      },
+      {
+        "process3": {
+          "Epochs": [
+            {
+              "ato.epoch10_planning": {
+                "Runnables": [
+                  {
+                    "process3_ssm_pass_0": {
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "100.00 ns"
+                    }
+                  },
+                  {
+                    "top_output10Node_pass_0": {
+                      "Dependencies": [
+                        "process2.top_percep_aebNode_pass_2",
+                        "process3.process3_ssm_pass_0",
+                        "process8.top_planningNode_pass_2"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  },
+                  {
+                    "top_output10Node_pass_1": {
+                      "Dependencies": [
+                        "process3.process3_ssm_pass_0",
+                        "process3.top_output10Node_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "10.00 ms"
+                    }
+                  },
+                  {
+                    "top_output10Node_pass_2": {
+                      "Dependencies": [
+                        "process3.process3_ssm_pass_0",
+                        "process3.top_output10Node_pass_1"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "Resources": {},
+          "SOC": "TegraA"
+        }
+      },
+      {
+        "process4": {
+          "Epochs": [
+            {
+              "ctl.epoch50_aeb": {
+                "Runnables": [
+                  {
+                    "process4_ssm_pass_0": {
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "100.00 ns"
+                    }
+                  },
+                  {
+                    "top_input50Node_pass_0": {
+                      "Dependencies": [
+                        "process4.process4_ssm_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  },
+                  {
+                    "top_input50Node_pass_1": {
+                      "Dependencies": [
+                        "process4.process4_ssm_pass_0",
+                        "process4.top_input50Node_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "10.00 ms"
+                    }
+                  },
+                  {
+                    "top_input50Node_pass_2": {
+                      "Dependencies": [
+                        "process4.process4_ssm_pass_0",
+                        "process4.top_input50Node_pass_1"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "Resources": {},
+          "SOC": "TegraA"
+        }
+      },
+      {
+        "process5": {
+          "Epochs": [
+            {
+              "ctl.epoch50_aeb": {
+                "Runnables": [
+                  {
+                    "process5_ssm_pass_0": {
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "100.00 ns"
+                    }
+                  },
+                  {
+                    "top_aebNode_pass_0": {
+                      "Dependencies": [
+                        "process4.top_input50Node_pass_2",
+                        "process5.process5_ssm_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  },
+                  {
+                    "top_aebNode_pass_1": {
+                      "Dependencies": [
+                        "process5.process5_ssm_pass_0",
+                        "process5.top_aebNode_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "10.00 ms"
+                    }
+                  },
+                  {
+                    "top_aebNode_pass_2": {
+                      "Dependencies": [
+                        "process5.process5_ssm_pass_0",
+                        "process5.top_aebNode_pass_1"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "Resources": {},
+          "SOC": "TegraA"
+        }
+      },
+      {
+        "process6": {
+          "Epochs": [
+            {
+              "ctl.epoch50_control": {
+                "Runnables": [
+                  {
+                    "process6_ssm_pass_0": {
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "100.00 ns"
+                    }
+                  },
+                  {
+                    "top_output50Node_pass_0": {
+                      "Dependencies": [
+                        "process6.process6_ssm_pass_0",
+                        "process7.top_controlNode_pass_2"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  },
+                  {
+                    "top_output50Node_pass_1": {
+                      "Dependencies": [
+                        "process6.process6_ssm_pass_0",
+                        "process6.top_output50Node_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "10.00 ms"
+                    }
+                  },
+                  {
+                    "top_output50Node_pass_2": {
+                      "Dependencies": [
+                        "process6.process6_ssm_pass_0",
+                        "process6.top_output50Node_pass_1"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "Resources": {},
+          "SOC": "TegraA"
+        }
+      },
+      {
+        "process7": {
+          "Epochs": [
+            {
+              "ctl.epoch50_control": {
+                "Runnables": [
+                  {
+                    "process7_ssm_pass_0": {
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "100.00 ns"
+                    }
+                  },
+                  {
+                    "top_controlNode_pass_0": {
+                      "Dependencies": [
+                        "process7.process7_ssm_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  },
+                  {
+                    "top_controlNode_pass_1": {
+                      "Dependencies": [
+                        "process7.process7_ssm_pass_0",
+                        "process7.top_controlNode_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "20.00 ms"
+                    }
+                  },
+                  {
+                    "top_controlNode_pass_2": {
+                      "Dependencies": [
+                        "process7.process7_ssm_pass_0",
+                        "process7.top_controlNode_pass_1"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "Resources": {},
+          "SOC": "TegraA"
+        }
+      },
+      {
+        "process8": {
+          "Epochs": [
+            {
+              "ato.epoch10_planning": {
+                "Runnables": [
+                  {
+                    "process8_ssm_pass_0": {
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "100.00 ns"
+                    }
+                  },
+                  {
+                    "top_planningNode_pass_0": {
+                      "Dependencies": [
+                        "process1.top_perceptionNode_pass_2",
+                        "process8.process8_ssm_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  },
+                  {
+                    "top_planningNode_pass_1": {
+                      "Dependencies": [
+                        "process8.process8_ssm_pass_0",
+                        "process8.top_planningNode_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "100.00 ms"
+                    }
+                  },
+                  {
+                    "top_planningNode_pass_2": {
+                      "Dependencies": [
+                        "process8.process8_ssm_pass_0",
+                        "process8.top_planningNode_pass_1"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "Resources": {},
+          "SOC": "TegraA"
+        }
+      },
+      {
+        "process9": {
+          "Epochs": [
+            {
+              "ato.epoch10_perception": {
+                "Runnables": [
+                  {
+                    "process9_ssm_pass_0": {
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "100.00 ns"
+                    }
+                  },
+                  {
+                    "top_map_engineNode_pass_0": {
+                      "Dependencies": [
+                        "process0.top_input10Node_pass_2",
+                        "process1.top_perceptionNode_pass_2",
+                        "process9.process9_ssm_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  },
+                  {
+                    "top_map_engineNode_pass_1": {
+                      "Dependencies": [
+                        "process9.process9_ssm_pass_0",
+                        "process9.top_map_engineNode_pass_0"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "10.00 ms"
+                    }
+                  },
+                  {
+                    "top_map_engineNode_pass_2": {
+                      "Dependencies": [
+                        "process9.process9_ssm_pass_0",
+                        "process9.top_map_engineNode_pass_1"
+                      ],
+                      "Resources": [
+                        "CPU"
+                      ],
+                      "WCET": "1.00 us"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "Resources": {},
+          "SOC": "TegraA"
+        }
+      }
+    ],
+    "Hyperepochs": [
+      {
+        "ato": {
+          "Epochs": [
+            {
+              "epoch10_perception": {
+                "Frames": 1,
+                "Period": "100.00 ms"
+              }
+            },
+            {
+              "epoch10_planning": {
+                "Frames": 1,
+                "Period": "100.00 ms"
+              }
+            }
+          ],
+          "Identifier": 0,
+          "Period": "100.00 ms",
+          "Resources": [
+            "TegraA.CPU0",
+            "TegraA.CPU1",
+            "TegraA.CPU2",
+            "TegraA.CPU3",
+            "TegraA.CPU4",
+            "TegraA.dGPU"
+          ]
+        }
+      },
+      {
+        "ctl": {
+          "Epochs": [
+            {
+              "epoch50_aeb": {
+                "Frames": 5,
+                "Period": "20.00 ms"
+              }
+            },
+            {
+              "epoch50_control": {
+                "Frames": 5,
+                "Period": "20.00 ms"
+              }
+            }
+          ],
+          "Identifier": 1,
+          "Period": "100.00 ms",
+          "Resources": [
+            "TegraA.CPU10",
+            "TegraA.CPU11",
+            "TegraA.CPU12",
+            "TegraA.CPU5",
+            "TegraA.CPU6",
+            "TegraA.CPU7",
+            "TegraA.CPU8",
+            "TegraA.CPU9"
+          ]
+        }
+      }
+    ],
+    "Identifier": 0,
+    "SOC": [
+      {
+        "TegraA": {
+          "Resources": {
+            "CPU": [
+              "CPU0",
+              "CPU1",
+              "CPU10",
+              "CPU11",
+              "CPU12",
+              "CPU2",
+              "CPU3",
+              "CPU4",
+              "CPU5",
+              "CPU6",
+              "CPU7",
+              "CPU8",
+              "CPU9"
+            ],
+            "GPU": [
+              "dGPU"
+            ]
+          }
+        }
+      },
+      {
+        "TegraB": {
+          "Resources": {
+            "CPU": [
+              "CPU0"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}
