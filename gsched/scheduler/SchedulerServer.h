@@ -103,8 +103,6 @@ class SchedulerServer {
         LOG(WARNING) << "broken packet";
         return;
       }
-      // TODO: do something with packet
-      // 1. get endpoint name...
       buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
       Packet::make_response(buf_.size(), buf_.data(), 0);
 

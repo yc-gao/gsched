@@ -122,7 +122,6 @@ class SchedulerClient {
     }
     void OnResponse(const Packet::Response &resp) {
       if (resp_callback_ && resp_callback_(this->shared_from_this())) {
-        // TODO: do something with resp
         DoRunning();
       }
     }
@@ -161,16 +160,11 @@ public:
   bool HandleConnect(std::shared_ptr<ServerProxy> proxy) {
     proxy->OnResponse(
         [this](auto proxy) { return HandleResp(std::move(proxy)); });
-    proxy->OnDisconnect(
-        [this](auto proxy) { HandleDisconnect(std::move(proxy)); });
     return true;
   }
   bool HandleResp(std::shared_ptr<ServerProxy> proxy) {
     // TODO
     return false;
-  }
-  void HandleDisconnect(std::shared_ptr<ServerProxy> proxy) {
-    // TODO
   }
 
   void Shutdown() { ctx_.stop(); }
