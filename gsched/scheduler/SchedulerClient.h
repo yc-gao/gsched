@@ -22,7 +22,7 @@ class ServerProxy : public std::enable_shared_from_this<ServerProxy<Protocol>> {
 
   std::function<void(Pointer)> failure_callback_;
   std::function<bool(Pointer)> conn_callback_;
-  std::function<bool(Pointer)> resp_callback_;
+  std::function<void(Pointer)> disconn_callback_;
 
   std::string identity_;
   std::vector<char> buf_;
@@ -82,7 +82,7 @@ public:
         });
   }
 
-  void DoRunning() {
+  void DoReading() {
     buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
     asio::async_read(
         socket_, asio::buffer(buf_), asio::transfer_all(),
@@ -96,8 +96,18 @@ public:
               reinterpret_cast<Packet::Header *>(buf_.data());
           Packet::Response *body = reinterpret_cast<Packet::Response *>(
               buf_.data() + sizeof(Packet::Header));
-          OnResponse(*body);
+          OnPacket(*body);
         });
+  }
+
+  void OnPacket(const Packet::Response &resp) {
+    switch (resp.req_type) {
+    case Packet::PacketType::DISCONNECT:
+      OnDisconnect();
+      break;
+    default:
+      break;
+    }
   }
 
   void OnFailure(std::function<void(Pointer)> func) {
@@ -106,8 +116,8 @@ public:
   void OnConnect(std::function<bool(Pointer)> func) {
     conn_callback_ = std::move(func);
   }
-  void OnResponse(std::function<bool(Pointer)> func) {
-    resp_callback_ = std::move(func);
+  void OnDisconnect(std::function<void(Pointer)> func) {
+    disconn_callback_ = std::move(func);
   }
 
   void OnFailure() {
@@ -116,13 +126,13 @@ public:
     }
   }
   void OnConnect() {
-    if (conn_callback_ && conn_callback_(this->shared_from_this())) {
-      DoRunning();
+    if (!conn_callback_ || conn_callback_(this->shared_from_this())) {
+      DoReading();
     }
   }
-  void OnResponse(const Packet::Response &resp) {
-    if (resp_callback_ && resp_callback_(this->shared_from_this())) {
-      DoRunning();
+  void OnDisconnect() {
+    if (disconn_callback_) {
+      disconn_callback_(this->shared_from_this());
     }
   }
 
@@ -137,7 +147,6 @@ class SchedulerClient {
   using Protocol = asio::local::stream_protocol;
 
   asio::io_context ctx_;
-  bool shutdown_{false};
 
   std::string server_;
   std::string node_;
@@ -156,30 +165,18 @@ public:
     proxy->OnFailure([this](auto proxy) { HandleFailure(std::move(proxy)); });
     proxy->OnConnect(
         [this](auto proxy) { return HandleConnect(std::move(proxy)); });
+    proxy->OnDisconnect(
+        [this](auto proxy) { HandleDisconnect(std::move(proxy)); });
     proxy->Start();
   }
 
-  void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) {
-    if (!shutdown_) {
-      Start();
-    }
-  }
+  void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) {}
   bool HandleConnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
-    if (shutdown_) {
-      return false;
-    }
-    proxy->OnResponse(
-        [this](auto proxy) { return HandleResp(std::move(proxy)); });
     return true;
   }
-  bool HandleResp(std::shared_ptr<ServerProxy<Protocol>> proxy) {
-    if (shutdown_) {
-      return false;
-    }
-    return true;
-  }
+  void HandleDisconnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {}
 
-  void Shutdown() { shutdown_ = true; }
+  void Shutdown() { ctx_.stop(); }
   void Run() { ctx_.run(); }
 };
 

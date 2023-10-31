@@ -21,8 +21,6 @@ class ClientProxy : public std::enable_shared_from_this<ClientProxy<Protocol>> {
 
   std::function<void(Pointer)> failure_callback_;
   std::function<bool(Pointer)> conn_callback_;
-  std::function<bool(Pointer)> askrun_callback_;
-  std::function<bool(Pointer)> report_callback_;
   std::function<void(Pointer)> disconn_callback_;
 
 public:
@@ -36,7 +34,7 @@ public:
         [this, self = this->shared_from_this()](const asio::error_code &error,
                                                 std::size_t bytes_transferred) {
           if (error || bytes_transferred != buf_.size()) {
-            LOG(WARNING) << error.message();
+            LOG(WARNING) << "recv error: " << error.message();
             OnFailure();
             return;
           }
@@ -48,7 +46,8 @@ public:
                                const asio::error_code &error,
                                std::size_t bytes_transferred) {
                              if (error || bytes_transferred != buf_.size()) {
-                               LOG(WARNING) << error.message();
+                               LOG(WARNING)
+                                   << "recv error: " << error.message();
                                OnFailure();
                                return;
                              }
@@ -65,13 +64,8 @@ public:
     case Packet::PacketType::DISCONNECT:
       OnDisconnect(header.size, buffer);
       break;
-    case Packet::PacketType::ASKRUN:
-      OnAskRun(header.size, buffer);
-      break;
-    case Packet::PacketType::REPORT:
-      OnReport(header.size, buffer);
-      break;
     default:
+      LOG(WARNING) << "undefined packet, type: " << header.type;
       break;
     }
   }
@@ -81,12 +75,6 @@ public:
   }
   void OnConnect(std::function<bool(Pointer)> func) {
     conn_callback_ = std::move(func);
-  }
-  void OnAskRun(std::function<bool(Pointer)> func) {
-    askrun_callback_ = std::move(func);
-  }
-  void OnReport(std::function<bool(Pointer)> func) {
-    report_callback_ = std::move(func);
   }
   void OnDisconnect(std::function<void(Pointer)> func) {
     disconn_callback_ = std::move(func);
@@ -108,7 +96,6 @@ public:
     buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
     Packet::make_response(buf_.size(), buf_.data(), Packet::PacketType::CONNECT,
                           0);
-
     asio::async_write(
         socket_, asio::buffer(buf_), asio::transfer_all(),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
@@ -117,44 +104,7 @@ public:
             LOG(WARNING) << "connect exception";
             return;
           }
-          if (conn_callback_ && conn_callback_(this->shared_from_this())) {
-            Start();
-          }
-        });
-  }
-  void OnAskRun(std::size_t packet_size, void *packet) {
-    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
-    Packet::make_response(buf_.size(), buf_.data(), Packet::PacketType::ASKRUN,
-                          0);
-
-    asio::async_write(
-        socket_, asio::buffer(buf_), asio::transfer_all(),
-        [this, self = this->shared_from_this()](const asio::error_code &ec,
-                                                std::size_t bytes_transferred) {
-          if (ec || bytes_transferred != buf_.size()) {
-            LOG(WARNING) << "disconnect exception";
-            return;
-          }
-          if (askrun_callback_ && askrun_callback_(this->shared_from_this())) {
-            // maybe blocking for response
-            Start();
-          }
-        });
-  }
-  void OnReport(std::size_t packet_size, void *packet) {
-    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
-    Packet::make_response(buf_.size(), buf_.data(), Packet::PacketType::REPORT,
-                          0);
-
-    asio::async_write(
-        socket_, asio::buffer(buf_), asio::transfer_all(),
-        [this, self = this->shared_from_this()](const asio::error_code &ec,
-                                                std::size_t bytes_transferred) {
-          if (ec || bytes_transferred != buf_.size()) {
-            LOG(WARNING) << "disconnect exception";
-            return;
-          }
-          if (report_callback_ && report_callback_(this->shared_from_this())) {
+          if (!conn_callback_ || conn_callback_(this->shared_from_this())) {
             Start();
           }
         });
@@ -163,7 +113,6 @@ public:
     buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
     Packet::make_response(buf_.size(), buf_.data(),
                           Packet::PacketType::DISCONNECT, 0);
-
     asio::async_write(
         socket_, asio::buffer(buf_), asio::transfer_all(),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
@@ -188,6 +137,7 @@ class SchedulerServer {
 
   asio::io_context ctx_;
   Protocol::acceptor acceptor_;
+
   const AppConfig &app_cfg_;
 
 public:
@@ -201,8 +151,8 @@ public:
     acceptor_.async_accept(ctx_, [this](const asio::error_code &error,
                                         Protocol::socket peer) {
       if (error) {
-        LOG(WARNING) << error.message();
-        return;
+        LOG(WARNING) << "accept error: " << error.message();
+        Start();
       }
       auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
       client->OnFailure([this](std::shared_ptr<ClientProxy<Protocol>> client) {
@@ -211,6 +161,10 @@ public:
       client->OnConnect([this](std::shared_ptr<ClientProxy<Protocol>> client) {
         return HandleConnect(std::move(client));
       });
+      client->OnDisconnect(
+          [this](std::shared_ptr<ClientProxy<Protocol>> client) {
+            HandleDisconnect(std::move(client));
+          });
       client->Start();
       Start();
     });
@@ -221,26 +175,9 @@ public:
   }
 
   bool HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
-    client->OnAskRun([this](std::shared_ptr<ClientProxy<Protocol>> client) {
-      return HandleAskRun(client);
-    });
-    client->OnReport([this](std::shared_ptr<ClientProxy<Protocol>> client) {
-      return HandleReport(client);
-    });
-    client->OnDisconnect([this](std::shared_ptr<ClientProxy<Protocol>> client) {
-      HandleDisconnect(client);
-    });
     return true;
   }
 
-  bool HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
-    // TODO
-    return false;
-  }
-  bool HandleReport(std::shared_ptr<ClientProxy<Protocol>> client) {
-    // TODO
-    return false;
-  }
   void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {
     // TODO
   }
