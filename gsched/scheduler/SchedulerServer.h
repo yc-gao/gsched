@@ -22,7 +22,7 @@ class SchedulerServer {
 
     std::function<void(Pointer)> failure_callback_;
     std::function<bool(Pointer)> conn_callback_;
-    std::function<bool(Pointer)> request_callback_;
+    std::function<bool(Pointer)> askrun_callback_;
     std::function<bool(Pointer)> report_callback_;
     std::function<void(Pointer)> disconn_callback_;
 
@@ -60,16 +60,16 @@ class SchedulerServer {
 
     void OnPacket(Packet::Header header, void *buffer) {
       switch (header.type) {
-      case Packet::Header::CONNECT:
+      case Packet::PacketType::CONNECT:
         OnConnect(header.size, buffer);
         break;
-      case Packet::Header::DISCONNECT:
+      case Packet::PacketType::DISCONNECT:
         OnDisconnect(header.size, buffer);
         break;
-      case Packet::Header::REQUEST:
-        OnRequest(header.size, buffer);
+      case Packet::PacketType::ASKRUN:
+        OnAskRun(header.size, buffer);
         break;
-      case Packet::Header::REPORT:
+      case Packet::PacketType::REPORT:
         OnReport(header.size, buffer);
         break;
       default:
@@ -83,8 +83,8 @@ class SchedulerServer {
     void OnConnect(std::function<bool(Pointer)> func) {
       conn_callback_ = std::move(func);
     }
-    void OnRequest(std::function<bool(Pointer)> func) {
-      request_callback_ = std::move(func);
+    void OnAskRun(std::function<bool(Pointer)> func) {
+      askrun_callback_ = std::move(func);
     }
     void OnReport(std::function<bool(Pointer)> func) {
       report_callback_ = std::move(func);
@@ -98,13 +98,17 @@ class SchedulerServer {
         failure_callback_(this->shared_from_this());
       }
     }
-    void OnConnect(std::size_t packet_size, void *packet) {
+    void OnConnect(std::size_t packet_size, void *buf) {
       if (packet_size != sizeof(Packet::ConnectRequest)) {
         LOG(WARNING) << "broken packet";
         return;
       }
+      Packet::ConnectRequest *packet =
+          reinterpret_cast<Packet::ConnectRequest *>(buf);
+
       buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
-      Packet::make_response(buf_.size(), buf_.data(), 0);
+      Packet::make_response(buf_.size(), buf_.data(),
+                            Packet::PacketType::CONNECT, 0);
 
       asio::async_write(
           socket_, asio::buffer(buf_), asio::transfer_all(),
@@ -119,9 +123,10 @@ class SchedulerServer {
             }
           });
     }
-    void OnRequest(std::size_t packet_size, void *packet) {
+    void OnAskRun(std::size_t packet_size, void *packet) {
       buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
-      Packet::make_response(buf_.size(), buf_.data(), 0);
+      Packet::make_response(buf_.size(), buf_.data(),
+                            Packet::PacketType::ASKRUN, 0);
 
       asio::async_write(
           socket_, asio::buffer(buf_), asio::transfer_all(),
@@ -131,8 +136,8 @@ class SchedulerServer {
               LOG(WARNING) << "disconnect exception";
               return;
             }
-            if (request_callback_ &&
-                request_callback_(this->shared_from_this())) {
+            if (askrun_callback_ &&
+                askrun_callback_(this->shared_from_this())) {
               // maybe blocking for response
               Start();
             }
@@ -140,7 +145,8 @@ class SchedulerServer {
     }
     void OnReport(std::size_t packet_size, void *packet) {
       buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
-      Packet::make_response(buf_.size(), buf_.data(), 0);
+      Packet::make_response(buf_.size(), buf_.data(),
+                            Packet::PacketType::REPORT, 0);
 
       asio::async_write(
           socket_, asio::buffer(buf_), asio::transfer_all(),
@@ -158,7 +164,8 @@ class SchedulerServer {
     }
     void OnDisconnect(std::size_t packet_size, void *packet) {
       buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
-      Packet::make_response(buf_.size(), buf_.data(), 0);
+      Packet::make_response(buf_.size(), buf_.data(),
+                            Packet::PacketType::DISCONNECT, 0);
 
       asio::async_write(
           socket_, asio::buffer(buf_), asio::transfer_all(),
@@ -214,8 +221,8 @@ public:
   }
 
   bool HandleConnect(std::shared_ptr<ClientProxy> client) {
-    client->OnRequest([this](std::shared_ptr<ClientProxy> client) {
-      return HandleRequest(client);
+    client->OnAskRun([this](std::shared_ptr<ClientProxy> client) {
+      return HandleAskRun(client);
     });
     client->OnReport([this](std::shared_ptr<ClientProxy> client) {
       return HandleReport(client);
@@ -226,7 +233,7 @@ public:
     return true;
   }
 
-  bool HandleRequest(std::shared_ptr<ClientProxy> client) {
+  bool HandleAskRun(std::shared_ptr<ClientProxy> client) {
     // TODO
     return false;
   }

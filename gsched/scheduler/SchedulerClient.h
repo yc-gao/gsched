@@ -71,7 +71,8 @@ class SchedulerClient {
                       reinterpret_cast<Packet::Header *>(buf_.data());
                   Packet::Response *body = reinterpret_cast<Packet::Response *>(
                       buf_.data() + sizeof(Packet::Header));
-                  if (body->error_code) {
+                  if (body->error_code ||
+                      body->req_type != Packet::PacketType::CONNECT) {
                     LOG(WARNING)
                         << "connect failed, error code: " << body->error_code;
                     OnFailure();

@@ -1,20 +1,29 @@
 #pragma once
 #include <cstring>
+#include <string>
 
 #include "gsched/logging.h"
 
 namespace gsched {
 
 struct Packet {
+  enum PacketType { CONNECT, DISCONNECT, ASKRUN, REPORT, RESPONSE };
+
   struct Header {
     std::size_t size;
-    enum { CONNECT, DISCONNECT, REQUEST, REPORT, RESPONSE } type;
+    PacketType type;
   };
+
   struct ConnectRequest {
     std::size_t size;
     char identity[128];
   };
+  struct DisconnectRequest {};
+  struct AskRunRequest {};
+  struct ReportRequest {};
+
   struct Response {
+    PacketType req_type;
     int error_code;
   };
 
@@ -24,22 +33,24 @@ struct Packet {
           sizeof(ConnectRequest::identity) <= identity.size())
         << "make connect packet failed";
     Header *header = reinterpret_cast<Header *>(buf);
-    header->type = Header::CONNECT;
+    header->type = PacketType::CONNECT;
     header->size = size - sizeof(*header);
     ConnectRequest *req =
         reinterpret_cast<ConnectRequest *>((char *)buf + sizeof(*header));
     req->size = identity.size();
     std::memcpy(req->identity, identity.data(), identity.size());
   }
-  static void make_response(std::size_t size, void *buf, int code) {
+  static void make_response(std::size_t size, void *buf, PacketType req_type,
+                            int error_code) {
     CHECK(size >= sizeof(Header) + sizeof(Response))
         << "make response packet failed";
     Header *header = reinterpret_cast<Header *>(buf);
-    header->type = Header::RESPONSE;
+    header->type = PacketType::RESPONSE;
     header->size = size - sizeof(*header);
     Response *resp =
         reinterpret_cast<Response *>((char *)buf + sizeof(*header));
-    resp->error_code = code;
+    resp->req_type = req_type;
+    resp->error_code = error_code;
   }
 };
 
