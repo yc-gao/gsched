@@ -93,22 +93,21 @@ public:
     }
     Packet::ConnectRequest *packet =
         reinterpret_cast<Packet::ConnectRequest *>(buf);
-
-    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
-    Packet::make_response(buf_.size(), buf_.data(), Packet::PacketType::CONNECT,
-                          0);
-    asio::async_write(
-        socket_, asio::buffer(buf_), asio::transfer_all(),
-        [this, self = this->shared_from_this()](const asio::error_code &ec,
-                                                std::size_t bytes_transferred) {
-          if (ec || bytes_transferred != buf_.size()) {
-            LOG(WARNING) << "connect exception";
-            return;
-          }
-          if (!conn_callback_ || conn_callback_(this->shared_from_this())) {
+    if (!conn_callback_ || conn_callback_(this->shared_from_this())) {
+      buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
+      Packet::make_response(buf_.size(), buf_.data(),
+                            Packet::PacketType::CONNECT, 0);
+      asio::async_write(
+          socket_, asio::buffer(buf_), asio::transfer_all(),
+          [this, self = this->shared_from_this()](
+              const asio::error_code &ec, std::size_t bytes_transferred) {
+            if (ec || bytes_transferred != buf_.size()) {
+              LOG(WARNING) << "connect exception";
+              return;
+            }
             Start();
-          }
-        });
+          });
+    }
   }
   void OnDisconnect(std::size_t packet_size, void *packet) {
     buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
