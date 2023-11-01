@@ -169,16 +169,14 @@ public:
   }
 
   void Disconnect() {
-    std::size_t size =
-        sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest);
-    std::shared_ptr<char[]> buf(new char[size]);
-    Packet::make_disconnect(size, buf.get());
+    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest));
+    Packet::make_disconnect(buf_.size(), buf_.data());
 
     asio::async_write(
-        socket_, asio::buffer(buf.get(), size), asio::transfer_exactly(size),
-        [this, size, buf, self = this->shared_from_this()](
-            const asio::error_code &ec, std::size_t bytes_transferred) {
-          if (ec || bytes_transferred != size) {
+        socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
+        [this, self = this->shared_from_this()](const asio::error_code &ec,
+                                                std::size_t bytes_transferred) {
+          if (ec || bytes_transferred != buf_.size()) {
             LOG(WARNING) << "send disconnect packet failed";
           }
         });
@@ -235,7 +233,7 @@ public:
 
   void Shutdown() {
     shutdown_ = true;
-    proxy_->Disconnect();
+    asio::post(ctx_, [this]() { proxy_->Disconnect(); });
   }
   void Run() {
     ctx_.run();
