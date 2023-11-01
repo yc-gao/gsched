@@ -15,7 +15,6 @@
     "nodes": {
         "hello": {
             "library": "libhello_comp.so",
-            "delay": "",
             "wcet": "",
             "parameters": {}
         }

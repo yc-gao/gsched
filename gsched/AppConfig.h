@@ -17,7 +17,7 @@ public:
 
   const std::string &Name() const { return name_; }
   std::string Library() const { return cfg_["library"].get<std::string>(); }
-  float Delay() const { return cfg_["delay"].get<float>(); }
+  float Wcet() const { return cfg_["wcet"].get<float>(); }
   std::string Param(const std::string &key) const {
     return cfg_["parameters"][key].get<std::string>();
   }
