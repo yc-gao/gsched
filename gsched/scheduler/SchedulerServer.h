@@ -146,6 +146,21 @@ public:
     if (rundone_callback_) {
       rundone_callback_(this->shared_from_this());
     }
+
+    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
+    Packet::make_response(buf_.size(), buf_.data(), Packet::PacketType::RUNDONE,
+                          0);
+    asio::async_write(
+        socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
+        [this, self = this->shared_from_this()](const asio::error_code &ec,
+                                                std::size_t bytes_transferred) {
+          if (ec || bytes_transferred != buf_.size()) {
+            LOG(WARNING) << "connect exception";
+            OnFailure();
+          } else {
+            Start();
+          }
+        });
   }
   void OnDisconnect(std::size_t packet_size, void *packet) {
     if (disconn_callback_) {

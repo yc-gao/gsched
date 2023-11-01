@@ -160,7 +160,31 @@ public:
     if (askrun_callback_ && !resp.error_code) {
       askrun_callback_(this->shared_from_this());
     }
-    DoAskRun();
+    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::RunDoneRequest));
+    Packet::make_rundone(buf_.size(), buf_.data());
+    asio::async_write(
+        socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
+        [this, self = this->shared_from_this()](const asio::error_code &ec,
+                                                std::size_t bytes_transferred) {
+          if (ec || bytes_transferred != buf_.size()) {
+            LOG(WARNING) << "send disconnect packet failed";
+            OnFailure();
+          } else {
+            buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
+            asio::async_read(
+                socket_, asio::buffer(buf_),
+                asio::transfer_exactly(buf_.size()),
+                [this, self = this->shared_from_this()](
+                    const asio::error_code &ec, std::size_t bytes_transferred) {
+                  if (ec || bytes_transferred != buf_.size()) {
+                    LOG(WARNING) << "send disconnect packet failed";
+                    OnFailure();
+                  } else {
+                    DoAskRun();
+                  }
+                });
+          }
+        });
   }
   void OnDisconnect(const Packet::Response &resp) {
     if (disconn_callback_) {
