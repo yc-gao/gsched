@@ -237,7 +237,10 @@ public:
     shutdown_ = true;
     proxy_->Disconnect();
   }
-  void Run() { ctx_.run(); }
+  void Run() {
+    ctx_.run();
+    LOG(INFO) << "node " << node_ << "shutdown success";
+  }
 };
 
 } // namespace gsched

@@ -225,6 +225,7 @@ public:
                          node.Library(), "--scheduler", "/tmp/scheduler.sock");
                    });
     ctx_.run();
+    LOG(INFO) << "SchedulerServer shutdown success";
   }
 };
 
