@@ -146,6 +146,7 @@ class SchedulerServer {
   Protocol::acceptor acceptor_;
 
   const AppConfig &app_cfg_;
+  bool shutdown_{false};
 
 public:
   SchedulerServer(const AppConfig &cfg)
@@ -155,28 +156,31 @@ public:
   }
 
   void Start() {
-    acceptor_.async_accept(ctx_, [this](const asio::error_code &error,
-                                        Protocol::socket peer) {
-      if (error) {
-        LOG(WARNING) << "accept error: " << error.message();
-      } else {
-        auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
-        client->OnFailure(
-            [this](std::shared_ptr<ClientProxy<Protocol>> client) {
-              HandleFailure(client);
-            });
-        client->OnConnect([this](std::shared_ptr<ClientProxy<Protocol>> client,
-                                 std::string node) {
-          return HandleConnect(std::move(client), std::move(node));
-        });
-        client->OnDisconnect(
-            [this](std::shared_ptr<ClientProxy<Protocol>> client) {
-              HandleDisconnect(std::move(client));
-            });
-        client->Start();
-      }
-      Start();
-    });
+    if (!shutdown_) {
+      acceptor_.async_accept(ctx_, [this](const asio::error_code &error,
+                                          Protocol::socket peer) {
+        if (error) {
+          LOG(WARNING) << "accept error: " << error.message();
+        } else {
+          auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
+          client->OnFailure(
+              [this](std::shared_ptr<ClientProxy<Protocol>> client) {
+                HandleFailure(client);
+              });
+          client->OnConnect(
+              [this](std::shared_ptr<ClientProxy<Protocol>> client,
+                     std::string node) {
+                return HandleConnect(std::move(client), std::move(node));
+              });
+          client->OnDisconnect(
+              [this](std::shared_ptr<ClientProxy<Protocol>> client) {
+                HandleDisconnect(std::move(client));
+              });
+          client->Start();
+        }
+        Start();
+      });
+    }
   }
 
   void HandleFailure(std::shared_ptr<ClientProxy<Protocol>> client) {
@@ -192,7 +196,7 @@ public:
     // TODO
   }
 
-  void Shutdown() { ctx_.stop(); }
+  void Shutdown() { shutdown_ = true; }
   void Run() {
     std::vector<Process> sub_processes;
     auto &&nodes = app_cfg_.Nodes();

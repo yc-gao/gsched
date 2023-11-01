@@ -138,6 +138,22 @@ public:
     }
   }
 
+  void Disconnect() {
+    std::size_t size =
+        sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest);
+    std::shared_ptr<char[]> buf(new char[size]);
+    Packet::make_disconnect(size, buf.get());
+
+    asio::async_write(
+        socket_, asio::buffer(buf.get(), size), asio::transfer_exactly(size),
+        [this, size, buf, self = this->shared_from_this()](
+            const asio::error_code &ec, std::size_t bytes_transferred) {
+          if (ec || bytes_transferred != size) {
+            LOG(WARNING) << "send disconnect packet failed";
+          }
+        });
+  }
+
   static Pointer Create(asio::io_context &ctx,
                         const typename Protocol::endpoint &endpoint,
                         const std::string &identity) {
@@ -149,6 +165,8 @@ class SchedulerClient {
   using Protocol = asio::local::stream_protocol;
 
   asio::io_context ctx_;
+  bool shutdown_{false};
+  std::shared_ptr<ServerProxy<Protocol>> proxy_;
 
   std::string server_;
   std::string node_;
@@ -163,22 +181,30 @@ public:
   }
 
   void Start() {
-    auto proxy = ServerProxy<Protocol>::Create(ctx_, server_, node_);
-    proxy->OnFailure([this](auto proxy) { HandleFailure(std::move(proxy)); });
-    proxy->OnConnect(
-        [this](auto proxy) { return HandleConnect(std::move(proxy)); });
-    proxy->OnDisconnect(
-        [this](auto proxy) { HandleDisconnect(std::move(proxy)); });
-    proxy->Start();
+    if (!shutdown_) {
+      proxy_ = ServerProxy<Protocol>::Create(ctx_, server_, node_);
+      proxy_->OnFailure(
+          [this](auto proxy) { HandleFailure(std::move(proxy)); });
+      proxy_->OnConnect(
+          [this](auto proxy) { return HandleConnect(std::move(proxy)); });
+      proxy_->OnDisconnect(
+          [this](auto proxy) { HandleDisconnect(std::move(proxy)); });
+      proxy_->Start();
+    }
   }
 
-  void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) {}
+  void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) { Start(); }
   bool HandleConnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
     return true;
   }
-  void HandleDisconnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {}
+  void HandleDisconnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
+    Start();
+  }
 
-  void Shutdown() { ctx_.stop(); }
+  void Shutdown() {
+    shutdown_ = true;
+    proxy_->Disconnect();
+  }
   void Run() { ctx_.run(); }
 };
 
