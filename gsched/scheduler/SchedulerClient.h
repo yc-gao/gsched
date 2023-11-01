@@ -39,9 +39,9 @@ public:
       if (error) {
         LOG(WARNING) << "connect failed: " << error.message();
         OnFailure();
-        return;
+      } else {
+        DoConnect();
       }
-      DoConnect();
     });
   }
 
@@ -55,30 +55,32 @@ public:
                                                 std::size_t bytes_transferred) {
           if (ec || bytes_transferred != buf_.size()) {
             OnFailure();
-            return;
+          } else {
+            buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
+            asio::async_read(
+                socket_, asio::buffer(buf_),
+                asio::transfer_exactly(buf_.size()),
+                [this, self = this->shared_from_this()](
+                    const asio::error_code &ec, std::size_t bytes_transferred) {
+                  if (ec || bytes_transferred != buf_.size()) {
+                    OnFailure();
+                  } else {
+                    Packet::Header *header =
+                        reinterpret_cast<Packet::Header *>(buf_.data());
+                    Packet::Response *body =
+                        reinterpret_cast<Packet::Response *>(
+                            buf_.data() + sizeof(Packet::Header));
+                    if (body->error_code ||
+                        body->req_type != Packet::PacketType::CONNECT) {
+                      LOG(WARNING)
+                          << "connect failed, error code: " << body->error_code;
+                      OnFailure();
+                    } else {
+                      OnConnect();
+                    }
+                  }
+                });
           }
-          buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
-          asio::async_read(
-              socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
-              [this, self = this->shared_from_this()](
-                  const asio::error_code &ec, std::size_t bytes_transferred) {
-                if (ec || bytes_transferred != buf_.size()) {
-                  OnFailure();
-                  return;
-                }
-                Packet::Header *header =
-                    reinterpret_cast<Packet::Header *>(buf_.data());
-                Packet::Response *body = reinterpret_cast<Packet::Response *>(
-                    buf_.data() + sizeof(Packet::Header));
-                if (body->error_code ||
-                    body->req_type != Packet::PacketType::CONNECT) {
-                  LOG(WARNING)
-                      << "connect failed, error code: " << body->error_code;
-                  OnFailure();
-                  return;
-                }
-                OnConnect();
-              });
         });
   }
 

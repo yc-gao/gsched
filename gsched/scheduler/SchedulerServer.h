@@ -39,23 +39,24 @@ public:
                          << ", bytes_transferred: " << bytes_transferred
                          << ", bytes_required: " << buf_.size();
             OnFailure();
-            return;
+          } else {
+            Packet::Header header =
+                *reinterpret_cast<Packet::Header *>(buf_.data());
+            buf_.resize(header.size);
+            asio::async_read(socket_, asio::buffer(buf_),
+                             asio::transfer_exactly(buf_.size()),
+                             [this, header, self = this->shared_from_this()](
+                                 const asio::error_code &error,
+                                 std::size_t bytes_transferred) {
+                               if (error || bytes_transferred != buf_.size()) {
+                                 LOG(WARNING)
+                                     << "recv error: " << error.message();
+                                 OnFailure();
+                               } else {
+                                 OnPacket(header, buf_.data());
+                               }
+                             });
           }
-          Packet::Header header =
-              *reinterpret_cast<Packet::Header *>(buf_.data());
-          buf_.resize(header.size);
-          asio::async_read(
-              socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
-              [this, header,
-               self = this->shared_from_this()](const asio::error_code &error,
-                                                std::size_t bytes_transferred) {
-                if (error || bytes_transferred != buf_.size()) {
-                  LOG(WARNING) << "recv error: " << error.message();
-                  OnFailure();
-                  return;
-                }
-                OnPacket(header, buf_.data());
-              });
         });
   }
 
@@ -96,25 +97,30 @@ public:
     Packet::ConnectRequest *packet =
         reinterpret_cast<Packet::ConnectRequest *>(buf);
 
-    if (!conn_callback_ ||
-        conn_callback_(this->shared_from_this(),
-                       std::string(packet->identity, packet->size))) {
-      buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
-      Packet::make_response(buf_.size(), buf_.data(),
-                            Packet::PacketType::CONNECT, 0);
-      asio::async_write(
-          socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
-          [this, self = this->shared_from_this()](
-              const asio::error_code &ec, std::size_t bytes_transferred) {
-            if (ec || bytes_transferred != buf_.size()) {
-              LOG(WARNING) << "connect exception";
-              return;
-            }
+    bool flag = conn_callback_ &&
+                conn_callback_(this->shared_from_this(),
+                               std::string(packet->identity, packet->size));
+
+    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
+    Packet::make_response(buf_.size(), buf_.data(), Packet::PacketType::CONNECT,
+                          !flag);
+    asio::async_write(
+        socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
+        [this, flag, self = this->shared_from_this()](
+            const asio::error_code &ec, std::size_t bytes_transferred) {
+          if (ec || bytes_transferred != buf_.size()) {
+            LOG(WARNING) << "connect exception";
+          }
+          if (flag) {
             Start();
-          });
-    }
+          }
+        });
   }
   void OnDisconnect(std::size_t packet_size, void *packet) {
+    if (disconn_callback_) {
+      disconn_callback_(this->shared_from_this());
+    }
+
     buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
     Packet::make_response(buf_.size(), buf_.data(),
                           Packet::PacketType::DISCONNECT, 0);
@@ -124,10 +130,6 @@ public:
                                                 std::size_t bytes_transferred) {
           if (ec || bytes_transferred != buf_.size()) {
             LOG(WARNING) << "disconnect exception";
-            return;
-          }
-          if (disconn_callback_) {
-            disconn_callback_(this->shared_from_this());
           }
         });
   }
@@ -157,21 +159,22 @@ public:
                                         Protocol::socket peer) {
       if (error) {
         LOG(WARNING) << "accept error: " << error.message();
-        Start();
+      } else {
+        auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
+        client->OnFailure(
+            [this](std::shared_ptr<ClientProxy<Protocol>> client) {
+              HandleFailure(client);
+            });
+        client->OnConnect([this](std::shared_ptr<ClientProxy<Protocol>> client,
+                                 std::string node) {
+          return HandleConnect(std::move(client), std::move(node));
+        });
+        client->OnDisconnect(
+            [this](std::shared_ptr<ClientProxy<Protocol>> client) {
+              HandleDisconnect(std::move(client));
+            });
+        client->Start();
       }
-      auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
-      client->OnFailure([this](std::shared_ptr<ClientProxy<Protocol>> client) {
-        HandleFailure(client);
-      });
-      client->OnConnect([this](std::shared_ptr<ClientProxy<Protocol>> client,
-                               std::string node) {
-        return HandleConnect(std::move(client), std::move(node));
-      });
-      client->OnDisconnect(
-          [this](std::shared_ptr<ClientProxy<Protocol>> client) {
-            HandleDisconnect(std::move(client));
-          });
-      client->Start();
       Start();
     });
   }
