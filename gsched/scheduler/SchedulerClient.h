@@ -206,7 +206,7 @@ public:
   SchedulerClient(const std::string &server, const std::string &node)
       : server_(server), node_(node),
         comp_(ComponentFactory::Instance().GetComponent(node_)) {
-    CHECK(!comp_) << "undefined component: " << node_;
+    CHECK(comp_) << "undefined component: " << node_;
     Start();
   }
 

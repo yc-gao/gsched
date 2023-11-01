@@ -31,9 +31,9 @@ public:
 
   Component *GetComponent(const std::string &name) {
     if (comps_.count(name)) {
-      return nullptr;
+      return comps_[name];
     }
-    return comps_[name];
+    return nullptr;
   }
 
   bool LoadModule(const std::string &fname) {
