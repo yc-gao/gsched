@@ -7,7 +7,7 @@
 namespace gsched {
 
 struct Packet {
-  enum PacketType { RESPONSE, CONNECT, DISCONNECT, ASKRUN };
+  enum PacketType { RESPONSE, CONNECT, DISCONNECT, ASKRUN, RUNDONE };
 
   struct Header {
     std::size_t size;
@@ -21,6 +21,7 @@ struct Packet {
   struct DisconnectRequest {};
 
   struct AskRunRequest {};
+  struct RunDoneRequest {};
 
   struct Response {
     PacketType req_type;
@@ -56,6 +57,14 @@ struct Packet {
         << "make askrun packet failed";
     Header *header = reinterpret_cast<Header *>(buf);
     header->type = PacketType::ASKRUN;
+    header->size = size - sizeof(*header);
+  }
+
+  static void make_rundone(std::size_t size, void *buf) {
+    CHECK(size >= sizeof(Header) + sizeof(RunDoneRequest))
+        << "make rundone packet failed";
+    Header *header = reinterpret_cast<Header *>(buf);
+    header->type = PacketType::RUNDONE;
     header->size = size - sizeof(*header);
   }
 

@@ -5,6 +5,7 @@
 
 #include <asio.hpp>
 
+#include "Scheduler.h"
 #include "common.h"
 #include "gsched/AppConfig.h"
 #include "gsched/Process.h"
@@ -23,7 +24,9 @@ class ClientProxy : public std::enable_shared_from_this<ClientProxy<Protocol>> {
   std::string name_;
 
   std::function<void(Pointer)> failure_callback_;
-  std::function<bool(Pointer)> conn_callback_;
+  std::function<void(Pointer)> conn_callback_;
+  std::function<void(Pointer)> askrun_callback_;
+  std::function<void(Pointer)> rundone_callback_;
   std::function<void(Pointer)> disconn_callback_;
 
 public:
@@ -76,6 +79,9 @@ public:
     case Packet::PacketType::ASKRUN:
       OnAskRun(header.size, buffer);
       break;
+    case Packet::PacketType::RUNDONE:
+      OnRunDone(header.size, buffer);
+      break;
     default:
       LOG(WARNING) << "undefined packet, type: " << header.type;
       break;
@@ -85,8 +91,14 @@ public:
   void OnFailure(std::function<void(Pointer)> func) {
     failure_callback_ = std::move(func);
   }
-  void OnConnect(std::function<bool(Pointer)> func) {
+  void OnConnect(std::function<void(Pointer)> func) {
     conn_callback_ = std::move(func);
+  }
+  void OnAskRun(std::function<void(Pointer)> func) {
+    askrun_callback_ = std::move(func);
+  }
+  void OnRunDone(std::function<void(Pointer)> func) {
+    rundone_callback_ = std::move(func);
   }
   void OnDisconnect(std::function<void(Pointer)> func) {
     disconn_callback_ = std::move(func);
@@ -106,38 +118,34 @@ public:
         reinterpret_cast<Packet::ConnectRequest *>(buf);
 
     SetName(std::string(packet->identity, packet->size));
-
-    bool flag = conn_callback_ && conn_callback_(this->shared_from_this());
+    if (conn_callback_) {
+      conn_callback_(this->shared_from_this());
+    }
 
     buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
     Packet::make_response(buf_.size(), buf_.data(), Packet::PacketType::CONNECT,
-                          !flag);
-    asio::async_write(
-        socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
-        [this, flag, self = this->shared_from_this()](
-            const asio::error_code &ec, std::size_t bytes_transferred) {
-          if (ec || bytes_transferred != buf_.size()) {
-            LOG(WARNING) << "connect exception";
-          }
-          if (flag) {
-            Start();
-          }
-        });
-  }
-  void OnAskRun(std::size_t packet_size, void *buf) {
-    // TODO: always ok
-    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
-    Packet::make_response(buf_.size(), buf_.data(), Packet::ASKRUN, 0);
-
+                          0);
     asio::async_write(
         socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t bytes_transferred) {
           if (ec || bytes_transferred != buf_.size()) {
-            LOG(WARNING) << "reply exception";
+            LOG(WARNING) << "connect exception";
+            OnFailure();
+          } else {
+            Start();
           }
-          Start();
         });
+  }
+  void OnAskRun(std::size_t packet_size, void *buf) {
+    if (askrun_callback_) {
+      askrun_callback_(this->shared_from_this());
+    }
+  }
+  void OnRunDone(std::size_t packet_size, void *buf) {
+    if (rundone_callback_) {
+      rundone_callback_(this->shared_from_this());
+    }
   }
   void OnDisconnect(std::size_t packet_size, void *packet) {
     if (disconn_callback_) {
@@ -157,6 +165,23 @@ public:
         });
   }
 
+  void ReplyRun() {
+    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
+    Packet::make_response(buf_.size(), buf_.data(), Packet::ASKRUN, 0);
+
+    asio::async_write(
+        socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
+        [this, self = this->shared_from_this()](const asio::error_code &ec,
+                                                std::size_t bytes_transferred) {
+          if (ec || bytes_transferred != buf_.size()) {
+            LOG(WARNING) << "reply exception";
+            OnFailure();
+          } else {
+            Start();
+          }
+        });
+  }
+
   static Pointer Create(asio::io_context &ctx, typename Protocol::socket peer) {
     return Pointer(new ClientProxy(ctx, std::move(peer)));
   }
@@ -169,11 +194,13 @@ class SchedulerServer {
   Protocol::acceptor acceptor_;
 
   const AppConfig &app_cfg_;
+  Scheduler scheduler_;
   bool shutdown_{false};
 
 public:
   SchedulerServer(const AppConfig &cfg)
-      : acceptor_(ctx_, "/tmp/scheduler.sock"), app_cfg_(cfg) {
+      : acceptor_(ctx_, "/tmp/scheduler.sock"), app_cfg_(cfg),
+        scheduler_(app_cfg_) {
     Start();
   }
 
@@ -191,7 +218,15 @@ public:
               });
           client->OnConnect(
               [this](std::shared_ptr<ClientProxy<Protocol>> client) {
-                return HandleConnect(std::move(client));
+                HandleConnect(std::move(client));
+              });
+          client->OnAskRun(
+              [this](std::shared_ptr<ClientProxy<Protocol>> client) {
+                HandleAskRun(std::move(client));
+              });
+          client->OnRunDone(
+              [this](std::shared_ptr<ClientProxy<Protocol>> client) {
+                HandleRunDone(std::move(client));
               });
           client->OnDisconnect(
               [this](std::shared_ptr<ClientProxy<Protocol>> client) {
@@ -208,8 +243,18 @@ public:
     // TODO
   }
 
-  bool HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
-    return true;
+  void HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
+    // TODO
+  }
+
+  void HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
+    // TODO mark client ready in Scheduler, maybe ReplyRun immediately
+    client->ReplyRun();
+  }
+
+  void HandleRunDone(std::shared_ptr<ClientProxy<Protocol>> client) {
+    // TODO mark client done in Scheduler, get clients for running
+    // client->ReplyRun();
   }
 
   void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {
@@ -221,7 +266,7 @@ public:
     std::vector<Process> sub_processes;
     auto &&nodes = app_cfg_.Nodes();
     std::transform(nodes.begin(), nodes.end(),
-                   std::back_inserter(sub_processes), [](auto &&node) {
+                   std::back_inserter(sub_processes), [this](auto &&node) {
                      return Process::Create(
                          "gsched_loader", "--name", node.Name(), "--library",
                          node.Library(), "--scheduler", "/tmp/scheduler.sock");
