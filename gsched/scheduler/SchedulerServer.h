@@ -226,7 +226,8 @@ public:
                          "gsched_loader", "--name", node.Name(), "--library",
                          node.Library(), "--scheduler", "/tmp/scheduler.sock");
                    });
-    while (ctx_.run_for(std::chrono::milliseconds(100)) || !shutdown_) {
+    // TODO: fix client disconnect failed issue
+    while (ctx_.run_for(std::chrono::seconds(1)) || !shutdown_) {
     }
     LOG(INFO) << "SchedulerServer shutdown success";
   }
