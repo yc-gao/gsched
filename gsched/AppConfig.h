@@ -30,7 +30,7 @@ public:
   }
 };
 
-std::ostream &operator<<(std::ostream &os, const NodeConfig &cfg) {
+inline std::ostream &operator<<(std::ostream &os, const NodeConfig &cfg) {
   cfg.Dump(os);
   return os;
 }
@@ -65,7 +65,7 @@ public:
   }
 };
 
-std::ostream &operator<<(std::ostream &os, const AppConfig &cfg) {
+inline std::ostream &operator<<(std::ostream &os, const AppConfig &cfg) {
   cfg.Dump(os);
   return os;
 }
