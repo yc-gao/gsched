@@ -21,7 +21,7 @@ class ServerProxy : public std::enable_shared_from_this<ServerProxy<Protocol>> {
   typename Protocol::endpoint endpoint_;
 
   std::function<void(Pointer)> failure_callback_;
-  std::function<bool(Pointer)> conn_callback_;
+  std::function<void(Pointer)> conn_callback_;
   std::function<void(Pointer)> disconn_callback_;
 
   std::string identity_;
@@ -115,7 +115,7 @@ public:
   void OnFailure(std::function<void(Pointer)> func) {
     failure_callback_ = std::move(func);
   }
-  void OnConnect(std::function<bool(Pointer)> func) {
+  void OnConnect(std::function<void(Pointer)> func) {
     conn_callback_ = std::move(func);
   }
   void OnDisconnect(std::function<void(Pointer)> func) {
@@ -128,9 +128,10 @@ public:
     }
   }
   void OnConnect() {
-    if (!conn_callback_ || conn_callback_(this->shared_from_this())) {
-      DoReading();
+    if (conn_callback_) {
+      conn_callback_(this->shared_from_this());
     }
+    DoReading();
   }
   void OnDisconnect() {
     if (disconn_callback_) {
@@ -186,7 +187,7 @@ public:
       proxy_->OnFailure(
           [this](auto proxy) { HandleFailure(std::move(proxy)); });
       proxy_->OnConnect(
-          [this](auto proxy) { return HandleConnect(std::move(proxy)); });
+          [this](auto proxy) { HandleConnect(std::move(proxy)); });
       proxy_->OnDisconnect(
           [this](auto proxy) { HandleDisconnect(std::move(proxy)); });
       proxy_->Start();
@@ -194,9 +195,7 @@ public:
   }
 
   void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) { Start(); }
-  bool HandleConnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
-    return true;
-  }
+  void HandleConnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {}
   void HandleDisconnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
     Start();
   }
