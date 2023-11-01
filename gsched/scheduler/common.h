@@ -7,7 +7,7 @@
 namespace gsched {
 
 struct Packet {
-  enum PacketType { CONNECT, DISCONNECT, RESPONSE };
+  enum PacketType { RESPONSE, CONNECT, DISCONNECT, ASKRUN };
 
   struct Header {
     std::size_t size;
@@ -19,6 +19,8 @@ struct Packet {
     char identity[128];
   };
   struct DisconnectRequest {};
+
+  struct AskRunRequest {};
 
   struct Response {
     PacketType req_type;
@@ -46,6 +48,14 @@ struct Packet {
         << "make disconnect packet failed";
     Header *header = reinterpret_cast<Header *>(buf);
     header->type = PacketType::DISCONNECT;
+    header->size = size - sizeof(*header);
+  }
+
+  static void make_askrun(std::size_t size, void *buf) {
+    CHECK(size >= sizeof(Header) + sizeof(AskRunRequest))
+        << "make askrun packet failed";
+    Header *header = reinterpret_cast<Header *>(buf);
+    header->type = PacketType::ASKRUN;
     header->size = size - sizeof(*header);
   }
 

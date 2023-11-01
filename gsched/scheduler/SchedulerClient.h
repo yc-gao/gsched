@@ -22,6 +22,7 @@ class ServerProxy : public std::enable_shared_from_this<ServerProxy<Protocol>> {
 
   std::function<void(Pointer)> failure_callback_;
   std::function<void(Pointer)> conn_callback_;
+  std::function<void(Pointer)> askrun_callback_;
   std::function<void(Pointer)> disconn_callback_;
 
   std::string identity_;
@@ -76,10 +77,25 @@ public:
                           << "connect failed, error code: " << body->error_code;
                       OnFailure();
                     } else {
-                      OnConnect();
+                      OnConnect(*body);
                     }
                   }
                 });
+          }
+        });
+  }
+
+  void DoAskRun() {
+    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::AskRunRequest));
+    Packet::make_askrun(buf_.size(), buf_.data());
+    asio::async_write(
+        socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
+        [this, self = this->shared_from_this()](const asio::error_code &ec,
+                                                std::size_t bytes_transferred) {
+          if (ec || bytes_transferred != buf_.size()) {
+            OnFailure();
+          } else {
+            DoReading();
           }
         });
   }
@@ -92,20 +108,23 @@ public:
                                                 std::size_t bytes_transferred) {
           if (ec || bytes_transferred != buf_.size()) {
             OnFailure();
-            return;
+          } else {
+            Packet::Header *header =
+                reinterpret_cast<Packet::Header *>(buf_.data());
+            Packet::Response *body = reinterpret_cast<Packet::Response *>(
+                buf_.data() + sizeof(Packet::Header));
+            OnPacket(*body);
           }
-          Packet::Header *header =
-              reinterpret_cast<Packet::Header *>(buf_.data());
-          Packet::Response *body = reinterpret_cast<Packet::Response *>(
-              buf_.data() + sizeof(Packet::Header));
-          OnPacket(*body);
         });
   }
 
   void OnPacket(const Packet::Response &resp) {
     switch (resp.req_type) {
     case Packet::PacketType::DISCONNECT:
-      OnDisconnect();
+      OnDisconnect(resp);
+      break;
+    case Packet::PacketType::ASKRUN:
+      OnAskRun(resp);
       break;
     default:
       break;
@@ -118,6 +137,9 @@ public:
   void OnConnect(std::function<void(Pointer)> func) {
     conn_callback_ = std::move(func);
   }
+  void OnAskRun(std::function<void(Pointer)> func) {
+    askrun_callback_ = std::move(func);
+  }
   void OnDisconnect(std::function<void(Pointer)> func) {
     disconn_callback_ = std::move(func);
   }
@@ -127,13 +149,20 @@ public:
       failure_callback_(this->shared_from_this());
     }
   }
-  void OnConnect() {
+
+  void OnConnect(const Packet::Response &resp) {
     if (conn_callback_) {
       conn_callback_(this->shared_from_this());
     }
-    DoReading();
+    DoAskRun();
   }
-  void OnDisconnect() {
+  void OnAskRun(const Packet::Response &resp) {
+    if (askrun_callback_ && !resp.error_code) {
+      askrun_callback_(this->shared_from_this());
+    }
+    DoAskRun();
+  }
+  void OnDisconnect(const Packet::Response &resp) {
     if (disconn_callback_) {
       disconn_callback_(this->shared_from_this());
     }
@@ -188,6 +217,7 @@ public:
           [this](auto proxy) { HandleFailure(std::move(proxy)); });
       proxy_->OnConnect(
           [this](auto proxy) { HandleConnect(std::move(proxy)); });
+      proxy_->OnAskRun([this](auto proxy) { HandleAskRun(std::move(proxy)); });
       proxy_->OnDisconnect(
           [this](auto proxy) { HandleDisconnect(std::move(proxy)); });
       proxy_->Start();
@@ -196,6 +226,9 @@ public:
 
   void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) { Start(); }
   void HandleConnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {}
+  void HandleAskRun(std::shared_ptr<ServerProxy<Protocol>> proxy) {
+    comp_->RunOnce();
+  }
   void HandleDisconnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
     Start();
   }
