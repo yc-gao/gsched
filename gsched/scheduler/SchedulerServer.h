@@ -20,13 +20,18 @@ class ClientProxy : public std::enable_shared_from_this<ClientProxy<Protocol>> {
   typename Protocol::socket socket_;
   std::vector<std::size_t> buf_;
 
+  std::string name_;
+
   std::function<void(Pointer)> failure_callback_;
-  std::function<bool(Pointer, std::string)> conn_callback_;
+  std::function<bool(Pointer)> conn_callback_;
   std::function<void(Pointer)> disconn_callback_;
 
 public:
   ClientProxy(asio::io_context &ctx, typename Protocol::socket peer)
       : ctx_(ctx), socket_(std::move(peer)) {}
+
+  const std::string &GetName() const { return name_; }
+  void SetName(std::string name) { name_ = std::move(name); }
 
   void Start() {
     buf_.resize(sizeof(Packet::Header));
@@ -80,7 +85,7 @@ public:
   void OnFailure(std::function<void(Pointer)> func) {
     failure_callback_ = std::move(func);
   }
-  void OnConnect(std::function<bool(Pointer, std::string)> func) {
+  void OnConnect(std::function<bool(Pointer)> func) {
     conn_callback_ = std::move(func);
   }
   void OnDisconnect(std::function<void(Pointer)> func) {
@@ -100,9 +105,9 @@ public:
     Packet::ConnectRequest *packet =
         reinterpret_cast<Packet::ConnectRequest *>(buf);
 
-    bool flag = conn_callback_ &&
-                conn_callback_(this->shared_from_this(),
-                               std::string(packet->identity, packet->size));
+    SetName(std::string(packet->identity, packet->size));
+
+    bool flag = conn_callback_ && conn_callback_(this->shared_from_this());
 
     buf_.resize(sizeof(Packet::Header) + sizeof(Packet::Response));
     Packet::make_response(buf_.size(), buf_.data(), Packet::PacketType::CONNECT,
@@ -186,9 +191,8 @@ public:
                 HandleFailure(client);
               });
           client->OnConnect(
-              [this](std::shared_ptr<ClientProxy<Protocol>> client,
-                     std::string node) {
-                return HandleConnect(std::move(client), std::move(node));
+              [this](std::shared_ptr<ClientProxy<Protocol>> client) {
+                return HandleConnect(std::move(client));
               });
           client->OnDisconnect(
               [this](std::shared_ptr<ClientProxy<Protocol>> client) {
@@ -205,8 +209,7 @@ public:
     // TODO
   }
 
-  bool HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client,
-                     std::string node) {
+  bool HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
     return true;
   }
 
