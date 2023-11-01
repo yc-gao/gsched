@@ -174,7 +174,6 @@ class SchedulerServer {
 public:
   SchedulerServer(const AppConfig &cfg)
       : acceptor_(ctx_, "/tmp/scheduler.sock"), app_cfg_(cfg) {
-    acceptor_.set_option(asio::socket_base::reuse_address(true));
     Start();
   }
 
