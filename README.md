@@ -11,6 +11,7 @@
 ```bash
 export PATH="$PWD/build/install/bin"
 export LD_LIBRARY_PATH="$PWD/build/install/lib:$LD_LIBRARY_PATH"
+
 cmake -B build -D CMAKE_EXPORT_COMPILE_COMMANDS=1 -DCMAKE_INSTALL_PREFIX=./build/install -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j 4 && cmake --install build
 rm -rf /tmp/scheduler.sock && gsched_launcher --app tools/gsched_launcher/hello.json
 ```
