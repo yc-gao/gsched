@@ -5,6 +5,7 @@
 
 #include <asio.hpp>
 
+#include "EventLoop.h"
 #include "Scheduler.h"
 #include "common.h"
 #include "gsched/AppConfig.h"
@@ -14,201 +15,97 @@
 namespace gsched {
 
 template <typename Protocol>
-class ClientProxy : public std::enable_shared_from_this<ClientProxy<Protocol>> {
+class ClientProxy : public EventLoop<Protocol>,
+                    public std::enable_shared_from_this<ClientProxy<Protocol>> {
   using Pointer = std::shared_ptr<ClientProxy>;
 
-  asio::io_context &ctx_;
-  typename Protocol::socket socket_;
+  std::function<void(Pointer)> failure_cb_;
+  std::function<void(Pointer)> fire_cb_;
+  std::function<void(Pointer)> connect_cb_;
+  std::function<void(Pointer)> askrun_cb_;
+  std::function<void(Pointer)> disconnect_cb_;
 
-  std::function<void(Pointer)> failure_callback_;
-  std::function<void(Pointer)> conn_callback_;
-  std::function<void(Pointer)> askrun_callback_;
-  std::function<void(Pointer)> disconn_callback_;
-
-  std::vector<std::size_t> buf_;
   std::string identity_;
 
-  template <typename C, typename F1, typename F2>
-  void SendPacket(C &&c, F1 &&resolve, F2 &&reject) {
-    SendPacket(c.size(), c.data(), std::forward<F1>(resolve),
-               std::forward<F2>(reject));
-  }
-  template <typename F1, typename F2>
-  void SendPacket(std::size_t size, const void *buf, F1 &&resolve,
-                  F2 &&reject) {
-    asio::async_write(
-        socket_, asio::buffer(buf, size), asio::transfer_exactly(size),
-        [this, self = this->shared_from_this(), size,
-         resolve = std::forward<F1>(resolve),
-         reject = std::forward<F2>(reject)](const asio::error_code &error,
-                                            std::size_t bytes_transferred) {
-          if (error || bytes_transferred != size) {
-            LOG(WARNING) << "send packet error, msg: " << error.message();
-            reject();
-          } else {
-            resolve();
-          }
-        });
-  }
-
-  template <typename C, typename F1, typename F2>
-  void RecvPacket(C &c, F1 &&resolve, F2 &&reject) {
-    c.resize(sizeof(Packet::Header));
-    asio::async_read(
-        socket_, asio::buffer(c), asio::transfer_exactly(c.size()),
-        [this, self = this->shared_from_this(), &c,
-         resolve = std::forward<F1>(resolve),
-         reject = std::forward<F2>(reject)](const asio::error_code &error,
-                                            std::size_t bytes_transferred) {
-          if (error || bytes_transferred != c.size()) {
-            LOG(WARNING) << "recv header error, msg: " << error.message();
-            reject();
-          } else {
-            Packet::Header header =
-                *reinterpret_cast<Packet::Header *>(c.data());
-            c.resize(header.size);
-            asio::async_read(
-                socket_, asio::buffer(c), asio::transfer_exactly(c.size()),
-                [this, self = this->shared_from_this(), header, &c,
-                 resolve = std::move(resolve),
-                 reject = std::move(reject)](const asio::error_code &error,
-                                             std::size_t bytes_transferred) {
-                  if (error || bytes_transferred != buf_.size()) {
-                    LOG(WARNING) << "recv body error, msg: " << error.message();
-                    reject();
-                  } else {
-                    resolve(header, c.data());
-                  }
-                });
-          }
-        });
-  }
+  ClientProxy(asio::io_context &ctx, typename Protocol::socket peer)
+      : EventLoop<Protocol>(ctx, std::move(peer)) {}
 
 public:
-  ClientProxy(asio::io_context &ctx, typename Protocol::socket peer)
-      : ctx_(ctx), socket_(std::move(peer)) {}
+  void OnFailure(std::function<void(Pointer)> func) {
+    failure_cb_ = std::move(func);
+  }
+  void OnFailure() override {
+    if (failure_cb_) {
+      failure_cb_(this->shared_from_this());
+    }
+    EventLoop<Protocol>::OnFailure();
+  }
+  void OnFire(std::function<void(Pointer)> func) { fire_cb_ = std::move(func); }
+  void OnFire(std::size_t size, const void *buf) override {
+    if (size < sizeof(Packet::FireRequest)) {
+      LOG(WARNING) << "broken fire packet";
+      OnFailure();
+      return;
+    }
+    const Packet::FireRequest *req =
+        reinterpret_cast<const Packet::FireRequest *>(buf);
+    switch (req->type) {
+    default:
+      LOG(WARNING) << "undefined fire type";
+      OnFailure();
+      return;
+      break;
+    case Packet::FireType::IDENTITY:
+      SetIdentity(std::string(req->identity, req->identity_size));
+      break;
+    }
+    if (fire_cb_) {
+      fire_cb_(this->shared_from_this());
+    }
+    EventLoop<Protocol>::OnFire(size, buf);
+  }
+  void OnConnect(std::function<void(Pointer)> func) {
+    connect_cb_ = std::move(func);
+  }
+  void OnConnect(std::size_t size, const void *buf) override {
+    if (connect_cb_) {
+      connect_cb_(this->shared_from_this());
+    }
+    EventLoop<Protocol>::SendConnect(
+        EventLoop<Protocol>::Buffer(),
+        [this]() { EventLoop<Protocol>::MainLoop(); },
+        [this]() { OnFailure(); });
+  }
+  void OnAskRun(std::function<void(Pointer)> func) {
+    askrun_cb_ = std::move(func);
+  }
+  void OnAskRun(std::size_t size, const void *buf) override {
+    if (askrun_cb_) {
+      askrun_cb_(this->shared_from_this());
+    }
+    EventLoop<Protocol>::OnAskRun(size, buf);
+  }
+  void OnDisconnect(std::function<void(Pointer)> func) {
+    disconnect_cb_ = std::move(func);
+  }
+  void OnDisconnect(std::size_t size, const void *buf) override {
+    if (disconnect_cb_) {
+      disconnect_cb_(this->shared_from_this());
+    }
+    EventLoop<Protocol>::OnDisconnect(size, buf);
+  }
+
+  void Start() { EventLoop<Protocol>::MainLoop(); }
 
   const std::string &GetIdentity() const { return identity_; }
   void SetIdentity(std::string identity) { identity_ = std::move(identity); }
 
-  void Start() { EventLoop(); }
-
-  void EventLoop() {
-    RecvPacket(
-        buf_,
-        [this](const Packet::Header &header, void *buffer) {
-          DispatchPacket(header, buffer);
-        },
-        [this]() { OnFailure(); });
+  std::shared_ptr<EventLoop<Protocol>> RefSelf() override {
+    return this->shared_from_this();
   }
-
-  void DispatchPacket(const Packet::Header &header, void *buffer) {
-    switch (header.type) {
-    case Packet::PacketType::CONNECT:
-      OnConnect(header.size, buffer);
-      break;
-    case Packet::PacketType::FIRE:
-      OnFire(header.size, buffer);
-      break;
-    case Packet::PacketType::ASKRUN:
-      OnAskRun(header.size, buffer);
-      break;
-    case Packet::PacketType::DISCONNECT:
-      OnDisconnect(header.size, buffer);
-      break;
-    default:
-      LOG(WARNING) << "undefined packet, type: " << header.type;
-      OnFailure();
-      break;
-    }
-  }
-
-  void OnFailure(std::function<void(Pointer)> func) {
-    failure_callback_ = std::move(func);
-  }
-  void OnFailure() {
-    if (failure_callback_) {
-      failure_callback_(this->shared_from_this());
-    }
-  }
-
-  void OnConnect(std::function<void(Pointer)> func) {
-    conn_callback_ = std::move(func);
-  }
-  void OnConnect(std::size_t packet_size, void *buf) {
-    if (conn_callback_) {
-      conn_callback_(this->shared_from_this());
-    }
-    Packet::make_connect(buf_);
-    SendPacket(
-        buf_, [this]() { EventLoop(); },
-        [this]() {
-          LOG(WARNING) << "send connect packet failed";
-          OnFailure();
-        });
-  }
-
-  void OnFire(std::size_t packet_size, void *buf) {
-    if (packet_size < sizeof(Packet::FireRequest)) {
-      LOG(WARNING) << "broken fire packet";
-      OnFailure();
-    } else {
-      Packet::FireRequest *req = reinterpret_cast<Packet::FireRequest *>(buf);
-      switch (req->type) {
-      case Packet::FireType::NAME:
-        SetIdentity(std::string(req->identity, req->identity_size));
-        EventLoop();
-        break;
-      default:
-        LOG(WARNING) << "undefined fire type: " << req->type;
-        OnFailure();
-        break;
-      }
-    }
-  }
-
-  void OnAskRun(std::function<void(Pointer)> func) {
-    askrun_callback_ = std::move(func);
-  }
-  void OnAskRun(std::size_t packet_size, void *packet) {
-    if (askrun_callback_) {
-      askrun_callback_(this->shared_from_this());
-    }
-    EventLoop();
-  }
-
-  void OnDisconnect(std::function<void(Pointer)> func) {
-    disconn_callback_ = std::move(func);
-  }
-  void OnDisconnect(std::size_t packet_size, void *packet) {
-    Packet::make_disconnect(buf_);
-    SendPacket(
-        buf_,
-        [this]() {
-          if (disconn_callback_) {
-            disconn_callback_(this->shared_from_this());
-          }
-        },
-        [this]() {
-          LOG(WARNING) << "send disconnect packet failed";
-          if (disconn_callback_) {
-            disconn_callback_(this->shared_from_this());
-          }
-        });
-  }
-
-  void SendAskRun() {
-    std::size_t size = sizeof(Packet::Header) + sizeof(Packet::AskRunRequest);
-    std::shared_ptr<char[]> buf(new char[size]);
-    Packet::make_askrun(size, buf.get());
-
-    SendPacket(
-        size, buf.get(), [buf]() {},
-        []() { LOG(WARNING) << "send askrun packet failed"; });
-  }
-
-  static Pointer Create(asio::io_context &ctx, typename Protocol::socket peer) {
-    return Pointer(new ClientProxy(ctx, std::move(peer)));
+  static std::shared_ptr<ClientProxy> Create(asio::io_context &ctx,
+                                             typename Protocol::socket peer) {
+    return std::shared_ptr<ClientProxy>(new ClientProxy(ctx, std::move(peer)));
   }
 };
 
@@ -270,8 +167,8 @@ public:
   }
 
   void HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
-    // TODO
-    client->SendAskRun();
+    client->SendAskRun([]() {},
+                       []() { LOG(WARNING) << "send askrun packet failed"; });
   }
 
   void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {

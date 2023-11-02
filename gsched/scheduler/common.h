@@ -7,8 +7,8 @@
 namespace gsched {
 
 struct Packet {
-  enum PacketType { RESPONSE, CONNECT, DISCONNECT, FIRE, ASKRUN };
-  enum FireType { NAME };
+  enum PacketType { CONNECT, DISCONNECT, FIRE, ASKRUN };
+  enum FireType { IDENTITY };
 
   struct Header {
     std::size_t size;
