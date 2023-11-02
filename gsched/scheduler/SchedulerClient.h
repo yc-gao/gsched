@@ -22,6 +22,7 @@ class ServerProxy : public std::enable_shared_from_this<ServerProxy<Protocol>> {
 
   std::function<void(Pointer)> failure_callback_;
   std::function<void(Pointer)> conn_callback_;
+  std::function<void(Pointer)> askrun_callback_;
   std::function<void(Pointer)> disconn_callback_;
 
   std::string identity_;
@@ -115,6 +116,9 @@ public:
     case Packet::PacketType::DISCONNECT:
       OnDisconnect(header.size, buffer);
       break;
+    case Packet::PacketType::ASKRUN:
+      OnAskRun(header.size, buffer);
+      break;
     default:
       LOG(WARNING) << "undefined packet, type: " << header.type;
       break;
@@ -139,6 +143,15 @@ public:
     }
   }
 
+  void OnAskRun(std::function<void(Pointer)> func) {
+    askrun_callback_ = std::move(func);
+  }
+  void OnAskRun(std::size_t packet_size, void *buf) {
+    if (askrun_callback_) {
+      askrun_callback_(this->shared_from_this());
+    }
+  }
+
   void OnDisconnect(std::function<void(Pointer)> func) {
     disconn_callback_ = std::move(func);
   }
@@ -150,9 +163,11 @@ public:
   }
 
   void Disconnect() {
-    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest));
-    Packet::make_disconnect(buf_.size(), buf_.data());
-    SendPacket(buf_.size(), buf_.data(), []() {});
+    asio::post([this]() {
+      buf_.resize(sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest));
+      Packet::make_disconnect(buf_.size(), buf_.data());
+      SendPacket(buf_.size(), buf_.data(), []() {});
+    });
   }
 
   static Pointer Create(asio::io_context &ctx,
@@ -189,6 +204,7 @@ public:
           [this](auto proxy) { HandleFailure(std::move(proxy)); });
       proxy_->OnConnect(
           [this](auto proxy) { HandleConnect(std::move(proxy)); });
+      proxy_->OnAskRun([this](auto proxy) { HandleAskRun(std::move(proxy)); });
       proxy_->OnDisconnect(
           [this](auto proxy) { HandleDisconnect(std::move(proxy)); });
       proxy_->Start();
@@ -197,6 +213,9 @@ public:
 
   void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) { Start(); }
   void HandleConnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {}
+  void HandleAskRun(std::shared_ptr<ServerProxy<Protocol>> proxy) {
+    comp_->RunOnce();
+  }
   void HandleDisconnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
     Start();
   }

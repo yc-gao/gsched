@@ -7,7 +7,7 @@
 namespace gsched {
 
 struct Packet {
-  enum PacketType { RESPONSE, CONNECT, DISCONNECT, FIRE };
+  enum PacketType { RESPONSE, CONNECT, DISCONNECT, FIRE, ASKRUN };
   enum FireType { NAME };
 
   struct Header {
@@ -25,6 +25,7 @@ struct Packet {
       };
     };
   };
+  struct AskRunRequest {};
   struct DisconnectRequest {};
 
   template <typename T> static void make_connect(T &buf) {
@@ -58,6 +59,18 @@ struct Packet {
     req->type = fire_type;
     req->name_size = name.size();
     std::memcpy(req->name, name.data(), name.size());
+  }
+
+  template <typename T> static void make_askrun(T &buf) {
+    buf.resize(sizeof(Header) + sizeof(AskRunRequest));
+    make_askrun(buf.size(), buf.data());
+  }
+  static void make_askrun(std::size_t size, void *buf) {
+    CHECK(size >= (sizeof(Header) + sizeof(AskRunRequest)))
+        << "make askrun packet failed";
+    Header *header = reinterpret_cast<Header *>(buf);
+    header->type = PacketType::ASKRUN;
+    header->size = size - sizeof(*header);
   }
 
   template <typename T> static void make_disconnect(T &buf) {

@@ -25,6 +25,7 @@ class ClientProxy : public std::enable_shared_from_this<ClientProxy<Protocol>> {
 
   std::function<void(Pointer)> failure_callback_;
   std::function<void(Pointer)> conn_callback_;
+  std::function<void(Pointer)> askrun_callback_;
   std::function<void(Pointer)> disconn_callback_;
 
   template <typename F>
@@ -93,6 +94,9 @@ public:
     case Packet::PacketType::FIRE:
       OnFire(header.size, buffer);
       break;
+    case Packet::PacketType::ASKRUN:
+      OnAskRun(header.size, buffer);
+      break;
     case Packet::PacketType::DISCONNECT:
       OnDisconnect(header.size, buffer);
       break;
@@ -138,6 +142,15 @@ public:
     }
   }
 
+  void OnAskRun(std::function<void(Pointer)> func) {
+    askrun_callback_ = std::move(func);
+  }
+  void OnAskRun(std::size_t packet_size, void *packet) {
+    if (askrun_callback_) {
+      askrun_callback_(this->shared_from_this());
+    }
+  }
+
   void OnDisconnect(std::function<void(Pointer)> func) {
     disconn_callback_ = std::move(func);
   }
@@ -148,6 +161,13 @@ public:
     buf_.resize(sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest));
     Packet::make_disconnect(buf_.size(), buf_.data());
     SendPacket(buf_.size(), buf_.data(), []() {});
+  }
+
+  void SendRunPacket() {
+    asio::post(ctx_, [this]() {
+      Packet::make_askrun(buf_);
+      SendPacket(buf_.size(), buf_.data(), []() {});
+    });
   }
 
   static Pointer Create(asio::io_context &ctx, typename Protocol::socket peer) {
@@ -188,6 +208,10 @@ public:
               [this](std::shared_ptr<ClientProxy<Protocol>> client) {
                 HandleConnect(std::move(client));
               });
+          client->OnAskRun(
+              [this](std::shared_ptr<ClientProxy<Protocol>> client) {
+                HandleAskRun(std::move(client));
+              });
           client->OnDisconnect(
               [this](std::shared_ptr<ClientProxy<Protocol>> client) {
                 HandleDisconnect(std::move(client));
@@ -205,6 +229,11 @@ public:
 
   void HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
     // TODO
+  }
+
+  void HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
+    // TODO
+    client->SendRunPacket();
   }
 
   void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {
