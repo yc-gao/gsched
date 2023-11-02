@@ -171,7 +171,6 @@ public:
   void OnDisconnect(std::function<void(Pointer)> func) {
     disconn_callback_ = std::move(func);
   }
-
   void OnDisconnect(std::size_t packet_size, void *buf) {
     if (disconn_callback_) {
       disconn_callback_(this->shared_from_this());
@@ -192,6 +191,7 @@ public:
         sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest);
     std::shared_ptr<char[]> buf(new char[size]);
     Packet::make_disconnect(size, buf.get());
+
     SendPacket(
         size, buf.get(), [buf]() {}, []() {});
   }

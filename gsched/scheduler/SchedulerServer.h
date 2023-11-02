@@ -19,14 +19,14 @@ class ClientProxy : public std::enable_shared_from_this<ClientProxy<Protocol>> {
 
   asio::io_context &ctx_;
   typename Protocol::socket socket_;
-  std::vector<std::size_t> buf_;
-
-  std::string name_;
 
   std::function<void(Pointer)> failure_callback_;
   std::function<void(Pointer)> conn_callback_;
   std::function<void(Pointer)> askrun_callback_;
   std::function<void(Pointer)> disconn_callback_;
+
+  std::vector<std::size_t> buf_;
+  std::string name_;
 
   template <typename C, typename F1, typename F2>
   void SendPacket(C &&c, F1 &&resolve, F2 &&reject) {
