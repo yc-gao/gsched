@@ -103,9 +103,16 @@ public:
             [this]() {
               Packet::make_connect(buf_);
               SendPacket(
-                  buf_, [this]() { EventLoop(); }, [this]() { OnFailure(); });
+                  buf_, [this]() { EventLoop(); },
+                  [this]() {
+                    LOG(WARNING) << "send connect packet failed";
+                    OnFailure();
+                  });
             },
-            [this]() { OnFailure(); });
+            [this]() {
+              LOG(WARNING) << "send fire packet failed";
+              OnFailure();
+            });
       }
     });
   }
@@ -183,7 +190,8 @@ public:
     Packet::make_askrun(size, buf.get());
 
     SendPacket(
-        size, buf.get(), [buf]() {}, []() {});
+        size, buf.get(), [buf]() {},
+        []() { LOG(WARNING) << "send askrun packet failed"; });
   }
 
   void SendDisconnect() {
@@ -193,7 +201,8 @@ public:
     Packet::make_disconnect(size, buf.get());
 
     SendPacket(
-        size, buf.get(), [buf]() {}, []() {});
+        size, buf.get(), [buf]() {},
+        []() { LOG(WARNING) << "send disconnect failed"; });
   }
 
   static Pointer Create(asio::io_context &ctx,

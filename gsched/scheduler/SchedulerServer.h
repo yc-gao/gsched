@@ -141,7 +141,11 @@ public:
     }
     Packet::make_connect(buf_);
     SendPacket(
-        buf_, [this]() { EventLoop(); }, [this]() { OnFailure(); });
+        buf_, [this]() { EventLoop(); },
+        [this]() {
+          LOG(WARNING) << "send connect packet failed";
+          OnFailure();
+        });
   }
 
   void OnFire(std::size_t packet_size, void *buf) {
@@ -177,12 +181,20 @@ public:
     disconn_callback_ = std::move(func);
   }
   void OnDisconnect(std::size_t packet_size, void *packet) {
-    if (disconn_callback_) {
-      disconn_callback_(this->shared_from_this());
-    }
     Packet::make_disconnect(buf_);
     SendPacket(
-        buf_, []() {}, []() {});
+        buf_,
+        [this]() {
+          if (disconn_callback_) {
+            disconn_callback_(this->shared_from_this());
+          }
+        },
+        [this]() {
+          LOG(WARNING) << "send disconnect packet failed";
+          if (disconn_callback_) {
+            disconn_callback_(this->shared_from_this());
+          }
+        });
   }
 
   void SendAskRun() {
@@ -191,7 +203,8 @@ public:
     Packet::make_askrun(size, buf.get());
 
     SendPacket(
-        size, buf.get(), [buf]() {}, []() {});
+        size, buf.get(), [buf]() {},
+        []() { LOG(WARNING) << "send askrun packet failed"; });
   }
 
   static Pointer Create(asio::io_context &ctx, typename Protocol::socket peer) {
