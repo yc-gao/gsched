@@ -5,7 +5,7 @@
 #include <gflags/gflags.h>
 #include <gsched/gsched.h>
 
-DEFINE_string(name, "", "name to run");
+DEFINE_string(identity, "", "identity to run");
 DEFINE_string(library, "", "name to run");
 DEFINE_string(scheduler, "", "name to run");
 
@@ -29,7 +29,7 @@ int main(int argc, char *argv[]) {
   CHECK(!FLAGS_library.empty()) << "empty library";
   gsched::ComponentFactory::Instance().LoadModule(FLAGS_library);
 
-  gsched::SchedulerClient client(FLAGS_scheduler, FLAGS_name);
+  gsched::SchedulerClient client(FLAGS_scheduler, FLAGS_identity);
   g_shandler = [&](int) { client.Shutdown(); };
   client.Run();
   return 0;
