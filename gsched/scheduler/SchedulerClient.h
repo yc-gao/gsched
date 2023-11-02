@@ -217,23 +217,23 @@ class SchedulerClient {
 
   asio::io_context ctx_;
 
-  std::string server_;
-  std::string node_;
+  std::string scheduler_;
+  std::string identity_;
   Component *comp_;
 
   std::shared_ptr<ServerProxy<Protocol>> proxy_;
   bool shutdown_{false};
 
 public:
-  SchedulerClient(const std::string &server, const std::string &node)
-      : server_(server), node_(node),
-        comp_(ComponentFactory::Instance().GetComponent(node_)) {
-    CHECK(comp_) << "undefined component: " << node_;
+  SchedulerClient(const std::string &scheduler, const std::string &identity)
+      : scheduler_(scheduler), identity_(identity),
+        comp_(ComponentFactory::Instance().GetComponent(identity_)) {
+    CHECK(comp_) << "undefined component: " << identity_;
     Start();
   }
 
   void Start() {
-    proxy_ = ServerProxy<Protocol>::Create(ctx_, server_, node_);
+    proxy_ = ServerProxy<Protocol>::Create(ctx_, scheduler_, identity_);
     proxy_->OnFailure([this](auto proxy) { HandleFailure(std::move(proxy)); });
     proxy_->OnConnect([this](auto proxy) { HandleConnect(std::move(proxy)); });
     proxy_->OnAskRun([this](auto proxy) { HandleAskRun(std::move(proxy)); });
@@ -243,17 +243,18 @@ public:
   }
 
   void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) {
-    LOG(WARNING) << "server " << server_ << " disconnect on failure, retry...";
+    LOG(WARNING) << "server " << scheduler_
+                 << " disconnect on failure, retry...";
     Start();
   }
   void HandleConnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
-    LOG(INFO) << "server " << server_ << " connect";
+    LOG(INFO) << "server " << scheduler_ << " connect";
   }
   void HandleAskRun(std::shared_ptr<ServerProxy<Protocol>> proxy) {
     comp_->RunOnce();
   }
   void HandleDisconnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
-    LOG(INFO) << "server " << server_ << " disconnect";
+    LOG(INFO) << "server " << scheduler_ << " disconnect";
   }
 
   void Shutdown() {
@@ -262,7 +263,7 @@ public:
   }
   void Run() {
     ctx_.run();
-    LOG(INFO) << "node " << node_ << " shutdown success";
+    LOG(INFO) << "node " << identity_ << " shutdown success";
   }
 };
 

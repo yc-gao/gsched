@@ -20,8 +20,8 @@ struct Packet {
     FireType type;
     union {
       struct {
-        std::size_t name_size;
-        char name[128];
+        std::size_t identity_size;
+        char identity[128];
       };
     };
   };
@@ -41,12 +41,13 @@ struct Packet {
   }
 
   template <typename T>
-  static void make_fire(T &buf, FireType fire_type, const std::string &name) {
+  static void make_fire(T &buf, FireType fire_type,
+                        const std::string &identity) {
     buf.resize(sizeof(Header) + sizeof(FireRequest));
-    make_fire(buf.size(), buf.data(), fire_type, name);
+    make_fire(buf.size(), buf.data(), fire_type, identity);
   }
   static void make_fire(std::size_t size, void *buf, FireType fire_type,
-                        const std::string &name) {
+                        const std::string &identity) {
     CHECK(size >= (sizeof(Header) + sizeof(FireRequest)))
         << "make fire packet failed";
     Header *header = reinterpret_cast<Header *>(buf);
@@ -55,10 +56,11 @@ struct Packet {
 
     FireRequest *req =
         reinterpret_cast<FireRequest *>((char *)buf + sizeof(Header));
-    CHECK(name.size() <= sizeof(req->name)) << "make fire packet failed";
+    CHECK(identity.size() <= sizeof(req->identity))
+        << "make fire packet failed";
     req->type = fire_type;
-    req->name_size = name.size();
-    std::memcpy(req->name, name.data(), name.size());
+    req->identity_size = identity.size();
+    std::memcpy(req->identity, identity.data(), identity.size());
   }
 
   template <typename T> static void make_askrun(T &buf) {

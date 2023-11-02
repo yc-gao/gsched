@@ -26,7 +26,7 @@ class ClientProxy : public std::enable_shared_from_this<ClientProxy<Protocol>> {
   std::function<void(Pointer)> disconn_callback_;
 
   std::vector<std::size_t> buf_;
-  std::string name_;
+  std::string identity_;
 
   template <typename C, typename F1, typename F2>
   void SendPacket(C &&c, F1 &&resolve, F2 &&reject) {
@@ -88,8 +88,8 @@ public:
   ClientProxy(asio::io_context &ctx, typename Protocol::socket peer)
       : ctx_(ctx), socket_(std::move(peer)) {}
 
-  const std::string &GetName() const { return name_; }
-  void SetName(std::string name) { name_ = std::move(name); }
+  const std::string &GetIdentity() const { return identity_; }
+  void SetIdentity(std::string identity) { identity_ = std::move(identity); }
 
   void Start() { EventLoop(); }
 
@@ -156,7 +156,7 @@ public:
       Packet::FireRequest *req = reinterpret_cast<Packet::FireRequest *>(buf);
       switch (req->type) {
       case Packet::FireType::NAME:
-        SetName(std::string(req->name, req->name_size));
+        SetIdentity(std::string(req->identity, req->identity_size));
         EventLoop();
         break;
       default:
@@ -261,11 +261,12 @@ public:
   }
 
   void HandleFailure(std::shared_ptr<ClientProxy<Protocol>> client) {
-    LOG(WARNING) << "client " << client->GetName() << " disconnect on failure";
+    LOG(WARNING) << "client " << client->GetIdentity()
+                 << " disconnect on failure";
   }
 
   void HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
-    LOG(INFO) << "client " << client->GetName() << " connect";
+    LOG(INFO) << "client " << client->GetIdentity() << " connect";
   }
 
   void HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
@@ -274,7 +275,7 @@ public:
   }
 
   void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {
-    LOG(INFO) << "client " << client->GetName() << " disconnect";
+    LOG(INFO) << "client " << client->GetIdentity() << " disconnect";
   }
 
   void Shutdown() { shutdown_ = true; }
@@ -284,9 +285,10 @@ public:
     auto &&nodes = app_cfg_.Nodes();
     std::transform(nodes.begin(), nodes.end(),
                    std::back_inserter(sub_processes), [this](auto &&node) {
-                     return Process::Create(
-                         "gsched_loader", "--name", node.Name(), "--library",
-                         node.Library(), "--scheduler", "/tmp/scheduler.sock");
+                     return Process::Create("gsched_loader", "--identity",
+                                            node.Name(), "--library",
+                                            node.Library(), "--scheduler",
+                                            "/tmp/scheduler.sock");
                    });
     // TODO: fix client disconnect failed issue
     ctx_.run();
