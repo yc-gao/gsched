@@ -28,45 +28,56 @@ class ClientProxy : public std::enable_shared_from_this<ClientProxy<Protocol>> {
   std::function<void(Pointer)> askrun_callback_;
   std::function<void(Pointer)> disconn_callback_;
 
-  template <typename F>
-  void SendPacket(std::size_t size, const void *buf, F &&cb) {
+  template <typename C, typename F1, typename F2>
+  void SendPacket(C &&c, F1 &&resolve, F2 &&reject) {
+    SendPacket(c.size(), c.data(), std::forward<F1>(resolve),
+               std::forward<F2>(reject));
+  }
+  template <typename F1, typename F2>
+  void SendPacket(std::size_t size, const void *buf, F1 &&resolve,
+                  F2 &&reject) {
     asio::async_write(
         socket_, asio::buffer(buf, size), asio::transfer_exactly(size),
-        [this, size, self = this->shared_from_this(), cb = std::forward<F>(cb)](
-            const asio::error_code &error, std::size_t bytes_transferred) {
+        [this, self = this->shared_from_this(), size,
+         resolve = std::forward<F1>(resolve),
+         reject = std::forward<F2>(reject)](const asio::error_code &error,
+                                            std::size_t bytes_transferred) {
           if (error || bytes_transferred != size) {
-            LOG(WARNING) << "send packet error: " << error.message();
-            OnFailure();
+            LOG(WARNING) << "send packet error, msg: " << error.message();
+            reject();
           } else {
-            cb();
+            resolve();
           }
         });
   }
 
-  template <typename F> void RecvPacket(F &&cb) {
-    buf_.resize(sizeof(Packet::Header));
+  template <typename C, typename F1, typename F2>
+  void RecvPacket(C &c, F1 &&resolve, F2 &&reject) {
+    c.resize(sizeof(Packet::Header));
     asio::async_read(
-        socket_, asio::buffer(buf_), asio::transfer_exactly(buf_.size()),
-        [this, self = this->shared_from_this(), cb = std::forward<F>(cb)](
-            const asio::error_code &error, std::size_t bytes_transferred) {
-          if (error || bytes_transferred != buf_.size()) {
+        socket_, asio::buffer(c), asio::transfer_exactly(c.size()),
+        [this, self = this->shared_from_this(), &c,
+         resolve = std::forward<F1>(resolve),
+         reject = std::forward<F2>(reject)](const asio::error_code &error,
+                                            std::size_t bytes_transferred) {
+          if (error || bytes_transferred != c.size()) {
             LOG(WARNING) << "recv header error, msg: " << error.message();
-            OnFailure();
+            reject();
           } else {
             Packet::Header header =
-                *reinterpret_cast<Packet::Header *>(buf_.data());
-            buf_.resize(header.size);
+                *reinterpret_cast<Packet::Header *>(c.data());
+            c.resize(header.size);
             asio::async_read(
-                socket_, asio::buffer(buf_),
-                asio::transfer_exactly(buf_.size()),
-                [this, header, self = this->shared_from_this(),
-                 cb = std::move(cb)](const asio::error_code &error,
-                                     std::size_t bytes_transferred) {
+                socket_, asio::buffer(c), asio::transfer_exactly(c.size()),
+                [this, self = this->shared_from_this(), header, &c,
+                 resolve = std::move(resolve),
+                 reject = std::move(reject)](const asio::error_code &error,
+                                             std::size_t bytes_transferred) {
                   if (error || bytes_transferred != buf_.size()) {
                     LOG(WARNING) << "recv body error, msg: " << error.message();
-                    OnFailure();
+                    reject();
                   } else {
-                    cb(header, buf_.data());
+                    resolve(header, c.data());
                   }
                 });
           }
@@ -80,10 +91,15 @@ public:
   const std::string &GetName() const { return name_; }
   void SetName(std::string name) { name_ = std::move(name); }
 
-  void Start() {
-    RecvPacket([this](const Packet::Header &header, void *buffer) {
-      DispatchPacket(header, buffer);
-    });
+  void Start() { EventLoop(); }
+
+  void EventLoop() {
+    RecvPacket(
+        buf_,
+        [this](const Packet::Header &header, void *buffer) {
+          DispatchPacket(header, buffer);
+        },
+        [this]() { OnFailure(); });
   }
 
   void DispatchPacket(const Packet::Header &header, void *buffer) {
@@ -102,6 +118,7 @@ public:
       break;
     default:
       LOG(WARNING) << "undefined packet, type: " << header.type;
+      OnFailure();
       break;
     }
   }
@@ -123,21 +140,24 @@ public:
       conn_callback_(this->shared_from_this());
     }
     Packet::make_connect(buf_);
-    SendPacket(buf_.size(), buf_.data(), [this]() { Start(); });
+    SendPacket(
+        buf_, [this]() { EventLoop(); }, [this]() { OnFailure(); });
   }
 
   void OnFire(std::size_t packet_size, void *buf) {
     if (packet_size < sizeof(Packet::FireRequest)) {
       LOG(WARNING) << "broken fire packet";
+      OnFailure();
     } else {
       Packet::FireRequest *req = reinterpret_cast<Packet::FireRequest *>(buf);
       switch (req->type) {
       case Packet::FireType::NAME:
         SetName(std::string(req->name, req->name_size));
-        Start();
+        EventLoop();
         break;
       default:
         LOG(WARNING) << "undefined fire type: " << req->type;
+        OnFailure();
         break;
       }
     }
@@ -150,6 +170,7 @@ public:
     if (askrun_callback_) {
       askrun_callback_(this->shared_from_this());
     }
+    EventLoop();
   }
 
   void OnDisconnect(std::function<void(Pointer)> func) {
@@ -159,17 +180,18 @@ public:
     if (disconn_callback_) {
       disconn_callback_(this->shared_from_this());
     }
-    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest));
-    Packet::make_disconnect(buf_.size(), buf_.data());
-    SendPacket(buf_.size(), buf_.data(), []() {});
+    Packet::make_disconnect(buf_);
+    SendPacket(
+        buf_, []() {}, []() {});
   }
 
-  void SendAskRun(std::function<void()> func = []() {}) {
+  void SendAskRun() {
     std::size_t size = sizeof(Packet::Header) + sizeof(Packet::AskRunRequest);
     std::unique_ptr<char[]> buf(new char[size]);
     Packet::make_askrun(size, buf.get());
-    SendPacket(size, buf.get(),
-               [tmp = std::move(buf), cb = std::move(func)]() { cb(); });
+
+    SendPacket(
+        size, buf.get(), [tmp = std::move(buf)]() {}, []() {});
   }
 
   static Pointer Create(asio::io_context &ctx, typename Protocol::socket peer) {
