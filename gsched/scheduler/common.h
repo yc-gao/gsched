@@ -27,6 +27,10 @@ struct Packet {
   };
   struct DisconnectRequest {};
 
+  template <typename T> static void make_connect(T &buf) {
+    buf.resize(sizeof(Header) + sizeof(ConnectRequest));
+    make_connect(buf.size(), buf.data());
+  }
   static void make_connect(std::size_t size, void *buf) {
     CHECK(size >= (sizeof(Header) + sizeof(ConnectRequest)))
         << "make connect packet failed";
@@ -35,6 +39,11 @@ struct Packet {
     header->size = size - sizeof(*header);
   }
 
+  template <typename T>
+  static void make_fire(T &buf, FireType fire_type, const std::string &name) {
+    buf.resize(sizeof(Header) + sizeof(FireRequest));
+    make_fire(buf.size(), buf.data(), fire_type, name);
+  }
   static void make_fire(std::size_t size, void *buf, FireType fire_type,
                         const std::string &name) {
     CHECK(size >= (sizeof(Header) + sizeof(FireRequest)))
@@ -51,6 +60,10 @@ struct Packet {
     std::memcpy(req->name, name.data(), name.size());
   }
 
+  template <typename T> static void make_disconnect(T &buf) {
+    buf.resize(sizeof(Header) + sizeof(DisconnectRequest));
+    make_disconnect(buf.size(), buf.data());
+  }
   static void make_disconnect(std::size_t size, void *buf) {
     CHECK(size >= (sizeof(Header) + sizeof(DisconnectRequest)))
         << "make disconnect packet failed";
