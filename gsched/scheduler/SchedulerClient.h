@@ -138,8 +138,8 @@ public:
     if (conn_callback_) {
       conn_callback_(this->shared_from_this());
     }
-    Packet::make_askrun(buf_);
-    SendPacket(buf_.size(), buf_.data(), [this]() { EventLoop(); });
+    SendAskRun();
+    EventLoop();
   }
 
   void OnAskRun(std::function<void(Pointer)> func) {
@@ -149,6 +149,7 @@ public:
     if (askrun_callback_) {
       askrun_callback_(this->shared_from_this());
     }
+    SendAskRun();
     EventLoop();
   }
 
@@ -162,12 +163,19 @@ public:
     }
   }
 
-  void Disconnect() {
-    asio::post([this]() {
-      buf_.resize(sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest));
-      Packet::make_disconnect(buf_.size(), buf_.data());
-      SendPacket(buf_.size(), buf_.data(), []() {});
-    });
+  void SendAskRun() {
+    std::size_t size = sizeof(Packet::Header) + sizeof(Packet::AskRunRequest);
+    std::unique_ptr<char[]> buf(new char[size]);
+    Packet::make_askrun(size, buf.get());
+    SendPacket(size, buf.get(), [tmp = std::move(buf)]() {});
+  }
+
+  void SendDisconnect() {
+    std::size_t size =
+        sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest);
+    std::unique_ptr<char[]> buf(new char[size]);
+    Packet::make_disconnect(size, buf.get());
+    SendPacket(size, buf.get(), [tmp = std::move(buf)]() {});
   }
 
   static Pointer Create(asio::io_context &ctx,
@@ -222,7 +230,7 @@ public:
 
   void Shutdown() {
     shutdown_ = true;
-    proxy_->Disconnect();
+    proxy_->SendDisconnect();
   }
   void Run() {
     ctx_.run();

@@ -164,11 +164,11 @@ public:
     SendPacket(buf_.size(), buf_.data(), []() {});
   }
 
-  void SendRunPacket() {
-    asio::post(ctx_, [this]() {
-      Packet::make_askrun(buf_);
-      SendPacket(buf_.size(), buf_.data(), []() {});
-    });
+  void SendAskRun() {
+    std::size_t size = sizeof(Packet::Header) + sizeof(Packet::AskRunRequest);
+    std::unique_ptr<char[]> buf(new char[size]);
+    Packet::make_askrun(size, buf.get());
+    SendPacket(size, buf.get(), [tmp = std::move(buf)]() {});
   }
 
   static Pointer Create(asio::io_context &ctx, typename Protocol::socket peer) {
