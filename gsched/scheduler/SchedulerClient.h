@@ -237,13 +237,18 @@ public:
     }
   }
 
-  void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) { Start(); }
-  void HandleConnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {}
+  void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) {
+    LOG(WARNING) << "server " << server_ << " disconnect on failure, retry...";
+    Start();
+  }
+  void HandleConnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
+    LOG(INFO) << "server " << server_ << " connect";
+  }
   void HandleAskRun(std::shared_ptr<ServerProxy<Protocol>> proxy) {
     comp_->RunOnce();
   }
   void HandleDisconnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
-    Start();
+    LOG(INFO) << "server " << server_ << " disconnect";
   }
 
   void Shutdown() {

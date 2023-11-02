@@ -248,11 +248,11 @@ public:
   }
 
   void HandleFailure(std::shared_ptr<ClientProxy<Protocol>> client) {
-    // TODO
+    LOG(WARNING) << "client " << client->GetName() << " disconnect on failure";
   }
 
   void HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
-    // TODO
+    LOG(INFO) << "client " << client->GetName() << " connect";
   }
 
   void HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
@@ -261,7 +261,7 @@ public:
   }
 
   void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {
-    // TODO
+    LOG(INFO) << "client " << client->GetName() << " disconnect";
   }
 
   void Shutdown() { shutdown_ = true; }
