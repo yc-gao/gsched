@@ -289,8 +289,7 @@ public:
                          node.Library(), "--scheduler", "/tmp/scheduler.sock");
                    });
     // TODO: fix client disconnect failed issue
-    while (ctx_.run_for(std::chrono::seconds(1)) || !shutdown_) {
-    }
+    ctx_.run();
     LOG(INFO) << "SchedulerServer shutdown success";
   }
 };

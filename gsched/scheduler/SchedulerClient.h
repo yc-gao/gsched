@@ -262,7 +262,7 @@ public:
   }
   void Run() {
     ctx_.run();
-    LOG(INFO) << "node " << node_ << "shutdown success";
+    LOG(INFO) << "node " << node_ << " shutdown success";
   }
 };
 
