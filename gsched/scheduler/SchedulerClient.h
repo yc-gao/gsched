@@ -138,8 +138,7 @@ public:
     if (conn_callback_) {
       conn_callback_(this->shared_from_this());
     }
-    SendAskRun();
-    EventLoop();
+    SendAskRun([this]() { EventLoop(); });
   }
 
   void OnAskRun(std::function<void(Pointer)> func) {
@@ -149,8 +148,7 @@ public:
     if (askrun_callback_) {
       askrun_callback_(this->shared_from_this());
     }
-    SendAskRun();
-    EventLoop();
+    SendAskRun([this]() { EventLoop(); });
   }
 
   void OnDisconnect(std::function<void(Pointer)> func) {
@@ -163,19 +161,21 @@ public:
     }
   }
 
-  void SendAskRun() {
+  void SendAskRun(std::function<void()> func = []() {}) {
     std::size_t size = sizeof(Packet::Header) + sizeof(Packet::AskRunRequest);
     std::unique_ptr<char[]> buf(new char[size]);
     Packet::make_askrun(size, buf.get());
-    SendPacket(size, buf.get(), [tmp = std::move(buf)]() {});
+    SendPacket(size, buf.get(),
+               [tmp = std::move(buf), cb = std::move(func)]() { cb(); });
   }
 
-  void SendDisconnect() {
+  void SendDisconnect(std::function<void()> func = []() {}) {
     std::size_t size =
         sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest);
     std::unique_ptr<char[]> buf(new char[size]);
     Packet::make_disconnect(size, buf.get());
-    SendPacket(size, buf.get(), [tmp = std::move(buf)]() {});
+    SendPacket(size, buf.get(),
+               [tmp = std::move(buf), cb = std::move(func)]() { cb(); });
   }
 
   static Pointer Create(asio::io_context &ctx,

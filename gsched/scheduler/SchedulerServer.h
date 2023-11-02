@@ -164,11 +164,12 @@ public:
     SendPacket(buf_.size(), buf_.data(), []() {});
   }
 
-  void SendAskRun() {
+  void SendAskRun(std::function<void()> func = []() {}) {
     std::size_t size = sizeof(Packet::Header) + sizeof(Packet::AskRunRequest);
     std::unique_ptr<char[]> buf(new char[size]);
     Packet::make_askrun(size, buf.get());
-    SendPacket(size, buf.get(), [tmp = std::move(buf)]() {});
+    SendPacket(size, buf.get(),
+               [tmp = std::move(buf), cb = std::move(func)]() { cb(); });
   }
 
   static Pointer Create(asio::io_context &ctx, typename Protocol::socket peer) {
@@ -234,7 +235,7 @@ public:
 
   void HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
     // TODO
-    // client->SendRunPacket();
+    client->SendAskRun();
   }
 
   void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {
