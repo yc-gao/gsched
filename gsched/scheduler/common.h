@@ -7,7 +7,8 @@
 namespace gsched {
 
 struct Packet {
-  enum PacketType { RESPONSE, CONNECT, DISCONNECT };
+  enum PacketType { RESPONSE, CONNECT, DISCONNECT, FIRE };
+  enum FireType { NAME };
 
   struct Header {
     std::size_t size;
@@ -15,6 +16,15 @@ struct Packet {
   };
 
   struct ConnectRequest {};
+  struct FireRequest {
+    FireType type;
+    union {
+      struct {
+        std::size_t name_size;
+        char name[128];
+      };
+    };
+  };
   struct DisconnectRequest {};
 
   static void make_connect(std::size_t size, void *buf) {
@@ -23,6 +33,22 @@ struct Packet {
     Header *header = reinterpret_cast<Header *>(buf);
     header->type = PacketType::CONNECT;
     header->size = size - sizeof(*header);
+  }
+
+  static void make_fire(std::size_t size, void *buf, FireType fire_type,
+                        const std::string &name) {
+    CHECK(size >= (sizeof(Header) + sizeof(FireRequest)))
+        << "make fire packet failed";
+    Header *header = reinterpret_cast<Header *>(buf);
+    header->type = PacketType::FIRE;
+    header->size = size - sizeof(*header);
+
+    FireRequest *req =
+        reinterpret_cast<FireRequest *>((char *)buf + sizeof(Header));
+    CHECK(name.size() <= sizeof(req->name)) << "make fire packet failed";
+    req->type = fire_type;
+    req->name_size = name.size();
+    std::memcpy(req->name, name.data(), name.size());
   }
 
   static void make_disconnect(std::size_t size, void *buf) {

@@ -90,6 +90,9 @@ public:
     case Packet::PacketType::CONNECT:
       OnConnect(header.size, buffer);
       break;
+    case Packet::PacketType::FIRE:
+      OnFire(header.size, buffer);
+      break;
     case Packet::PacketType::DISCONNECT:
       OnDisconnect(header.size, buffer);
       break;
@@ -116,6 +119,23 @@ public:
       conn_callback_(this->shared_from_this());
     }
     Start();
+  }
+
+  void OnFire(std::size_t packet_size, void *buf) {
+    if (packet_size < sizeof(Packet::FireRequest)) {
+      LOG(WARNING) << "broken fire packet";
+    } else {
+      Packet::FireRequest *req = reinterpret_cast<Packet::FireRequest *>(buf);
+      switch (req->type) {
+      case Packet::FireType::NAME:
+        SetName(std::string(req->name, req->name_size));
+        Start();
+        break;
+      default:
+        LOG(WARNING) << "undefined fire type: " << req->type;
+        break;
+      }
+    }
   }
 
   void OnDisconnect(std::function<void(Pointer)> func) {

@@ -91,11 +91,16 @@ public:
   }
 
   void DoConnect() {
-    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::ConnectRequest));
-    Packet::make_connect(buf_.size(), buf_.data());
+    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::FireRequest));
+    Packet::make_fire(buf_.size(), buf_.data(), Packet::FireType::NAME,
+                      identity_);
     SendPacket(buf_.size(), buf_.data(), [this]() {
-      OnConnect();
-      EventLoop();
+      buf_.resize(sizeof(Packet::Header) + sizeof(Packet::ConnectRequest));
+      Packet::make_connect(buf_.size(), buf_.data());
+      SendPacket(buf_.size(), buf_.data(), [this]() {
+        OnConnect();
+        EventLoop();
+      });
     });
   }
 
