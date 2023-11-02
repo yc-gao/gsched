@@ -233,17 +233,13 @@ public:
   }
 
   void Start() {
-    if (!shutdown_) {
-      proxy_ = ServerProxy<Protocol>::Create(ctx_, server_, node_);
-      proxy_->OnFailure(
-          [this](auto proxy) { HandleFailure(std::move(proxy)); });
-      proxy_->OnConnect(
-          [this](auto proxy) { HandleConnect(std::move(proxy)); });
-      proxy_->OnAskRun([this](auto proxy) { HandleAskRun(std::move(proxy)); });
-      proxy_->OnDisconnect(
-          [this](auto proxy) { HandleDisconnect(std::move(proxy)); });
-      proxy_->Start();
-    }
+    proxy_ = ServerProxy<Protocol>::Create(ctx_, server_, node_);
+    proxy_->OnFailure([this](auto proxy) { HandleFailure(std::move(proxy)); });
+    proxy_->OnConnect([this](auto proxy) { HandleConnect(std::move(proxy)); });
+    proxy_->OnAskRun([this](auto proxy) { HandleAskRun(std::move(proxy)); });
+    proxy_->OnDisconnect(
+        [this](auto proxy) { HandleDisconnect(std::move(proxy)); });
+    proxy_->Start();
   }
 
   void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) {
