@@ -92,16 +92,10 @@ public:
   }
 
   void DoConnect() {
-    buf_.resize(sizeof(Packet::Header) + sizeof(Packet::FireRequest));
-    Packet::make_fire(buf_.size(), buf_.data(), Packet::FireType::NAME,
-                      identity_);
+    Packet::make_fire(buf_, Packet::FireType::NAME, identity_);
     SendPacket(buf_.size(), buf_.data(), [this]() {
-      buf_.resize(sizeof(Packet::Header) + sizeof(Packet::ConnectRequest));
-      Packet::make_connect(buf_.size(), buf_.data());
-      SendPacket(buf_.size(), buf_.data(), [this]() {
-        OnConnect();
-        EventLoop();
-      });
+      Packet::make_connect(buf_);
+      SendPacket(buf_.size(), buf_.data(), [this]() { EventLoop(); });
     });
   }
 
@@ -113,11 +107,14 @@ public:
 
   void DispatchPacket(const Packet::Header &header, void *buffer) {
     switch (header.type) {
-    case Packet::PacketType::DISCONNECT:
-      OnDisconnect(header.size, buffer);
+    case Packet::PacketType::CONNECT:
+      OnConnect(header.size, buffer);
       break;
     case Packet::PacketType::ASKRUN:
       OnAskRun(header.size, buffer);
+      break;
+    case Packet::PacketType::DISCONNECT:
+      OnDisconnect(header.size, buffer);
       break;
     default:
       LOG(WARNING) << "undefined packet, type: " << header.type;
@@ -137,10 +134,12 @@ public:
   void OnConnect(std::function<void(Pointer)> func) {
     conn_callback_ = std::move(func);
   }
-  void OnConnect() {
+  void OnConnect(std::size_t packet_size, void *buf) {
     if (conn_callback_) {
       conn_callback_(this->shared_from_this());
     }
+    Packet::make_askrun(buf_);
+    SendPacket(buf_.size(), buf_.data(), [this]() { EventLoop(); });
   }
 
   void OnAskRun(std::function<void(Pointer)> func) {
@@ -150,6 +149,7 @@ public:
     if (askrun_callback_) {
       askrun_callback_(this->shared_from_this());
     }
+    EventLoop();
   }
 
   void OnDisconnect(std::function<void(Pointer)> func) {

@@ -122,7 +122,8 @@ public:
     if (conn_callback_) {
       conn_callback_(this->shared_from_this());
     }
-    Start();
+    Packet::make_connect(buf_);
+    SendPacket(buf_.size(), buf_.data(), [this]() { Start(); });
   }
 
   void OnFire(std::size_t packet_size, void *buf) {
@@ -233,7 +234,7 @@ public:
 
   void HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
     // TODO
-    client->SendRunPacket();
+    // client->SendRunPacket();
   }
 
   void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {
