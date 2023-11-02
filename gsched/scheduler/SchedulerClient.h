@@ -180,20 +180,20 @@ public:
 
   void SendAskRun() {
     std::size_t size = sizeof(Packet::Header) + sizeof(Packet::AskRunRequest);
-    std::unique_ptr<char[]> buf(new char[size]);
+    std::shared_ptr<char[]> buf(new char[size]);
     Packet::make_askrun(size, buf.get());
 
     SendPacket(
-        size, buf.get(), [tmp = std::move(buf)]() {}, []() {});
+        size, buf.get(), [buf]() {}, []() {});
   }
 
   void SendDisconnect() {
     std::size_t size =
         sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest);
-    std::unique_ptr<char[]> buf(new char[size]);
+    std::shared_ptr<char[]> buf(new char[size]);
     Packet::make_disconnect(size, buf.get());
     SendPacket(
-        size, buf.get(), [tmp = std::move(buf)]() {}, []() {});
+        size, buf.get(), [buf]() {}, []() {});
   }
 
   static Pointer Create(asio::io_context &ctx,
