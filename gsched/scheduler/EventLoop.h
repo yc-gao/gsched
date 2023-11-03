@@ -2,6 +2,7 @@
 #include <vector>
 
 #include <asio.hpp>
+#include <boost/signals2.hpp>
 
 #include "common.h"
 
@@ -43,7 +44,9 @@ void RecvPacket(S &s, C &c, F1 &&resolve, F2 &&reject) {
 
 } // namespace
 
-template <typename Protocol> class EventLoop {
+template <typename Protocol, typename Inhert> class EventLoop {
+  using pointer_type = std::shared_ptr<Inhert>;
+
   asio::io_context &ctx_;
   typename Protocol::socket &socket_;
 
@@ -69,7 +72,7 @@ public:
   }
 
   void WriteLoop() {
-    if (wbuf_.size() && !status_) {
+    if (!status_) {
       asio::async_write(
           socket_, wbuf_.data(), asio::transfer_all(),
           [this, self = RefSelf()](const asio::error_code &error,
@@ -78,7 +81,9 @@ public:
               OnFailure();
             } else {
               wbuf_.consume(bytes_transferred);
-              WriteLoop();
+              if (wbuf_.size()) {
+                WriteLoop();
+              }
             }
           });
     }
@@ -87,11 +92,11 @@ public:
   void DispatchPacket(Packet::PacketType type, std::size_t size,
                       const void *buf) {
     switch (type) {
-    case Packet::PacketType::FIRE:
-      OnFire(size, buf);
-      break;
     case Packet::PacketType::CONNECT:
       OnConnect(size, buf);
+      break;
+    case Packet::PacketType::FIRE:
+      OnFire(size, buf);
       break;
     case Packet::PacketType::ASKRUN:
       OnAskRun(size, buf);
@@ -106,12 +111,12 @@ public:
   }
 
   virtual void OnFailure() { status_ = -1; }
-  virtual void OnFire(std::size_t size, const void *buf) { ReadLoop(); }
   virtual void OnConnect(std::size_t size, const void *buf) { ReadLoop(); }
+  virtual void OnFire(std::size_t size, const void *buf) { ReadLoop(); }
   virtual void OnAskRun(std::size_t size, const void *buf) { ReadLoop(); }
   virtual void OnDisconnect(std::size_t size, const void *buf) { status_ = 1; }
 
-  virtual std::shared_ptr<EventLoop> RefSelf() = 0;
+  virtual pointer_type RefSelf() = 0;
   int Status() const { return status_; }
 
   template <typename T> void SendPacket(const T &packet) {
@@ -134,6 +139,64 @@ public:
   void SendAskRun() { SendPacket(Packet::AskRunRequest()); }
   void SendFire(const Packet::FireRequest &packet) { SendPacket(packet); }
   void SendDisconnect() { SendPacket(Packet::ConnectRequest()); }
+};
+
+template <typename Protocol, typename Inhert>
+class SchedulerProxy : public EventLoop<Protocol, Inhert> {
+  using eventloop = EventLoop<Protocol, Inhert>;
+  using pointer_type = std::shared_ptr<Inhert>;
+
+  boost::signals2::signal<void()> failure_cb_;
+  boost::signals2::signal<void(std::size_t size, const void *buf)> connect_cb_;
+  boost::signals2::signal<void(std::size_t size, const void *buf)> fire_cb_;
+  boost::signals2::signal<void(std::size_t size, const void *buf)> askrun_cb_;
+  boost::signals2::signal<void(std::size_t size, const void *buf)>
+      disconnect_cb_;
+
+public:
+  SchedulerProxy(asio::io_context &ctx, typename Protocol::socket &socket)
+      : eventloop(ctx, socket) {}
+
+  void OnFailure(std::function<void()> func) {
+    failure_cb_.connect(std::move(func));
+  }
+  void OnConnect(std::function<void(std::size_t, const void *)> func) {
+    connect_cb_.connect(std::move(func));
+  }
+  void OnFire(std::function<void(std::size_t, const void *)> func) {
+    fire_cb_.connect(std::move(func));
+  }
+  void OnAskRun(std::function<void(std::size_t, const void *)> func) {
+    askrun_cb_.connect(std::move(func));
+  }
+  void OnDisconnect(std::function<void(std::size_t, const void *)> func) {
+    disconnect_cb_.connect(std::move(func));
+  }
+
+  void OnFailure() {
+    failure_cb_();
+    eventloop::OnFailure();
+  }
+
+  void OnConnect(std::size_t size, const void *buf) {
+    connect_cb_(size, buf);
+    eventloop::OnConnect(size, buf);
+  }
+
+  void OnFire(std::size_t size, const void *buf) {
+    fire_cb_(size, buf);
+    eventloop::OnFire(size, buf);
+  }
+
+  void OnAskRun(std::size_t size, const void *buf) {
+    askrun_cb_(size, buf);
+    eventloop::OnAskRun(size, buf);
+  }
+
+  void OnDisconnect(std::size_t size, const void *buf) {
+    disconnect_cb_(size, buf);
+    eventloop::OnDisconnect(size, buf);
+  }
 };
 
 } // namespace gsched

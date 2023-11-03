@@ -14,91 +14,51 @@
 
 namespace gsched {
 template <typename Protocol>
-class ClientProxy : public EventLoop<Protocol>,
+class ClientProxy : public SchedulerProxy<Protocol, ClientProxy<Protocol>>,
                     public std::enable_shared_from_this<ClientProxy<Protocol>> {
 
-  using eventloop = EventLoop<Protocol>;
-  using pointer = std::shared_ptr<ClientProxy>;
+  using proxy_type = SchedulerProxy<Protocol, ClientProxy<Protocol>>;
+  using pointer_type = std::shared_ptr<ClientProxy>;
 
   asio::io_context &ctx_;
   typename Protocol::socket socket_;
 
-  std::array<std::function<void(pointer)>, Packet::PacketType::COUNT> cb_;
-
   std::string identity_;
 
   ClientProxy(asio::io_context &ctx, typename Protocol::socket peer)
-      : ctx_(ctx), socket_(std::move(peer)), eventloop(ctx, socket_) {}
+      : ctx_(ctx), socket_(std::move(peer)), proxy_type(ctx, socket_) {
 
-public:
-  void OnFailure(std::function<void(pointer)> func) {
-    cb_[Packet::PacketType::NONE] = std::move(func);
-  }
-  void OnFailure() {
-    if (cb_[Packet::PacketType::NONE]) {
-      cb_[Packet::PacketType::NONE](this->shared_from_this());
-    }
-    eventloop::OnFailure();
-  }
-
-  void OnFire(std::function<void(pointer)> func) {
-    cb_[Packet::PacketType::FIRE] = std::move(func);
-  }
-  void OnFire(std::size_t size, const void *buf) {
-    if (size >= sizeof(Packet::FireRequest)) {
+    proxy_type::OnConnect(
+        [this](std::size_t, const void *) { this->SendConnect(); });
+    proxy_type::OnFire([this](std::size_t size, const void *buf) {
+      if (size < sizeof(Packet::FireRequest)) {
+        proxy_type::OnFailure();
+        return;
+      }
       const Packet::FireRequest *req =
           reinterpret_cast<const Packet::FireRequest *>(buf);
-      switch (req->type) {
-      case Packet::FireType::IDENTITY: {
-        SetIdentity(std::string(req->identity, req->identity_size));
-        if (cb_[Packet::PacketType::FIRE]) {
-          cb_[Packet::PacketType::FIRE](this->shared_from_this());
-        }
-        eventloop::OnFire(size, buf);
-      } break;
-      default:
-        OnFailure();
-        break;
-      }
-    } else {
-      OnFailure();
-    }
+      SetIdentity(std::string(req->identity, req->identity_size));
+    });
   }
 
-  void OnConnect(std::function<void(pointer)> func) {
-    cb_[Packet::PacketType::CONNECT] = std::move(func);
+public:
+  void OnFailure(std::function<void(pointer_type)> func) {
+    proxy_type::OnFailure(
+        [this, func = std::move(func)]() { func(RefSelf()); });
   }
-  void OnConnect(std::size_t size, const void *buf) {
-    if (cb_[Packet::PacketType::CONNECT]) {
-      cb_[Packet::PacketType::CONNECT](this->shared_from_this());
-    }
-    this->SendConnect();
-    eventloop::OnConnect(size, buf);
+  void OnConnect(std::function<void(pointer_type)> func) {
+    proxy_type::OnConnect([this, func = std::move(func)](
+                              std::size_t, const void *) { func(RefSelf()); });
   }
-
-  void OnAskRun(std::function<void(pointer)> func) {
-    cb_[Packet::PacketType::ASKRUN] = std::move(func);
+  void OnAskRun(std::function<void(pointer_type)> func) {
+    proxy_type::OnAskRun([this, func = std::move(func)](
+                             std::size_t, const void *) { func(RefSelf()); });
   }
-  void OnAskRun(std::size_t size, const void *buf) {
-    if (cb_[Packet::PacketType::ASKRUN]) {
-      cb_[Packet::PacketType::ASKRUN](this->shared_from_this());
-    }
-    eventloop::OnAskRun(size, buf);
-  }
-
-  void OnDisconnect(std::function<void(pointer)> func) {
-    cb_[Packet::PacketType::DISCONNECT] = std::move(func);
-  }
-  void OnDisconnect(std::size_t size, const void *buf) {
-    if (cb_[Packet::PacketType::DISCONNECT]) {
-      cb_[Packet::PacketType::DISCONNECT](this->shared_from_this());
-    }
-    this->SendDisconnect();
-    eventloop::OnDisconnect(size, buf);
-  }
-
-  std::shared_ptr<eventloop> RefSelf() override {
-    return this->shared_from_this();
+  void OnDisconnect(std::function<void(pointer_type)> func) {
+    proxy_type::OnDisconnect(
+        [this, func = std::move(func)](std::size_t, const void *) {
+          func(RefSelf());
+        });
   }
 
   void Start() { this->ReadLoop(); }
@@ -106,8 +66,10 @@ public:
   const std::string GetIdentity() const { return identity_; }
   void SetIdentity(std::string identity) { identity_ = std::move(identity); }
 
-  static pointer Create(asio::io_context &ctx, typename Protocol::socket peer) {
-    return pointer(new ClientProxy(ctx, std::move(peer)));
+  pointer_type RefSelf() override { return this->shared_from_this(); }
+  static pointer_type Create(asio::io_context &ctx,
+                             typename Protocol::socket peer) {
+    return pointer_type(new ClientProxy(ctx, std::move(peer)));
   }
 };
 
@@ -134,32 +96,18 @@ public:
         LOG(WARNING) << "accept error: " << error.message();
       } else {
         auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
-        client->OnConnect(
-            [this](std::shared_ptr<ClientProxy<Protocol>> client) {
-              HandleConnect(std::move(client));
-            });
         client->OnAskRun([this](std::shared_ptr<ClientProxy<Protocol>> client) {
           HandleAskRun(std::move(client));
         });
-        client->OnDisconnect(
-            [this](std::shared_ptr<ClientProxy<Protocol>> client) {
-              HandleDisconnect(std::move(client));
-            });
         client->Start();
       }
       Start();
     });
   }
 
-  void HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
-    LOG(INFO) << "client connect, identity: " << client->GetIdentity();
-  }
   void HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
     // TODO: using scheduler
     client->SendAskRun();
-  }
-  void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {
-    LOG(INFO) << "client disconnect, identity: " << client->GetIdentity();
   }
 
   void Shutdown() { acceptor_.cancel(); }

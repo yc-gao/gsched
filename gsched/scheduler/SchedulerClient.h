@@ -14,93 +14,58 @@
 namespace gsched {
 
 template <typename Protocol>
-class ServerProxy : public EventLoop<Protocol>,
+class ServerProxy : public SchedulerProxy<Protocol, ServerProxy<Protocol>>,
                     public std::enable_shared_from_this<ServerProxy<Protocol>> {
-  using eventloop = EventLoop<Protocol>;
-  using pointer = std::shared_ptr<ServerProxy>;
+  using proxy_type = SchedulerProxy<Protocol, ServerProxy<Protocol>>;
+  using pointer_type = std::shared_ptr<ServerProxy>;
 
   asio::io_context &ctx_;
   typename Protocol::socket socket_;
   typename Protocol::endpoint endpoint_;
   std::string identity_;
 
-  std::array<std::function<void(pointer)>, Packet::PacketType::COUNT> cb_;
-
   ServerProxy(asio::io_context &ctx, typename Protocol::endpoint endpoint,
               std::string identity)
       : ctx_(ctx), socket_(ctx_), endpoint_(std::move(endpoint)),
-        identity_(std::move(identity)), eventloop(ctx_, socket_) {}
+        identity_(std::move(identity)), proxy_type(ctx_, socket_) {}
 
 public:
-  void OnFailure(std::function<void(pointer)> func) {
-    cb_[Packet::PacketType::NONE] = std::move(func);
+  void OnFailure(std::function<void(pointer_type)> func) {
+    proxy_type::OnFailure(
+        [this, func = std::move(func)]() { func(RefSelf()); });
   }
-  void OnFailure() {
-    if (cb_[Packet::PacketType::NONE]) {
-      cb_[Packet::PacketType::NONE](this->shared_from_this());
-    }
-    eventloop::OnFailure();
+  void OnConnect(std::function<void(pointer_type)> func) {
+    proxy_type::OnConnect([this, func = std::move(func)](
+                              std::size_t, const void *) { func(RefSelf()); });
   }
-
-  void OnFire(std::function<void(pointer)> func) {
-    cb_[Packet::PacketType::FIRE] = std::move(func);
+  void OnAskRun(std::function<void(pointer_type)> func) {
+    proxy_type::OnAskRun([this, func = std::move(func)](
+                             std::size_t, const void *) { func(RefSelf()); });
   }
-  void OnFire(std::size_t size, const void *buf) {
-    if (cb_[Packet::PacketType::FIRE]) {
-      cb_[Packet::PacketType::FIRE](this->shared_from_this());
-    }
-    eventloop::OnFire(size, buf);
-  }
-
-  void OnConnect(std::function<void(pointer)> func) {
-    cb_[Packet::PacketType::CONNECT] = std::move(func);
-  }
-  void OnConnect(std::size_t size, const void *buf) {
-    if (cb_[Packet::PacketType::CONNECT]) {
-      cb_[Packet::PacketType::CONNECT](this->shared_from_this());
-    }
-    eventloop::OnConnect(size, buf);
-  }
-
-  void OnAskRun(std::function<void(pointer)> func) {
-    cb_[Packet::PacketType::ASKRUN] = std::move(func);
-  }
-  void OnAskRun(std::size_t size, const void *buf) {
-    if (cb_[Packet::PacketType::ASKRUN]) {
-      cb_[Packet::PacketType::ASKRUN](this->shared_from_this());
-    }
-    eventloop::OnAskRun(size, buf);
-  }
-
-  void OnDisconnect(std::function<void(pointer)> func) {
-    cb_[Packet::PacketType::DISCONNECT] = std::move(func);
-  }
-  void OnDisconnect(std::size_t size, const void *buf) {
-    if (cb_[Packet::PacketType::DISCONNECT]) {
-      cb_[Packet::PacketType::DISCONNECT](this->shared_from_this());
-    }
-    eventloop::OnDisconnect(size, buf);
-  }
-
-  std::shared_ptr<eventloop> RefSelf() override {
-    return this->shared_from_this();
+  void OnDisconnect(std::function<void(pointer_type)> func) {
+    proxy_type::OnDisconnect(
+        [this, func = std::move(func)](std::size_t, const void *) {
+          func(RefSelf());
+        });
   }
 
   void Start() {
     asio::error_code ec;
     socket_.connect(endpoint_, ec);
     if (ec) {
-      this->OnFailure();
+      proxy_type::OnFailure();
       return;
     }
     this->SendFire(Packet::FireRequest::FronIdentity(identity_));
     this->SendConnect();
     this->ReadLoop();
   }
-  static pointer Create(asio::io_context &ctx,
-                        typename Protocol::endpoint endpoint,
-                        std::string identity) {
-    return pointer(
+
+  pointer_type RefSelf() override { return this->shared_from_this(); }
+  static pointer_type Create(asio::io_context &ctx,
+                             typename Protocol::endpoint endpoint,
+                             std::string identity) {
+    return pointer_type(
         new ServerProxy(ctx, std::move(endpoint), std::move(identity)));
   }
 };
