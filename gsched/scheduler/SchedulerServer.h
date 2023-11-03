@@ -39,6 +39,8 @@ class ClientProxy : public SchedulerProxy<Protocol, ClientProxy<Protocol>>,
           reinterpret_cast<const Packet::FireRequest *>(buf);
       SetIdentity(std::string(req->identity, req->identity_size));
     });
+    proxy_type::OnDisconnect(
+        [this](std::size_t, const void *) { this->SendDisconnect(); });
   }
 
 public:
