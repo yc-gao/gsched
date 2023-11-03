@@ -94,8 +94,6 @@ public:
     proxy_->OnFailure([this](auto proxy) { HandleFailure(std::move(proxy)); });
     proxy_->OnConnect([this](auto proxy) { HandleConnect(std::move(proxy)); });
     proxy_->OnAskRun([this](auto proxy) { HandleAskRun(std::move(proxy)); });
-    proxy_->OnDisconnect(
-        [this](auto proxy) { HandleDisconnect(std::move(proxy)); });
     proxy_->Start();
   }
 
@@ -107,7 +105,6 @@ public:
     comp_->RunOnce();
     proxy->SendAskRun();
   }
-  void HandleDisconnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {}
 
   void Shutdown() {
     if (proxy_) {
