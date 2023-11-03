@@ -109,7 +109,7 @@ public:
   virtual void OnConnect(std::size_t size, const void *buf) { ReadLoop(); }
   virtual void OnFire(std::size_t size, const void *buf) { ReadLoop(); }
   virtual void OnAskRun(std::size_t size, const void *buf) { ReadLoop(); }
-  virtual void OnDisconnect(std::size_t size, const void *buf) { status_ = 1; }
+  virtual void OnDisconnect(std::size_t size, const void *buf) {}
 
   virtual pointer_type RefSelf() = 0;
   int Status() const { return status_; }
