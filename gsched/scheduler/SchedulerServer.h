@@ -94,7 +94,9 @@ public:
   void Start() {
     acceptor_.async_accept(ctx_, [this](const asio::error_code &error,
                                         typename Protocol::socket peer) {
-      if (error) {
+      if (error == asio::error::operation_aborted) {
+        return;
+      } else if (error) {
         LOG(WARNING) << "accept error: " << error.message();
       } else {
         auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
@@ -103,9 +105,7 @@ public:
         });
         client->Start();
       }
-      if (error != asio::error::operation_aborted) {
-        Start();
-      }
+      Start();
     });
   }
 
@@ -127,7 +127,6 @@ public:
                                             "/tmp/scheduler.sock");
                    });
     ctx_.run();
-    LOG(INFO) << "SchedulerServer shutdown success";
   }
 };
 

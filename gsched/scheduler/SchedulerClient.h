@@ -111,10 +111,7 @@ public:
       proxy_->Close();
     }
   }
-  void Run() {
-    ctx_.run();
-    LOG(INFO) << "node " << identity_ << " shutdown success";
-  }
+  void Run() { ctx_.run(); }
 };
 
 } // namespace gsched
