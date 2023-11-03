@@ -26,10 +26,10 @@ class ServerProxy : public EventLoop<Protocol>,
 
   std::array<std::function<void(pointer)>, Packet::PacketType::COUNT> cb_;
 
-  ServerProxy(asio::io_context &ctx,
-              const typename Protocol::endpoint &endpoint, std::string identity)
+  ServerProxy(asio::io_context &ctx, typename Protocol::endpoint endpoint,
+              std::string identity)
       : ctx_(ctx), eventloop(ctx_, typename Protocol::socket(ctx_)),
-        endpoint_(endpoint), identity_(std::move(identity)) {}
+        endpoint_(std::move(endpoint)), identity_(std::move(identity)) {}
 
 public:
   void Start() {
@@ -98,9 +98,10 @@ public:
     return this->shared_from_this();
   }
   static pointer Create(asio::io_context &ctx,
-                        const typename Protocol::endpoint &endpoint,
+                        typename Protocol::endpoint endpoint,
                         std::string identity) {
-    return pointer(new ServerProxy(ctx, endpoint, std::move(identity)));
+    return pointer(
+        new ServerProxy(ctx, std::move(endpoint), std::move(identity)));
   }
 };
 
