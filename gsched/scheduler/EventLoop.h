@@ -7,84 +7,97 @@
 
 namespace gsched {
 
+namespace {
+
+template <typename S, typename C, typename F1, typename F2>
+void Recv(S &s, C &c, F1 &&resolve, F2 &&reject) {
+  asio::async_read(
+      s, asio::buffer(c), asio::transfer_exactly(c.size()),
+      [&c, resolve = std::forward<F1>(resolve),
+       reject = std::forward<F2>(reject)](const asio::error_code &error,
+                                          std::size_t bytes_transferred) {
+        if (error || bytes_transferred != c.size()) {
+          reject();
+        } else {
+          resolve();
+        }
+      });
+}
+template <typename S, typename C, typename F1, typename F2>
+void RecvPacket(S &s, C &c, F1 &&resolve, F2 &&reject) {
+  c.resize(sizeof(Packet::Header));
+  Recv(
+      s, c,
+      [&s, &c, resolve, reject]() {
+        Packet::Header header = *reinterpret_cast<Packet::Header *>(c.data());
+        c.resize(header.size);
+        Recv(
+            s, c,
+            [&c, resolve, header]() {
+              resolve(header.type, header.size, c.data());
+            },
+            reject);
+      },
+      reject);
+}
+
+} // namespace
+
 template <typename Protocol> class EventLoop {
   asio::io_context &ctx_;
   typename Protocol::socket socket_;
-  std::vector<char> buf_;
 
-protected:
-  template <typename S, typename C, typename F1, typename F2>
-  void SendPacket(S &socket, const C &c, F1 &&resolve, F2 &&reject) {
-    asio::async_write(
-        socket, asio::buffer(c), asio::transfer_exactly(c.size()),
-        [&c, resolve = std::forward<F1>(resolve),
-         reject = std::forward<F2>(reject)](const asio::error_code &error,
-                                            std::size_t bytes_transferred) {
-          if (error || bytes_transferred != c.size()) {
-            reject();
-          } else {
-            resolve();
-          }
-        });
-  }
-  template <typename S, typename C, typename F1, typename F2>
-  void RecvPacket(S &socket, C &c, F1 &&resolve, F2 &&reject) {
-    c.resize(sizeof(Packet::Header));
-    asio::async_read(
-        socket, asio::buffer(c), asio::transfer_exactly(c.size()),
-        [&socket, &c, resolve = std::forward<F1>(resolve),
-         reject = std::forward<F2>(reject)](const asio::error_code &error,
-                                            std::size_t bytes_transferred) {
-          if (error || bytes_transferred != c.size()) {
-            reject();
-          } else {
-            Packet::Header header =
-                *reinterpret_cast<Packet::Header *>(c.data());
-            c.resize(header.size);
+  std::vector<char> rbuf_;
+  asio::streambuf wbuf_;
 
-            asio::async_read(
-                socket, asio::buffer(c), asio::transfer_exactly(c.size()),
-                [header, &socket, &c, resolve = std::move(resolve),
-                 reject = std::move(reject)](const asio::error_code &error,
-                                             std::size_t bytes_transferred) {
-                  if (error || bytes_transferred != c.size()) {
-                    reject();
-                  } else {
-                    resolve(header.type, c);
-                  }
-                });
-          }
-        });
-  }
+  int status_{0};
 
 public:
   EventLoop(asio::io_context &ctx, typename Protocol::socket socket)
       : ctx_(ctx), socket_(std::move(socket)) {}
 
-  void MainLoop() {
-    RecvPacket(
-        socket_, buf_,
-        [self = RefSelf()](const Packet::PacketType &type,
-                           const std::vector<char> &buf) {
-          self->DispatchPacket(type, buf);
-        },
-        [self = RefSelf()]() { self->OnFailure(); });
+  void ReadLoop() {
+    if (!status_) {
+      RecvPacket(
+          socket_, rbuf_,
+          [this, self = RefSelf()](Packet::PacketType type, std::size_t size,
+                                   const void *buf) {
+            DispatchPacket(type, size, buf);
+          },
+          [this, self = RefSelf()]() { OnFailure(); });
+    }
   }
 
-  void DispatchPacket(const Packet::PacketType &type,
-                      const std::vector<char> &buf) {
+  void WriteLoop() {
+    if (wbuf_.size() && !status_) {
+      asio::async_write(
+          socket_, wbuf_.data(), asio::transfer_all(),
+          [this, self = RefSelf()](const asio::error_code &error,
+                                   std::size_t bytes_transferred) {
+            if (error) {
+              OnFailure();
+            } else {
+              wbuf_.consume(bytes_transferred);
+              WriteLoop();
+            }
+          });
+    }
+  }
+
+  void DispatchPacket(Packet::PacketType type, std::size_t size,
+                      const void *buf) {
     switch (type) {
     case Packet::PacketType::FIRE:
-      OnFire(buf.size(), buf.data());
+      OnFire(size, buf);
       break;
     case Packet::PacketType::CONNECT:
-      OnConnect(buf.size(), buf.data());
+      OnConnect(size, buf);
       break;
     case Packet::PacketType::ASKRUN:
-      OnAskRun(buf.size(), buf.data());
+      OnAskRun(size, buf);
       break;
     case Packet::PacketType::DISCONNECT:
-      OnDisconnect(buf.size(), buf.data());
+      OnDisconnect(size, buf);
       break;
     default:
       OnFailure();
@@ -94,58 +107,35 @@ public:
 
   virtual std::shared_ptr<EventLoop> RefSelf() = 0;
 
-  virtual void OnFailure() {}
-  virtual void OnFire(std::size_t size, const void *buf) { MainLoop(); }
-  virtual void OnConnect(std::size_t size, const void *buf) { MainLoop(); }
-  virtual void OnAskRun(std::size_t size, const void *buf) { MainLoop(); }
-  virtual void OnDisconnect(std::size_t size, const void *buf) {}
+  virtual void OnFailure() { status_ = -1; }
+  virtual void OnFire(std::size_t size, const void *buf) { ReadLoop(); }
+  virtual void OnConnect(std::size_t size, const void *buf) { ReadLoop(); }
+  virtual void OnAskRun(std::size_t size, const void *buf) { ReadLoop(); }
+  virtual void OnDisconnect(std::size_t size, const void *buf) { status_ = 1; }
 
-  template <typename C, typename F1, typename F2>
-  void SendConnect(C &c, F1 &&resolve, F2 &&reject) {
-    Packet::make_connect(c);
-    SendPacket(
-        socket_, c,
-        [self = RefSelf(), resolve = std::forward<F1>(resolve)]() {
-          resolve();
-        },
-        [self = RefSelf(), reject = std::forward<F2>(reject)]() { reject(); });
-  }
-  template <typename C, typename F1, typename F2>
-  void SendAskRun(C &c, F1 &&resolve, F2 &&reject) {
-    Packet::make_askrun(c);
-    SendPacket(
-        socket_, c,
-        [self = RefSelf(), resolve = std::forward<F1>(resolve)]() {
-          resolve();
-        },
-        [self = RefSelf(), reject = std::forward<F2>(reject)]() { reject(); });
-  }
-
-  template <typename F1, typename F2>
-  void SendAskRun(F1 &&resolve, F2 &&reject) {
-    std::size_t size = sizeof(Packet::Header) + sizeof(Packet::AskRunRequest);
-    std::shared_ptr<char[]> buf(new char[size]);
-    Packet::make_askrun(size, buf.get());
-    SendPacket(
-        socket_, asio::buffer(buf.get(), size),
-        [buf, resolve = std::forward<F1>(resolve)]() { resolve(); },
-        [buf, reject = std::forward<F2>(reject)]() { reject(); });
-  }
-
-  template <typename F1, typename F2>
-  void SendDisconnect(F1 &&resolve, F2 &&reject) {
-    std::size_t size =
-        sizeof(Packet::Header) + sizeof(Packet::DisconnectRequest);
-    std::shared_ptr<char[]> buf(new char[size]);
-    Packet::make_disconnect(size, buf.get());
-    SendPacket(
-        socket_, asio::buffer(buf.get(), size),
-        [buf, resolve = std::forward<F1>(resolve)]() { resolve(); },
-        [buf, reject = std::forward<F2>(reject)]() { reject(); });
-  }
-
+  int Status() const { return status_; }
   typename Protocol::socket &Socket() { return socket_; }
-  auto &Buffer() { return buf_; }
+
+  template <typename T> void SendPacket(const T &packet) {
+    auto init_size = wbuf_.size();
+    std::ostream os(&wbuf_);
+
+    Packet::Header header;
+    header.type = T::packet_type;
+    header.size = sizeof(packet);
+    os.write(reinterpret_cast<const char *>(&header), sizeof(header));
+
+    os.write(reinterpret_cast<const char *>(&packet), sizeof(packet));
+
+    if (!init_size) {
+      WriteLoop();
+    }
+  }
+
+  void SendConnect() { SendPacket(Packet::ConnectRequest()); }
+  void SendAskRun() { SendPacket(Packet::AskRunRequest()); }
+  void SendFire(const Packet::FireRequest &packet) { SendPacket(packet); }
+  void SendDisconnect() { SendPacket(Packet::ConnectRequest()); }
 };
 
 } // namespace gsched

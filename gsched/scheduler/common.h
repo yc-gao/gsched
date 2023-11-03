@@ -7,7 +7,7 @@
 namespace gsched {
 
 struct Packet {
-  enum PacketType { CONNECT, DISCONNECT, FIRE, ASKRUN };
+  enum PacketType { NONE, CONNECT, DISCONNECT, FIRE, ASKRUN, COUNT };
   enum FireType { IDENTITY };
 
   struct Header {
@@ -15,8 +15,11 @@ struct Packet {
     PacketType type;
   };
 
-  struct ConnectRequest {};
+  struct ConnectRequest {
+    constexpr static PacketType packet_type = PacketType::CONNECT;
+  };
   struct FireRequest {
+    constexpr static PacketType packet_type = PacketType::FIRE;
     FireType type;
     union {
       struct {
@@ -24,9 +27,22 @@ struct Packet {
         char identity[128];
       };
     };
+
+    static FireRequest FronIdentity(const std::string &identity) {
+      FireRequest req;
+      req.type = FireType::IDENTITY;
+      CHECK(sizeof(FireRequest::identity) >= identity.size())
+          << "make identity fire packet failed";
+      std::memcpy(req.identity, identity.data(), identity.size());
+      return req;
+    }
   };
-  struct AskRunRequest {};
-  struct DisconnectRequest {};
+  struct AskRunRequest {
+    constexpr static PacketType packet_type = PacketType::ASKRUN;
+  };
+  struct DisconnectRequest {
+    constexpr static PacketType packet_type = PacketType::DISCONNECT;
+  };
 
   template <typename T> static void make_connect(T &buf) {
     buf.resize(sizeof(Header) + sizeof(ConnectRequest));
