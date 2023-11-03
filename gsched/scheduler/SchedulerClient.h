@@ -108,7 +108,7 @@ public:
 
   void Shutdown() {
     if (proxy_) {
-      proxy_->SendDisconnect();
+      proxy_->Close();
     }
   }
   void Run() {

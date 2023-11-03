@@ -60,33 +60,28 @@ public:
       : ctx_(ctx), socket_(socket) {}
 
   void ReadLoop() {
-    if (!status_) {
-      RecvPacket(
-          socket_, rbuf_,
-          [this, self = RefSelf()](Packet::PacketType type, std::size_t size,
-                                   const void *buf) {
-            DispatchPacket(type, size, buf);
-          },
-          [this, self = RefSelf()]() { OnFailure(); });
-    }
+    RecvPacket(
+        socket_, rbuf_,
+        [this, self = RefSelf()](Packet::PacketType type, std::size_t size,
+                                 const void *buf) {
+          DispatchPacket(type, size, buf);
+        },
+        [this, self = RefSelf()]() { OnFailure(); });
   }
 
   void WriteLoop() {
-    if (!status_) {
-      asio::async_write(
-          socket_, wbuf_.data(), asio::transfer_all(),
-          [this, self = RefSelf()](const asio::error_code &error,
-                                   std::size_t bytes_transferred) {
-            if (error) {
-              OnFailure();
-            } else {
-              wbuf_.consume(bytes_transferred);
-              if (wbuf_.size()) {
-                WriteLoop();
-              }
-            }
-          });
-    }
+    asio::async_write(socket_, wbuf_.data(), asio::transfer_all(),
+                      [this, self = RefSelf()](const asio::error_code &error,
+                                               std::size_t bytes_transferred) {
+                        if (error) {
+                          OnFailure();
+                        } else {
+                          wbuf_.consume(bytes_transferred);
+                          if (wbuf_.size()) {
+                            WriteLoop();
+                          }
+                        }
+                      });
   }
 
   void DispatchPacket(Packet::PacketType type, std::size_t size,
@@ -119,7 +114,15 @@ public:
   virtual pointer_type RefSelf() = 0;
   int Status() const { return status_; }
 
+  void Close() {
+    SendDisconnect();
+    status_ = 1;
+  }
+
   template <typename T> void SendPacket(const T &packet) {
+    if (status_) {
+      return;
+    }
     auto init_size = wbuf_.size();
     std::ostream os(&wbuf_);
 
