@@ -20,30 +20,18 @@ class ServerProxy : public EventLoop<Protocol>,
   using pointer = std::shared_ptr<ServerProxy>;
 
   asio::io_context &ctx_;
+  typename Protocol::socket socket_;
   typename Protocol::endpoint endpoint_;
-
   std::string identity_;
 
   std::array<std::function<void(pointer)>, Packet::PacketType::COUNT> cb_;
 
   ServerProxy(asio::io_context &ctx, typename Protocol::endpoint endpoint,
               std::string identity)
-      : ctx_(ctx), eventloop(ctx_, typename Protocol::socket(ctx_)),
-        endpoint_(std::move(endpoint)), identity_(std::move(identity)) {}
+      : ctx_(ctx), socket_(ctx_), endpoint_(std::move(endpoint)),
+        identity_(std::move(identity)), eventloop(ctx_, socket_) {}
 
 public:
-  void Start() {
-    asio::error_code ec;
-    this->Socket().connect(endpoint_, ec);
-    if (ec) {
-      this->OnFailure();
-      return;
-    }
-    this->SendFire(Packet::FireRequest::FronIdentity(identity_));
-    this->SendConnect();
-    this->ReadLoop();
-  }
-
   void OnFailure(std::function<void(pointer)> func) {
     cb_[Packet::PacketType::NONE] = std::move(func);
   }
@@ -96,6 +84,18 @@ public:
 
   std::shared_ptr<eventloop> RefSelf() override {
     return this->shared_from_this();
+  }
+
+  void Start() {
+    asio::error_code ec;
+    socket_.connect(endpoint_, ec);
+    if (ec) {
+      this->OnFailure();
+      return;
+    }
+    this->SendFire(Packet::FireRequest::FronIdentity(identity_));
+    this->SendConnect();
+    this->ReadLoop();
   }
   static pointer Create(asio::io_context &ctx,
                         typename Protocol::endpoint endpoint,

@@ -20,16 +20,17 @@ class ClientProxy : public EventLoop<Protocol>,
   using eventloop = EventLoop<Protocol>;
   using pointer = std::shared_ptr<ClientProxy>;
 
+  asio::io_context &ctx_;
+  typename Protocol::socket socket_;
+
   std::array<std::function<void(pointer)>, Packet::PacketType::COUNT> cb_;
 
   std::string identity_;
 
   ClientProxy(asio::io_context &ctx, typename Protocol::socket peer)
-      : eventloop(ctx, std::move(peer)) {}
+      : ctx_(ctx), socket_(std::move(peer)), eventloop(ctx, socket_) {}
 
 public:
-  void Start() { this->ReadLoop(); }
-
   void OnFailure(std::function<void(pointer)> func) {
     cb_[Packet::PacketType::NONE] = std::move(func);
   }
@@ -96,12 +97,15 @@ public:
     eventloop::OnDisconnect(size, buf);
   }
 
-  const std::string GetIdentity() const { return identity_; }
-  void SetIdentity(std::string identity) { identity_ = std::move(identity); }
-
   std::shared_ptr<eventloop> RefSelf() override {
     return this->shared_from_this();
   }
+
+  void Start() { this->ReadLoop(); }
+
+  const std::string GetIdentity() const { return identity_; }
+  void SetIdentity(std::string identity) { identity_ = std::move(identity); }
+
   static pointer Create(asio::io_context &ctx, typename Protocol::socket peer) {
     return pointer(new ClientProxy(ctx, std::move(peer)));
   }
@@ -125,15 +129,11 @@ public:
 
   void Start() {
     acceptor_.async_accept(ctx_, [this](const asio::error_code &error,
-                                        Protocol::socket peer) {
+                                        typename Protocol::socket peer) {
       if (error) {
         LOG(WARNING) << "accept error: " << error.message();
       } else {
         auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
-        client->OnFailure(
-            [this](std::shared_ptr<ClientProxy<Protocol>> client) {
-              HandleFailure(client);
-            });
         client->OnConnect(
             [this](std::shared_ptr<ClientProxy<Protocol>> client) {
               HandleConnect(std::move(client));
@@ -151,13 +151,16 @@ public:
     });
   }
 
-  void HandleFailure(std::shared_ptr<ClientProxy<Protocol>> client) {}
-  void HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {}
+  void HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
+    LOG(INFO) << "client connect, identity: " << client->GetIdentity();
+  }
   void HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
     // TODO: using scheduler
     client->SendAskRun();
   }
-  void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {}
+  void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {
+    LOG(INFO) << "client disconnect, identity: " << client->GetIdentity();
+  }
 
   void Shutdown() { acceptor_.cancel(); }
 
@@ -171,7 +174,6 @@ public:
                                             node.Library(), "--scheduler",
                                             "/tmp/scheduler.sock");
                    });
-    // TODO: fix client disconnect failed issue
     ctx_.run();
     LOG(INFO) << "SchedulerServer shutdown success";
   }

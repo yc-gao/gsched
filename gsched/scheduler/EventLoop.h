@@ -45,7 +45,7 @@ void RecvPacket(S &s, C &c, F1 &&resolve, F2 &&reject) {
 
 template <typename Protocol> class EventLoop {
   asio::io_context &ctx_;
-  typename Protocol::socket socket_;
+  typename Protocol::socket &socket_;
 
   std::vector<char> rbuf_;
   asio::streambuf wbuf_;
@@ -53,8 +53,8 @@ template <typename Protocol> class EventLoop {
   int status_{0};
 
 public:
-  EventLoop(asio::io_context &ctx, typename Protocol::socket socket)
-      : ctx_(ctx), socket_(std::move(socket)) {}
+  EventLoop(asio::io_context &ctx, typename Protocol::socket &socket)
+      : ctx_(ctx), socket_(socket) {}
 
   void ReadLoop() {
     if (!status_) {
@@ -105,16 +105,14 @@ public:
     }
   }
 
-  virtual std::shared_ptr<EventLoop> RefSelf() = 0;
-
   virtual void OnFailure() { status_ = -1; }
   virtual void OnFire(std::size_t size, const void *buf) { ReadLoop(); }
   virtual void OnConnect(std::size_t size, const void *buf) { ReadLoop(); }
   virtual void OnAskRun(std::size_t size, const void *buf) { ReadLoop(); }
   virtual void OnDisconnect(std::size_t size, const void *buf) { status_ = 1; }
 
+  virtual std::shared_ptr<EventLoop> RefSelf() = 0;
   int Status() const { return status_; }
-  typename Protocol::socket &Socket() { return socket_; }
 
   template <typename T> void SendPacket(const T &packet) {
     auto init_size = wbuf_.size();
