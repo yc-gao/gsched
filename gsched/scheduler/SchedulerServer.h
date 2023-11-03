@@ -103,7 +103,9 @@ public:
         });
         client->Start();
       }
-      Start();
+      if (error != asio::error::operation_aborted) {
+        Start();
+      }
     });
   }
 
