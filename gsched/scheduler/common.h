@@ -33,6 +33,7 @@ struct Packet {
       req.type = FireType::IDENTITY;
       CHECK(sizeof(FireRequest::identity) >= identity.size())
           << "make identity fire packet failed";
+      req.identity_size = identity.size();
       std::memcpy(req.identity, identity.data(), identity.size());
       return req;
     }
