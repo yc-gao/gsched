@@ -138,7 +138,7 @@ public:
   void SendConnect() { SendPacket(Packet::ConnectRequest()); }
   void SendAskRun() { SendPacket(Packet::AskRunRequest()); }
   void SendFire(const Packet::FireRequest &packet) { SendPacket(packet); }
-  void SendDisconnect() { SendPacket(Packet::ConnectRequest()); }
+  void SendDisconnect() { SendPacket(Packet::DisconnectRequest()); }
 };
 
 template <typename Protocol, typename Inhert>
