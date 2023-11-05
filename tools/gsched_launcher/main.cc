@@ -7,22 +7,9 @@
 
 DEFINE_string(app, "", "app entry config");
 
-namespace {
-
-std::function<void(int)> g_shandler;
-void signal_handler(int signal) { g_shandler(signal); }
-void InitSignal() {
-  std::signal(SIGINT, signal_handler);
-  std::signal(SIGTERM, signal_handler);
-}
-
-} // namespace
-
 int main(int argc, char *argv[]) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
   gsched::Init(argv[0]);
-
-  InitSignal();
 
   CHECK(!FLAGS_app.empty()) << "undefined config file";
   gsched::AppConfig cfg = gsched::AppConfig::FromJson(FLAGS_app);
@@ -30,7 +17,7 @@ int main(int argc, char *argv[]) {
   LOG(INFO) << "config: " << std::endl << cfg << std::endl;
 
   gsched::SchedulerServer s(cfg);
-  g_shandler = [&](int) { s.Shutdown(); };
+  gsched::Signal(SIGINT, [&](int sig) { s.Shutdown(); });
   s.Run();
   return 0;
 }
