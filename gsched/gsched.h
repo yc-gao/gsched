@@ -1,12 +1,12 @@
 #pragma once
-#include "utils.h"
-#include "Scheduler.h"
 #include "AppConfig.h"
-#include "logging.h"
 #include "Component.h"
+#include "Scheduler.h"
+#include "logging.h"
+#include "utils.h"
 
 namespace gsched {
 
-inline bool Init(const char *comm) { return InitLogging(comm); }
+bool Init(const char *comm);
 
 } // namespace gsched
