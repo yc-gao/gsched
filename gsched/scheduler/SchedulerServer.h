@@ -1,6 +1,7 @@
 #pragma once
 #include <functional>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 #include <asio.hpp>
@@ -92,6 +93,9 @@ class SchedulerServer {
   const AppConfig &app_cfg_;
   Scheduler scheduler_;
 
+  std::unordered_map<std::string, std::weak_ptr<ClientProxy<Protocol>>>
+      clients_;
+
 public:
   SchedulerServer(const AppConfig &cfg)
       : acceptor_(ctx_, "/tmp/scheduler.sock"), app_cfg_(cfg),
@@ -108,6 +112,10 @@ public:
         LOG(WARNING) << "accept error, msg: " << error.message();
       } else {
         auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
+        client->OnConnect(
+            [this](std::shared_ptr<ClientProxy<Protocol>> client) {
+              HandleConnect(std::move(client));
+            });
         client->OnAskRun([this](std::shared_ptr<ClientProxy<Protocol>> client) {
           HandleAskRun(std::move(client));
         });
@@ -117,9 +125,20 @@ public:
     });
   }
 
+  void HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
+    clients_.emplace(client->GetIdentity(), client);
+  }
+
   void HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
-    // TODO: using scheduler
-    client->SendAskRun();
+    scheduler_.EnqueueAskRun(client->GetIdentity());
+    for (auto &&identity : scheduler_.RunnableSet()) {
+      auto client = clients_[identity].lock();
+      if (client) {
+        client->SendAskRun();
+      } else {
+        clients_.erase(identity);
+      }
+    }
   }
 
   void Shutdown() { acceptor_.cancel(); }
