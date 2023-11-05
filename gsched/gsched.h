@@ -9,7 +9,7 @@
 
 namespace gsched {
 
-bool Init(const char *comm);
+bool Init(int argc, char *const argv[]);
 
 void Signal(int sig, std::function<void(int)> handler);
 

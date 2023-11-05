@@ -11,7 +11,7 @@ DEFINE_string(scheduler, "", "name to run");
 
 int main(int argc, char *argv[]) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
-  gsched::Init(argv[0]);
+  gsched::Init(argc, argv);
 
   CHECK(!FLAGS_library.empty()) << "empty library";
   gsched::ComponentFactory::Instance().LoadModule(FLAGS_library);

@@ -21,8 +21,8 @@ void Signal(int sig, std::function<void(int)> handler) {
   g_handlers.connect(std::move(handler));
 }
 
-bool Init(const char *comm) {
-  InitLogging(comm);
+bool Init(int argc, char *const argv[]) {
+  InitLogging(argv[0]);
   InitSignal();
   return true;
 }
