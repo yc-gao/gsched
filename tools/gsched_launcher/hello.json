@@ -1,5 +1,27 @@
 {
     "name": "hello",
+    "nodes": {
+        "hello": {
+            "library": "libhello_comp.so",
+            "parameters": {}
+        }
+    },
+    "schedule": {
+        "period": 1000,
+        "epochs": {
+            "node0": {
+                "frame": 5,
+                "wcet": 10
+            },
+            "hello": {
+                "frame": 1,
+                "wcet": 100,
+                "deps": [
+                    "node0"
+                ]
+            }
+        }
+    },
     "resources": {
         "cpuset0": [
             0,
@@ -11,18 +33,6 @@
             0
         ],
         "mutex0": {}
-    },
-    "nodes": {
-        "hello": {
-            "library": "libhello_comp.so",
-            "wcet": "",
-            "parameters": {}
-        }
-    },
-    "depends": {
-        "node1": [
-            "node0"
-        ]
     },
     "mappings": {
         "node0": [
