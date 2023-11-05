@@ -27,6 +27,8 @@ inline std::vector<gsched::StringView<char>> Split(gsched::StringView<char> str,
   return result;
 }
 
+// format: 1,2,4-6
+// means: 1,2,4,5,6
 inline int DoBind(const std::string &cpus) {
   cpu_set_t cpuset;
   CPU_ZERO(&cpuset);
