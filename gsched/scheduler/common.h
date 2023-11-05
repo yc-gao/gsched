@@ -11,8 +11,8 @@ struct Packet {
   enum FireType { IDENTITY };
 
   struct Header {
-    std::size_t size;
     PacketType type;
+    std::size_t size;
   };
 
   struct ConnectRequest {
