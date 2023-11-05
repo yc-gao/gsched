@@ -1,4 +1,6 @@
 #pragma once
+#include <iostream>
+#include <memory>
 #include <vector>
 
 #include <asio.hpp>
@@ -17,8 +19,10 @@ void Recv(S &s, C &c, F1 &&resolve, F2 &&reject) {
       [&c, resolve = std::forward<F1>(resolve),
        reject = std::forward<F2>(reject)](const asio::error_code &error,
                                           std::size_t bytes_transferred) {
-        if (error || bytes_transferred != c.size()) {
-          reject();
+        if (error) {
+          reject(error);
+        } else if (bytes_transferred != c.size()) {
+          reject(asio::error::basic_errors::broken_pipe);
         } else {
           resolve();
         }
@@ -53,8 +57,6 @@ template <typename Protocol, typename Inhert> class EventLoop {
   std::vector<char> rbuf_;
   asio::streambuf wbuf_;
 
-  int status_{0};
-
 public:
   EventLoop(asio::io_context &ctx, typename Protocol::socket &socket)
       : ctx_(ctx), socket_(socket) {}
@@ -66,7 +68,9 @@ public:
                                  const void *buf) {
           DispatchPacket(type, size, buf);
         },
-        [this, self = RefSelf()]() { OnFailure(); });
+        [this, self = RefSelf()](const asio::error_code &error) {
+          OnFailure(error);
+        });
   }
 
   void WriteLoop() {
@@ -74,7 +78,7 @@ public:
                       [this, self = RefSelf()](const asio::error_code &error,
                                                std::size_t bytes_transferred) {
                         if (error) {
-                          OnFailure();
+                          OnFailure(error);
                         } else {
                           wbuf_.consume(bytes_transferred);
                           if (wbuf_.size()) {
@@ -100,29 +104,18 @@ public:
       OnDisconnect(size, buf);
       break;
     default:
-      OnFailure();
+      OnFailure(asio::error::basic_errors::invalid_argument);
       break;
     }
   }
 
-  virtual void OnFailure() { status_ = -1; }
+  virtual void OnFailure(const asio::error_code &error) {}
   virtual void OnConnect(std::size_t size, const void *buf) { ReadLoop(); }
   virtual void OnFire(std::size_t size, const void *buf) { ReadLoop(); }
   virtual void OnAskRun(std::size_t size, const void *buf) { ReadLoop(); }
   virtual void OnDisconnect(std::size_t size, const void *buf) {}
 
-  virtual pointer_type RefSelf() = 0;
-  int Status() const { return status_; }
-
-  void Close() {
-    SendDisconnect();
-    status_ = 1;
-  }
-
   template <typename T> void SendPacket(const T &packet) {
-    if (status_) {
-      return;
-    }
     auto init_size = wbuf_.size();
     std::ostream os(&wbuf_);
 
@@ -142,6 +135,8 @@ public:
   void SendAskRun() { SendPacket(Packet::AskRunRequest()); }
   void SendFire(const Packet::FireRequest &packet) { SendPacket(packet); }
   void SendDisconnect() { SendPacket(Packet::DisconnectRequest()); }
+
+  virtual pointer_type RefSelf() = 0;
 };
 
 template <typename Protocol, typename Inhert>
@@ -149,10 +144,30 @@ class SchedulerProxy : public EventLoop<Protocol, Inhert> {
   using eventloop = EventLoop<Protocol, Inhert>;
   using pointer_type = std::shared_ptr<Inhert>;
 
-  boost::signals2::signal<void()> failure_cb_;
-  boost::signals2::signal<void(std::size_t size, const void *buf)> connect_cb_;
-  boost::signals2::signal<void(std::size_t size, const void *buf)> fire_cb_;
-  boost::signals2::signal<void(std::size_t size, const void *buf)> askrun_cb_;
+  struct andop {
+    using result_type = bool;
+
+    template <typename InputIterator>
+    bool operator()(InputIterator first, InputIterator last) const {
+      if (first == last) {
+        return bool();
+      }
+      bool ret = *first++;
+      while (first != last) {
+        ret = ret && *first;
+        ++first;
+      }
+      return ret;
+    }
+  };
+
+  boost::signals2::signal<void(const asio::error_code &)> failure_cb_;
+  boost::signals2::signal<bool(std::size_t size, const void *buf), andop>
+      connect_cb_;
+  boost::signals2::signal<bool(std::size_t size, const void *buf), andop>
+      fire_cb_;
+  boost::signals2::signal<bool(std::size_t size, const void *buf), andop>
+      askrun_cb_;
   boost::signals2::signal<void(std::size_t size, const void *buf)>
       disconnect_cb_;
 
@@ -160,40 +175,43 @@ public:
   SchedulerProxy(asio::io_context &ctx, typename Protocol::socket &socket)
       : eventloop(ctx, socket) {}
 
-  void OnFailure(std::function<void()> func) {
+  void OnFailure(std::function<void(const asio::error_code &error)> func) {
     failure_cb_.connect(std::move(func));
   }
-  void OnConnect(std::function<void(std::size_t, const void *)> func) {
+  void OnConnect(std::function<bool(std::size_t, const void *)> func) {
     connect_cb_.connect(std::move(func));
   }
-  void OnFire(std::function<void(std::size_t, const void *)> func) {
+  void OnFire(std::function<bool(std::size_t, const void *)> func) {
     fire_cb_.connect(std::move(func));
   }
-  void OnAskRun(std::function<void(std::size_t, const void *)> func) {
+  void OnAskRun(std::function<bool(std::size_t, const void *)> func) {
     askrun_cb_.connect(std::move(func));
   }
   void OnDisconnect(std::function<void(std::size_t, const void *)> func) {
     disconnect_cb_.connect(std::move(func));
   }
 
-  void OnFailure() {
-    failure_cb_();
-    eventloop::OnFailure();
+  void OnFailure(const asio::error_code &error) {
+    failure_cb_(error);
+    eventloop::OnFailure(error);
   }
 
   void OnConnect(std::size_t size, const void *buf) {
-    connect_cb_(size, buf);
-    eventloop::OnConnect(size, buf);
+    if (connect_cb_(size, buf)) {
+      eventloop::OnConnect(size, buf);
+    }
   }
 
   void OnFire(std::size_t size, const void *buf) {
-    fire_cb_(size, buf);
-    eventloop::OnFire(size, buf);
+    if (fire_cb_(size, buf)) {
+      eventloop::OnFire(size, buf);
+    }
   }
 
   void OnAskRun(std::size_t size, const void *buf) {
-    askrun_cb_(size, buf);
-    eventloop::OnAskRun(size, buf);
+    if (askrun_cb_(size, buf)) {
+      eventloop::OnAskRun(size, buf);
+    }
   }
 
   void OnDisconnect(std::size_t size, const void *buf) {

@@ -24,23 +24,34 @@ class ServerProxy : public SchedulerProxy<Protocol, ServerProxy<Protocol>>,
   typename Protocol::endpoint endpoint_;
   std::string identity_;
 
+  asio::error_code last_error_;
+
   ServerProxy(asio::io_context &ctx, typename Protocol::endpoint endpoint,
               std::string identity)
       : ctx_(ctx), socket_(ctx_), endpoint_(std::move(endpoint)),
-        identity_(std::move(identity)), proxy_type(ctx_, socket_) {}
+        identity_(std::move(identity)), proxy_type(ctx_, socket_) {
+    proxy_type::OnFailure(
+        [this](const asio::error_code &error) { last_error_ = error; });
+  }
 
 public:
   void OnFailure(std::function<void(pointer_type)> func) {
-    proxy_type::OnFailure(
-        [this, func = std::move(func)]() { func(RefSelf()); });
+    proxy_type::OnFailure([this, func = std::move(func)](
+                              const asio::error_code &ec) { func(RefSelf()); });
   }
   void OnConnect(std::function<void(pointer_type)> func) {
-    proxy_type::OnConnect([this, func = std::move(func)](
-                              std::size_t, const void *) { func(RefSelf()); });
+    proxy_type::OnConnect(
+        [this, func = std::move(func)](std::size_t, const void *) {
+          func(RefSelf());
+          return true;
+        });
   }
   void OnAskRun(std::function<void(pointer_type)> func) {
-    proxy_type::OnAskRun([this, func = std::move(func)](
-                             std::size_t, const void *) { func(RefSelf()); });
+    proxy_type::OnAskRun(
+        [this, func = std::move(func)](std::size_t, const void *) {
+          func(RefSelf());
+          return true;
+        });
   }
   void OnDisconnect(std::function<void(pointer_type)> func) {
     proxy_type::OnDisconnect(
@@ -49,11 +60,15 @@ public:
         });
   }
 
+  void Disconnect() { this->SendDisconnect(); }
+
+  const asio::error_code &LastError() const { return last_error_; }
+
   void Start() {
     asio::error_code ec;
     socket_.connect(endpoint_, ec);
     if (ec) {
-      proxy_type::OnFailure();
+      proxy_type::OnFailure(ec);
       return;
     }
     this->SendFire(Packet::FireRequest::FronIdentity(identity_));
@@ -91,13 +106,16 @@ public:
 
   void Start() {
     proxy_ = ServerProxy<Protocol>::Create(ctx_, scheduler_, identity_);
-    proxy_->OnFailure([this](auto proxy) { HandleFailure(std::move(proxy)); });
+    proxy_->OnFailure([this](auto proxy) { HandleFailure(proxy); });
     proxy_->OnConnect([this](auto proxy) { HandleConnect(std::move(proxy)); });
     proxy_->OnAskRun([this](auto proxy) { HandleAskRun(std::move(proxy)); });
     proxy_->Start();
   }
 
-  void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) { Start(); }
+  void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) {
+    auto &&ec = proxy->LastError();
+    LOG(WARNING) << "SchedulerClient::HandleFailure, msg: " << ec.message();
+  }
   void HandleConnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
     proxy->SendAskRun();
   }
@@ -108,7 +126,7 @@ public:
 
   void Shutdown() {
     if (proxy_) {
-      proxy_->Close();
+      proxy_->Disconnect();
     }
   }
   void Run() { ctx_.run(); }

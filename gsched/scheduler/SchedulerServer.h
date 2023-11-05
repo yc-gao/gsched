@@ -16,7 +16,6 @@ namespace gsched {
 template <typename Protocol>
 class ClientProxy : public SchedulerProxy<Protocol, ClientProxy<Protocol>>,
                     public std::enable_shared_from_this<ClientProxy<Protocol>> {
-
   using proxy_type = SchedulerProxy<Protocol, ClientProxy<Protocol>>;
   using pointer_type = std::shared_ptr<ClientProxy>;
 
@@ -27,17 +26,20 @@ class ClientProxy : public SchedulerProxy<Protocol, ClientProxy<Protocol>>,
 
   ClientProxy(asio::io_context &ctx, typename Protocol::socket peer)
       : ctx_(ctx), socket_(std::move(peer)), proxy_type(ctx, socket_) {
-
-    proxy_type::OnConnect(
-        [this](std::size_t, const void *) { this->SendConnect(); });
+    proxy_type::OnConnect([this](std::size_t, const void *) {
+      this->SendConnect();
+      return true;
+    });
     proxy_type::OnFire([this](std::size_t size, const void *buf) {
       if (size < sizeof(Packet::FireRequest)) {
-        proxy_type::OnFailure();
-        return;
+        proxy_type::OnFailure(asio::error::basic_errors::broken_pipe);
+        return false;
+      } else {
+        const Packet::FireRequest *req =
+            reinterpret_cast<const Packet::FireRequest *>(buf);
+        SetIdentity(std::string(req->identity, req->identity_size));
+        return true;
       }
-      const Packet::FireRequest *req =
-          reinterpret_cast<const Packet::FireRequest *>(buf);
-      SetIdentity(std::string(req->identity, req->identity_size));
     });
     proxy_type::OnDisconnect(
         [this](std::size_t, const void *) { this->SendDisconnect(); });
@@ -45,16 +47,22 @@ class ClientProxy : public SchedulerProxy<Protocol, ClientProxy<Protocol>>,
 
 public:
   void OnFailure(std::function<void(pointer_type)> func) {
-    proxy_type::OnFailure(
-        [this, func = std::move(func)]() { func(RefSelf()); });
+    proxy_type::OnFailure([this, func = std::move(func)](
+                              const asio::error_code &ec) { func(RefSelf()); });
   }
   void OnConnect(std::function<void(pointer_type)> func) {
-    proxy_type::OnConnect([this, func = std::move(func)](
-                              std::size_t, const void *) { func(RefSelf()); });
+    proxy_type::OnConnect(
+        [this, func = std::move(func)](std::size_t, const void *) {
+          func(RefSelf());
+          return true;
+        });
   }
   void OnAskRun(std::function<void(pointer_type)> func) {
-    proxy_type::OnAskRun([this, func = std::move(func)](
-                             std::size_t, const void *) { func(RefSelf()); });
+    proxy_type::OnAskRun(
+        [this, func = std::move(func)](std::size_t, const void *) {
+          func(RefSelf());
+          return true;
+        });
   }
   void OnDisconnect(std::function<void(pointer_type)> func) {
     proxy_type::OnDisconnect(
@@ -87,17 +95,17 @@ class SchedulerServer {
 public:
   SchedulerServer(const AppConfig &cfg)
       : acceptor_(ctx_, "/tmp/scheduler.sock"), app_cfg_(cfg),
-        scheduler_(app_cfg_) {
-    Start();
-  }
+        scheduler_(app_cfg_) {}
 
   void Start() {
     acceptor_.async_accept(ctx_, [this](const asio::error_code &error,
                                         typename Protocol::socket peer) {
       if (error == asio::error::operation_aborted) {
         return;
-      } else if (error) {
-        LOG(WARNING) << "accept error: " << error.message();
+      }
+
+      if (error) {
+        LOG(WARNING) << "accept error, msg: " << error.message();
       } else {
         auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
         client->OnAskRun([this](std::shared_ptr<ClientProxy<Protocol>> client) {
@@ -117,6 +125,8 @@ public:
   void Shutdown() { acceptor_.cancel(); }
 
   void Run() {
+    Start();
+
     std::vector<Process> sub_processes;
     auto &&nodes = app_cfg_.Nodes();
     std::transform(nodes.begin(), nodes.end(),
