@@ -96,6 +96,8 @@ class SchedulerClient {
 
   std::shared_ptr<ServerProxy<Protocol>> proxy_;
 
+  bool shutdown_{false};
+
 public:
   SchedulerClient(const std::string &scheduler, const std::string &identity)
       : scheduler_(scheduler), identity_(identity),
@@ -121,10 +123,13 @@ public:
   }
   void HandleAskRun(std::shared_ptr<ServerProxy<Protocol>> proxy) {
     comp_->RunOnce();
-    proxy->SendAskRun();
+    if (!shutdown_) {
+      proxy->SendAskRun();
+    }
   }
 
   void Shutdown() {
+    shutdown_ = true;
     if (proxy_) {
       proxy_->Disconnect();
     }
