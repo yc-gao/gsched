@@ -30,8 +30,9 @@ public:
   }
 
   Component *GetComponent(const std::string &name) {
-    if (comps_.count(name)) {
-      return comps_[name];
+    auto iter = comps_.find(name);
+    if (iter != comps_.end()) {
+      return iter->second;
     }
     return nullptr;
   }
