@@ -11,7 +11,8 @@ public:
   using gsched::Component::Component;
 
   void RunOnce() override {
-    std::cout << "node0, num: " << num_++ << std::endl;
+    std::cout << Identity() << " RunOnce, num: " << Param<int>("num")
+              << ", count: " << num_++ << std::endl;
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
 };

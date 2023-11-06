@@ -6,11 +6,26 @@
 #include <string>
 #include <unordered_map>
 
+#include <nlohmann/json.hpp>
+
 namespace gsched {
 
 class Component {
+  std::string identity_;
+  nlohmann::json params_;
+
 public:
-  Component(const std::string &, const std::string &) {}
+  Component(const std::string &identity, const std::string &params)
+      : identity_(identity), params_(nlohmann::json::parse(params)) {}
+
+  const std::string &Identity() const { return identity_; }
+
+  bool CheckParam(const std::string &key) const {
+    return params_.contains(key);
+  }
+  template <typename T> T Param(const std::string &key) const {
+    return params_[key].template get<T>();
+  }
 
   virtual void RunOnce() = 0;
 };
