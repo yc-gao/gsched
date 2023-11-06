@@ -10,28 +10,42 @@ namespace gsched {
 
 class Component {
 public:
+  Component(const std::string &, const std::string &) {}
+
   virtual void RunOnce() = 0;
 };
 
 class ComponentFactory {
 public:
-  virtual std::unique_ptr<Component> Create() const = 0;
+  virtual std::unique_ptr<Component> Create(const std::string &,
+                                            const std::string &) const = 0;
 };
 
 template <typename T> class ComponentFactoryImpl : public ComponentFactory {
-  std::function<std::unique_ptr<Component>()> creator_;
+  std::function<std::unique_ptr<Component>(const std::string &,
+                                           const std::string &)>
+      creator_;
 
 public:
   ComponentFactoryImpl()
       : ComponentFactoryImpl(
-            []() -> std::unique_ptr<T> { return std::make_unique<T>(); }) {}
+            [](const std::string &identity,
+               const std::string &params) -> std::unique_ptr<T> {
+              return std::make_unique<T>(identity, params);
+            }) {}
 
   template <typename F>
   ComponentFactoryImpl(F &&creator)
-      : creator_([creator = std::forward<F>(creator)]()
-                     -> std::unique_ptr<Component> { return creator(); }) {}
+      : creator_([creator = std::forward<F>(creator)](
+                     const std::string &identity,
+                     const std::string &params) -> std::unique_ptr<Component> {
+          return creator(identity, params);
+        }) {}
 
-  std::unique_ptr<Component> Create() const override { return creator_(); }
+  std::unique_ptr<Component> Create(const std::string &identity,
+                                    const std::string &params) const override {
+    return creator_(identity, params);
+  }
 };
 
 class ComponentRegistry {
@@ -52,10 +66,11 @@ public:
     return true;
   }
 
-  std::unique_ptr<Component> GetComponent(const std::string &name) {
-    auto iter = comps_.find(name);
+  std::unique_ptr<Component> GetComponent(const std::string &identity,
+                                          const std::string &params) {
+    auto iter = comps_.find(identity);
     if (iter != comps_.end()) {
-      return iter->second->Create();
+      return iter->second->Create(identity, params);
     }
     return nullptr;
   }

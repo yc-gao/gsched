@@ -155,10 +155,10 @@ public:
     auto &&nodes = app_cfg_.Nodes();
     std::transform(nodes.begin(), nodes.end(),
                    std::back_inserter(sub_processes), [this](auto &&node) {
-                     return Process::Create("gsched_loader", "--identity",
-                                            node.Name(), "--library",
-                                            node.Library(), "--scheduler",
-                                            "/tmp/scheduler.sock");
+                     return Process::Create(
+                         "gsched_loader", "--identity", node.Name(),
+                         "--library", node.Library(), "--scheduler",
+                         "/tmp/scheduler.sock", "--params", node.Params());
                    });
     ctx_.run();
   }

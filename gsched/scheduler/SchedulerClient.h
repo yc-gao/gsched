@@ -99,9 +99,10 @@ class SchedulerClient {
   bool shutdown_{false};
 
 public:
-  SchedulerClient(const std::string &scheduler, const std::string &identity)
+  SchedulerClient(const std::string &scheduler, const std::string &identity,
+                  const std::string &params)
       : scheduler_(scheduler), identity_(identity),
-        comp_(ComponentRegistry::Instance().GetComponent(identity_)) {
+        comp_(ComponentRegistry::Instance().GetComponent(identity_, params)) {
     CHECK(comp_) << "undefined component: " << identity_;
   }
 
