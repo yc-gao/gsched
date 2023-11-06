@@ -1,4 +1,8 @@
 #pragma once
+#include <chrono>
+
+#include <boost/optional.hpp>
+
 #include "gsched/AppConfig.h"
 
 namespace gsched {
@@ -14,10 +18,16 @@ public:
   void EnqueueAskRun(const std::string &identity) {
     clients2run_.emplace_back(identity);
   }
-  std::vector<std::string> RunnableSet() {
-    std::vector<std::string> tmp;
-    std::swap(tmp, clients2run_);
-    return tmp;
+
+  boost::optional<std::pair<std::chrono::nanoseconds, std::string>>
+  GetNextRunnable() {
+    if (clients2run_.empty()) {
+      return {};
+    } else {
+      auto item = clients2run_.front();
+      clients2run_.erase(clients2run_.begin());
+      return std::make_pair(std::chrono::nanoseconds(0), item);
+    }
   }
 };
 

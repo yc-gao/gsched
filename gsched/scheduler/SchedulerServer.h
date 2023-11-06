@@ -131,12 +131,17 @@ public:
 
   void HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
     scheduler_.EnqueueAskRun(client->GetIdentity());
-    for (auto &&identity : scheduler_.RunnableSet()) {
-      auto client = clients_[identity].lock();
-      if (client) {
-        client->SendAskRun();
+    while (auto next = scheduler_.GetNextRunnable()) {
+      auto &&item = *next;
+      if (item.first.count() == 0) {
+        auto client = clients_[item.second].lock();
+        if (client) {
+          client->SendAskRun();
+        } else {
+          // TODO: deal with issue
+        }
       } else {
-        clients_.erase(identity);
+        // TODO: run after duration
       }
     }
   }
