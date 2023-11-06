@@ -33,27 +33,27 @@ public:
   virtual void RunOnce() = 0;
 };
 
-class ComponentFactory {
+template <typename T> class ComponentFactory;
+template <> class ComponentFactory<Component> {
 public:
   virtual std::unique_ptr<Component> Create(const std::string &,
                                             const std::string &) const = 0;
 };
-
-template <typename T> class ComponentFactoryImpl : public ComponentFactory {
+template <typename T>
+class ComponentFactory : public ComponentFactory<Component> {
   std::function<std::unique_ptr<Component>(const std::string &,
                                            const std::string &)>
       creator_;
 
 public:
-  ComponentFactoryImpl()
-      : ComponentFactoryImpl(
-            [](const std::string &identity,
-               const std::string &params) -> std::unique_ptr<T> {
-              return std::make_unique<T>(identity, params);
-            }) {}
+  ComponentFactory()
+      : ComponentFactory([](const std::string &identity,
+                            const std::string &params) -> std::unique_ptr<T> {
+          return std::make_unique<T>(identity, params);
+        }) {}
 
   template <typename F>
-  ComponentFactoryImpl(F &&creator)
+  ComponentFactory(F &&creator)
       : creator_([creator = std::forward<F>(creator)](
                      const std::string &identity,
                      const std::string &params) -> std::unique_ptr<Component> {
@@ -68,7 +68,7 @@ public:
 
 class ComponentRegistry {
   std::unordered_map<std::string, void *> libraries_;
-  std::unordered_map<std::string, ComponentFactory *> comps_;
+  std::unordered_map<std::string, ComponentFactory<Component> *> comps_;
 
 public:
   ~ComponentRegistry() {
@@ -76,7 +76,8 @@ public:
       dlclose(item.second);
     }
   }
-  bool RegisterComponent(const std::string &name, ComponentFactory *factory) {
+  bool RegisterComponent(const std::string &name,
+                         ComponentFactory<Component> *factory) {
     if (comps_.count(name)) {
       return false;
     }
@@ -107,7 +108,7 @@ public:
 
 // TODO: common construct func
 template <typename C> class ComponentRegister {
-  ComponentFactoryImpl<C> factory_;
+  ComponentFactory<C> factory_;
 
 public:
   ComponentRegister(const std::string &name) {
