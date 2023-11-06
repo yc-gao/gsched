@@ -31,6 +31,7 @@ public:
   }
 
   virtual void RunOnce() = 0;
+  virtual void Shutdown() {}
 };
 
 template <typename T> class ComponentFactory;

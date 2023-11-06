@@ -129,6 +129,7 @@ public:
   }
 
   void Shutdown() {
+    comp_->Shutdown();
     shutdown_ = true;
     if (proxy_) {
       proxy_->Disconnect();
