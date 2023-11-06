@@ -3,7 +3,9 @@
     "nodes": {
         "node0": {
             "library": "libnode0.so",
-            "parameters": {}
+            "parameters": {
+                "name": "demo"
+            }
         },
         "node1": {
             "library": "libnode1.so",
