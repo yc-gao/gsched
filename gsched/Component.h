@@ -27,7 +27,7 @@ public:
     return params_.contains(key);
   }
   template <typename T> T Param(const std::string &key) const {
-    return params_[key].template get<T>();
+    return params_.at(key).template get<T>();
   }
 
   virtual void RunOnce() = 0;
