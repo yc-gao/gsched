@@ -11,12 +11,12 @@ public:
   virtual void RunOnce() = 0;
 };
 
-class ComponentFactory {
+class ComponentRegistry {
   std::unordered_map<std::string, void *> libraries_;
   std::unordered_map<std::string, Component *> comps_;
 
 public:
-  ~ComponentFactory() {
+  ~ComponentRegistry() {
     for (auto &&item : libraries_) {
       dlclose(item.second);
     }
@@ -46,7 +46,7 @@ public:
     return true;
   }
 
-  static ComponentFactory &Instance();
+  static ComponentRegistry &Instance();
 };
 
 template <typename C> class ComponentRegister {
@@ -54,7 +54,7 @@ template <typename C> class ComponentRegister {
 
 public:
   ComponentRegister(const std::string &name) {
-    ComponentFactory::Instance().RegisterComponent(name, &comp);
+    ComponentRegistry::Instance().RegisterComponent(name, &comp);
   }
 };
 

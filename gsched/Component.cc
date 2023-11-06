@@ -2,8 +2,8 @@
 
 namespace gsched {
 
-ComponentFactory &ComponentFactory::Instance() {
-  static ComponentFactory inst;
+ComponentRegistry &ComponentRegistry::Instance() {
+  static ComponentRegistry inst;
   return inst;
 }
 

@@ -13,7 +13,7 @@ int main(int argc, char *argv[]) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
   gsched::Init(argc, argv);
 
-  CHECK(gsched::ComponentFactory::Instance().LoadModule(FLAGS_library))
+  CHECK(gsched::ComponentRegistry::Instance().LoadModule(FLAGS_library))
       << "load module \"" << FLAGS_library << "\" failed";
 
   gsched::SchedulerClient client(FLAGS_scheduler, FLAGS_identity);

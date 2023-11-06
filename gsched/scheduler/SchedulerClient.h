@@ -101,7 +101,7 @@ class SchedulerClient {
 public:
   SchedulerClient(const std::string &scheduler, const std::string &identity)
       : scheduler_(scheduler), identity_(identity),
-        comp_(ComponentFactory::Instance().GetComponent(identity_)) {
+        comp_(ComponentRegistry::Instance().GetComponent(identity_)) {
     CHECK(comp_) << "undefined component: " << identity_;
     Start();
   }
