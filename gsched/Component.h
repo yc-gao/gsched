@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <typeindex>
 #include <unordered_map>
 
 #include <nlohmann/json.hpp>
@@ -17,6 +18,8 @@ class Component {
 public:
   Component(const std::string &identity, const std::string &params)
       : identity_(identity), params_(nlohmann::json::parse(params)) {}
+
+  virtual std::type_index TypeIndex() const { return typeid(Component); }
 
   const std::string &Identity() const { return identity_; }
 
