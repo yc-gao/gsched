@@ -1,6 +1,8 @@
 #pragma once
 #include <dlfcn.h>
 
+#include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 
@@ -11,9 +13,30 @@ public:
   virtual void RunOnce() = 0;
 };
 
+class ComponentFactory {
+public:
+  virtual std::unique_ptr<Component> Create() const = 0;
+};
+
+template <typename T> class ComponentFactoryImpl : public ComponentFactory {
+  std::function<std::unique_ptr<Component>()> creator_;
+
+public:
+  ComponentFactoryImpl()
+      : ComponentFactoryImpl(
+            []() -> std::unique_ptr<T> { return std::make_unique<T>(); }) {}
+
+  template <typename F>
+  ComponentFactoryImpl(F &&creator)
+      : creator_([creator = std::forward<F>(creator)]()
+                     -> std::unique_ptr<Component> { return creator(); }) {}
+
+  std::unique_ptr<Component> Create() const override { return creator_(); }
+};
+
 class ComponentRegistry {
   std::unordered_map<std::string, void *> libraries_;
-  std::unordered_map<std::string, Component *> comps_;
+  std::unordered_map<std::string, ComponentFactory *> comps_;
 
 public:
   ~ComponentRegistry() {
@@ -21,18 +44,18 @@ public:
       dlclose(item.second);
     }
   }
-  bool RegisterComponent(const std::string &name, Component *comp) {
+  bool RegisterComponent(const std::string &name, ComponentFactory *factory) {
     if (comps_.count(name)) {
       return false;
     }
-    comps_.emplace(name, comp);
+    comps_.emplace(name, factory);
     return true;
   }
 
-  Component *GetComponent(const std::string &name) {
+  std::unique_ptr<Component> GetComponent(const std::string &name) {
     auto iter = comps_.find(name);
     if (iter != comps_.end()) {
-      return iter->second;
+      return iter->second->Create();
     }
     return nullptr;
   }
@@ -49,12 +72,13 @@ public:
   static ComponentRegistry &Instance();
 };
 
+// TODO: common construct func
 template <typename C> class ComponentRegister {
-  C comp;
+  ComponentFactoryImpl<C> factory_;
 
 public:
   ComponentRegister(const std::string &name) {
-    ComponentRegistry::Instance().RegisterComponent(name, &comp);
+    ComponentRegistry::Instance().RegisterComponent(name, &factory_);
   }
 };
 

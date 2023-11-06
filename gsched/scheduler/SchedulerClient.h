@@ -92,7 +92,7 @@ class SchedulerClient {
 
   std::string scheduler_;
   std::string identity_;
-  Component *comp_;
+  std::unique_ptr<Component> comp_;
 
   std::shared_ptr<ServerProxy<Protocol>> proxy_;
 
