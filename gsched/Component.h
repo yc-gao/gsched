@@ -49,11 +49,11 @@ public:
   static ComponentFactory &Instance();
 };
 
-template <typename C> class ComponentRegistry {
+template <typename C> class ComponentRegister {
   C comp;
 
 public:
-  ComponentRegistry(const std::string &name) {
+  ComponentRegister(const std::string &name) {
     ComponentFactory::Instance().RegisterComponent(name, &comp);
   }
 };
@@ -65,5 +65,5 @@ public:
 
 #define DEFINE_COMPONENT(name, cls)                                            \
   namespace {                                                                  \
-  static ::gsched::ComponentRegistry<cls> CAT(g_comp_, __COUNTER__)(name);     \
+  static ::gsched::ComponentRegister<cls> CAT(g_comp_, __COUNTER__)(name);     \
   }
