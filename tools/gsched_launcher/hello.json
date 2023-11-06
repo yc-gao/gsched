@@ -1,8 +1,12 @@
 {
     "name": "hello",
     "nodes": {
-        "hello": {
-            "library": "libhello_comp.so",
+        "node0": {
+            "library": "libnode0.so",
+            "parameters": {}
+        },
+        "node1": {
+            "library": "libnode1.so",
             "parameters": {}
         }
     },
@@ -13,7 +17,7 @@
                 "frame": 5,
                 "wcet": 10
             },
-            "hello": {
+            "node1": {
                 "frame": 1,
                 "wcet": 100,
                 "deps": [
@@ -35,7 +39,7 @@
         "mutex0": {}
     },
     "mappings": {
-        "node0": [
+        "node1": [
             "cpuset0"
         ]
     }
