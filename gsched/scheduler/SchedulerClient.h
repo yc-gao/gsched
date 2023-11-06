@@ -103,7 +103,6 @@ public:
       : scheduler_(scheduler), identity_(identity),
         comp_(ComponentRegistry::Instance().GetComponent(identity_)) {
     CHECK(comp_) << "undefined component: " << identity_;
-    Start();
   }
 
   void Start() {
@@ -134,7 +133,10 @@ public:
       proxy_->Disconnect();
     }
   }
-  void Run() { ctx_.run(); }
+  void Run() {
+    Start();
+    ctx_.run();
+  }
 };
 
 } // namespace gsched
