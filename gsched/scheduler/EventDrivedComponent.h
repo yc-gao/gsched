@@ -6,12 +6,30 @@
 #include <gsl/span>
 
 #include "gsched/Component.h"
+#include "gsched/logging.h"
 
 namespace gsched {
 
 namespace {
 
-class ComConn {};
+template <typename Protocol>
+class ComConn : public std::enable_shared_from_this<ComConn<Protocol>> {
+  using pointer_type = std::shared_ptr<ComConn<Protocol>>;
+
+  asio::io_context *ctx_;
+  typename Protocol::socket sock_;
+
+  ComConn(asio::io_context *ctx, typename Protocol::socket sock)
+      : ctx_(ctx), sock_(std::move(sock)) {}
+
+public:
+  void Start() {}
+
+  static pointer_type Create(asio::io_context *ctx,
+                             typename Protocol::socket sock) {
+    return std::make_shared<ComConn>(ctx, std::move(sock));
+  }
+};
 
 class ComPlugin {
   using Protocol = asio::local::stream_protocol;
@@ -31,6 +49,13 @@ public:
       if (error == asio::error::operation_aborted) {
         return;
       }
+      if (!error) {
+        LOG(WARNING) << "accept error, msg: " << error.message();
+      } else {
+        auto conn = ComConn<Protocol>::Create(ctx_, std::move(peer));
+        conn->Start();
+      }
+      Start();
     });
   }
   void Shutdown() { acceptor_.cancel(); }
