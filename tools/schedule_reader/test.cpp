@@ -1,6 +1,6 @@
 #include "schedule_reader.h"
 int main(int argc, const char *argv[]) {
-  ScheduleReader reader("schedule.json");
+  ScheduleReader reader("/home/hezhanning/Code/dw/gsched/tools/schedule_reader/schedule.json");
 
   std::cout << "schedule name: " << reader.schedules_[0].name_ << std::endl;
 
@@ -10,6 +10,16 @@ int main(int argc, const char *argv[]) {
     for (auto &pass : process.second.passes_ptr_) {
       std::cout << "    pass name: " << pass.first;
       std::cout << " pass wcet: " << pass.second->wect_ << std::endl;
+      std::cout << "      resources: " << std::endl;
+      for (auto &re : pass.second->resources_) {
+        std::cout << "        " << Resource::GetResourceTypeString(re) << std::endl;
+      }
+      std::cout << "      dependencies:"<<std::endl;
+      for (auto ptr : pass.second->dependencies_) {
+        std::cout << "        " << ptr->father_process_->process_name_ << '.'
+                  << ptr->pass_name_ << std::endl;
+      }
+      std::cout<<"        SOC: "<<process.second.SOC_name_<<std::endl;
     }
   }
   std::cout << std::endl;
@@ -20,9 +30,10 @@ int main(int argc, const char *argv[]) {
     for (auto &type : resource.second) {
       if (type.first == ResourceType::CPU) {
         std::cout << "    Type: CPU" << std::endl;
-      }
-      else if (type.first == ResourceType::GPU) {
+      } else if (type.first == ResourceType::GPU) {
         std::cout << "    Type: GPU" << std::endl;
+      } else if (type.first == ResourceType::DLA) {
+        std::cout << "    Type: DLA" << std::endl;
       }
 
       for (auto &rec : type.second) {

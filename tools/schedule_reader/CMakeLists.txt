@@ -2,10 +2,10 @@ project(schedule_reader)
 
 include_directories(${CMAKE_BINARY_DIR}/_deps/json-src/single_include)
 
-file(GLOB_RECURSE SRCS *.cpp)
+# file(GLOB_RECURSE SRCS *.cpp)
 
-add_executable(schedule_reader ${SRCS})
+add_executable(schedule_reader test.cpp)
 file(COPY "schedule.json" DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 install(TARGETS schedule_reader)
 
-
+add_executable(schedule_parser schedule_parser.cpp main.cpp)
