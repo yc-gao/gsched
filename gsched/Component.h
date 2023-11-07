@@ -29,9 +29,12 @@ public:
   template <typename T> T Param(const std::string &key) const {
     return params_.at(key).template get<T>();
   }
+  std::string Params() const { return params_.dump(); }
+
+  virtual void AsyncInit(void *) {}
+  virtual void Shutdown() {}
 
   virtual void RunOnce() = 0;
-  virtual void Shutdown() {}
 };
 
 template <typename T> class ComponentFactory;
