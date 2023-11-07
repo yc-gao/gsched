@@ -117,7 +117,7 @@ public:
       if (error == asio::error::operation_aborted) {
         return;
       }
-      if (!error) {
+      if (error) {
         LOG(WARNING) << "accept error, msg: " << error.message();
       } else {
         auto conn = ComConn<Protocol>::Create(ctx_, std::move(peer));
