@@ -13,15 +13,19 @@
 namespace gsched {
 
 template <typename Protocol>
-class ComConn : public std::enable_shared_from_this<ComConn<Protocol>> {
-  using pointer_type = std::shared_ptr<ComConn<Protocol>>;
+class PacketReader
+    : public std::enable_shared_from_this<PacketReader<Protocol>> {
+  using pointer_type = std::shared_ptr<PacketReader<Protocol>>;
 
   asio::io_context *ctx_;
   typename Protocol::socket sock_;
 
   asio::streambuf rbuf_;
 
-  ComConn(asio::io_context *ctx, typename Protocol::socket sock)
+  std::function<bool(std::string identity, std::size_t len, const void *buf)>
+      packet_cb_;
+
+  PacketReader(asio::io_context *ctx, typename Protocol::socket sock)
       : ctx_(ctx), sock_(std::move(sock)) {}
 
 public:
@@ -85,14 +89,21 @@ public:
     return OnPacket(std::move(identity), len - sizeof(Packet::DataRequest),
                     req->data);
   }
+  void OnPacket(std::function<bool(std::string identity, std::size_t len,
+                                   const void *buf)>
+                    cb) {
+    packet_cb_ = std::move(cb);
+  }
   bool OnPacket(std::string identity, std::size_t len, const void *buf) {
-    // TODO:
+    if (packet_cb_) {
+      return packet_cb_(std::move(identity), len, buf);
+    }
     return true;
   }
 
   static pointer_type Create(asio::io_context *ctx,
                              typename Protocol::socket sock) {
-    return pointer_type(new ComConn(ctx, std::move(sock)));
+    return pointer_type(new PacketReader(ctx, std::move(sock)));
   }
 };
 
@@ -110,6 +121,10 @@ public:
         acceptor_(*ctx_, GSOCK_PREFIX "/" + comp->Identity() + ".sock"),
         comp_(comp) {}
 
+  bool OnPacket(std::string identity, std::size_t len, const void *buf) {
+    return true;
+  }
+
   void Start() {
     acceptor_.async_accept(*ctx_, [this](const asio::error_code &error,
                                          typename Protocol::socket peer) {
@@ -119,7 +134,11 @@ public:
       if (error) {
         LOG(WARNING) << "accept error, msg: " << error.message();
       } else {
-        auto conn = ComConn<Protocol>::Create(ctx_, std::move(peer));
+        auto conn = PacketReader<Protocol>::Create(ctx_, std::move(peer));
+        conn->OnPacket(
+            [this](std::string identity, std::size_t len, const void *buf) {
+              return OnPacket(std::move(identity), len, buf);
+            });
         conn->Start();
       }
       Start();
