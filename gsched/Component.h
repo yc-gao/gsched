@@ -19,17 +19,8 @@ public:
   Component(const std::string &identity, const std::string &params)
       : identity_(identity), params_(nlohmann::json::parse(params)) {}
 
-  virtual std::type_index TypeIndex() const { return typeid(Component); }
-
   const std::string &Identity() const { return identity_; }
-
-  bool CheckParam(const std::string &key) const {
-    return params_.contains(key);
-  }
-  template <typename T> T Param(const std::string &key) const {
-    return params_.at(key).template get<T>();
-  }
-  std::string Params() const { return params_.dump(); }
+  const auto &Params() const { return params_; }
 
   virtual void AsyncInit(void *) {}
   virtual void Start() {}

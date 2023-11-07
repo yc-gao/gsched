@@ -135,17 +135,12 @@ class IOComponent : public Component {
 public:
   using Component::Component;
 
-  std::type_index TypeIndex() const override { return typeid(IOComponent); }
-
   void AsyncInit(void *ctx) override {
     com_ = std::make_unique<ComPlugin>(
         reinterpret_cast<asio::io_context *>(ctx), this);
   }
   void Start() override { com_->Start(); }
   void Shutdown() override { com_->Shutdown(); }
-
-  void OnPacket(std::string channel,
-                std::function<void(gsl::span<char> packet)> func) {}
 };
 
 } // namespace gsched
