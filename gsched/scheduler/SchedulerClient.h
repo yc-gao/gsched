@@ -137,6 +137,7 @@ public:
     }
   }
   void Run() {
+    comp_->Start();
     Start();
     ctx_.run();
   }

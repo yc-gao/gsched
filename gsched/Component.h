@@ -32,6 +32,7 @@ public:
   std::string Params() const { return params_.dump(); }
 
   virtual void AsyncInit(void *) {}
+  virtual void Start() {}
   virtual void Shutdown() {}
 
   virtual void RunOnce() = 0;
