@@ -129,7 +129,7 @@ public:
   void Shutdown() { acceptor_.cancel(); }
 };
 
-class IOComponent : public Component {
+class AsyncComponent : public Component {
   std::unique_ptr<ComPlugin> com_;
 
 public:
