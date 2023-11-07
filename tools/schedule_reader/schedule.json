@@ -11,7 +11,8 @@
                   {
                     "process0_ssm_pass_0": {
                       "Resources": [
-                        "CPU"
+                        "CPU",
+                        "GPU"
                       ],
                       "WCET": "100.00 ns"
                     }
@@ -22,7 +23,8 @@
                         "process0.process0_ssm_pass_0"
                       ],
                       "Resources": [
-                        "CPU"
+                        "CPU",
+                        "GPU"
                       ],
                       "WCET": "1.00 us"
                     }
@@ -68,7 +70,8 @@
                   {
                     "process1_ssm_pass_0": {
                       "Resources": [
-                        "CPU"
+                        "CPU",
+                        "GPU"
                       ],
                       "WCET": "100.00 ns"
                     }
@@ -80,7 +83,8 @@
                         "process1.process1_ssm_pass_0"
                       ],
                       "Resources": [
-                        "CPU"
+                        "CPU",
+                        "GPU"
                       ],
                       "WCET": "1.00 us"
                     }
@@ -92,7 +96,8 @@
                         "process1.top_perceptionNode_pass_0"
                       ],
                       "Resources": [
-                        "CPU"
+                        "CPU",
+                        "GPU"
                       ],
                       "WCET": "100.00 ms"
                     }
@@ -104,7 +109,8 @@
                         "process1.top_perceptionNode_pass_1"
                       ],
                       "Resources": [
-                        "CPU"
+                        "CPU",
+                        "GPU"
                       ],
                       "WCET": "1.00 us"
                     }
@@ -530,7 +536,8 @@
                   {
                     "process9_ssm_pass_0": {
                       "Resources": [
-                        "CPU"
+                        "CPU",
+                        "GPU"
                       ],
                       "WCET": "100.00 ns"
                     }
@@ -663,6 +670,10 @@
             ],
             "GPU": [
               "dGPU"
+            ],
+            "DLA": [
+              "DLA0",
+              "DLA1"
             ]
           }
         }

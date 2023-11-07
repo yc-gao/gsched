@@ -12,9 +12,18 @@ enum class ResourceType {
 };
 
 struct Resource {
+  static std::string GetResourceTypeString(ResourceType type) {
+    if (type == ResourceType::CPU) return "CPU";
+    if (type == ResourceType::GPU) return "GPU";
+    if (type == ResourceType::DLA) return "DLA";
+    std::cout << "unsupport ResourceType:" << (int)type << std::endl;
+    exit(-1);
+  }
   ResourceType type;
   std::string name;
 };
+
+class Process;
 
 class Pass {
 public:
@@ -24,6 +33,9 @@ public:
   std::vector<ResourceType> resources_;
   std::vector<Pass *> dependencies_;
   int64_t wect_;
+  Process *father_process_;
+  int64_t period_;
+  std::string epochs_name_;
 };
 
 class Epoch {
@@ -68,10 +80,10 @@ public:
     if (unit == "s") {
       number *= 1000000000;
     }
-    else if (unit == "ms") {
+    else if (unit == "us") {
       number *= 1000;
     }
-    else if (unit == "us") {
+    else if (unit == "ms") {
       number *= 1000000;
     }
 
@@ -140,7 +152,8 @@ public:
         for (auto &runnable : runnables) {
           json::iterator it = runnable.begin();
           Pass &pass = e.passes_[it.key()];
-
+          pass.epochs_name_ = e.epoch_name_;
+          pass.father_process_ = &p;
           auto &resources = it.value()["Resources"];
           for (int r = 0; r < resources.size(); r++) {
             if (resources[r] == "CPU") {
@@ -210,7 +223,14 @@ public:
             resources_[it.key()][ResourceType::GPU].push_back({ResourceType::GPU, gpu});
           }
         }
-        else {
+        else if (resource.key() == "DLA") {
+          for (auto &dla : resource.value()) {
+            if (resources_[it.key()].find(ResourceType::DLA) == resources_[it.key()].end()) {
+              resources_[it.key()][ResourceType::DLA] = std::vector<Resource>();
+            }
+            resources_[it.key()][ResourceType::DLA].push_back({ResourceType::DLA, dla});
+          }
+        } else {
           std::cerr << "not supported" << std::endl;
           exit(-1);
         }
@@ -241,7 +261,9 @@ public:
         else if (res_name.substr(0, 4) == "dGPU") {
           epochs.resource_list_[SOC_name].push_back({ResourceType::GPU, res_name});
         }
-        else {
+        else if (res_name.substr(0, 3) == "DLA") {
+          epochs.resource_list_[SOC_name].push_back({ResourceType::DLA, res_name});
+        } else {
           std::cerr << " hyperepoch not supported" << std::endl;
           exit(-1);
         }
@@ -265,6 +287,12 @@ public:
         epoch_ptr->period_ = ParseTime(iter.begin().value()["Period"]);
       }
     }
+
+    for (auto eps : hyperepoch_) {
+      for (auto ep : eps.second.epochs_ptr_) {
+        epochs_period_[ep.first] = ep.second->period_;
+      }
+    }
   }
 
   std::string name_;
@@ -272,12 +300,17 @@ public:
   std::unordered_map<std::string, Epochs> hyperepoch_;
   // SOC name -> ResourceType -> Resources
   std::unordered_map<std::string, std::unordered_map<ResourceType, std::vector<Resource>>> resources_;
+  std::unordered_map<std::string,int64_t> epochs_period_;
 };
 
 class ScheduleReader {
 public:
   ScheduleReader(std::string file_name) {
     std::ifstream f(file_name);
+    if (!f.is_open()) {
+      std::cerr << "Could not find " << file_name << std::endl;
+      exit(-1);
+    }
     json data = json::parse(f);
 
     std::string version = data["Version"];
