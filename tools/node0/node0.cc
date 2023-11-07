@@ -4,11 +4,11 @@
 
 #include "gsched/gsched.h"
 
-class Node0Component : public gsched::Component {
+class Node0Component : public gsched::IOComponent {
   int num_{0};
 
 public:
-  using gsched::Component::Component;
+  using gsched::IOComponent::IOComponent;
 
   void RunOnce() override {
     std::cout << Identity() << " RunOnce, num: " << Param<int>("num")

@@ -7,6 +7,7 @@
 
 #include "common.h"
 #include "gsched/Component.h"
+#include "gsched/common.h"
 #include "gsched/logging.h"
 
 namespace gsched {
@@ -107,7 +108,8 @@ class ComPlugin {
 
 public:
   ComPlugin(asio::io_context *ctx, Component *comp)
-      : ctx_(ctx), acceptor_(*ctx_), comp_(comp) {}
+      : ctx_(ctx), acceptor_(*ctx_),
+        endpoint_(GSOCK_PREFIX "/" + comp->Identity()), comp_(comp) {}
 
   void Start() {
     acceptor_.async_accept(endpoint_, [this](const asio::error_code &error,
@@ -131,6 +133,8 @@ class IOComponent : public Component {
   std::unique_ptr<ComPlugin> com_;
 
 public:
+  using Component::Component;
+
   std::type_index TypeIndex() const override { return typeid(IOComponent); }
 
   void AsyncInit(void *ctx) override {
