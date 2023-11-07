@@ -10,6 +10,10 @@
         "node1": {
             "library": "libnode1.so",
             "parameters": {}
+        },
+        "async_node": {
+            "library": "libasync_node.so",
+            "parameters": {}
         }
     },
     "schedule": {
