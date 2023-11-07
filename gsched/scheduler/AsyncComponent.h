@@ -96,7 +96,7 @@ public:
   }
 };
 
-class ComPlugin {
+class ComponentComPlugin {
   using Protocol = asio::local::stream_protocol;
 
   asio::io_context *ctx_;
@@ -105,7 +105,7 @@ class ComPlugin {
   Component *comp_;
 
 public:
-  ComPlugin(asio::io_context *ctx, Component *comp)
+  ComponentComPlugin(asio::io_context *ctx, Component *comp)
       : ctx_(ctx),
         acceptor_(*ctx_, GSOCK_PREFIX "/" + comp->Identity() + ".sock"),
         comp_(comp) {}
@@ -129,13 +129,13 @@ public:
 };
 
 class AsyncComponent : public Component {
-  std::unique_ptr<ComPlugin> com_;
+  std::unique_ptr<ComponentComPlugin> com_;
 
 public:
   using Component::Component;
 
   void AsyncInit(void *ctx) override {
-    com_ = std::make_unique<ComPlugin>(
+    com_ = std::make_unique<ComponentComPlugin>(
         reinterpret_cast<asio::io_context *>(ctx), this);
   }
   void Start() override { com_->Start(); }
