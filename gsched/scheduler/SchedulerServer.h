@@ -12,6 +12,7 @@
 #include "gsched/AppConfig.h"
 #include "gsched/Process.h"
 #include "gsched/logging.h"
+#include "gsched/common.h"
 
 namespace gsched {
 template <typename Protocol>
@@ -98,7 +99,7 @@ class SchedulerServer {
 
 public:
   SchedulerServer(const AppConfig &cfg)
-      : acceptor_(ctx_, "/tmp/gsched/scheduler.sock"), app_cfg_(cfg),
+      : acceptor_(ctx_, GSOCK_PREFIX "/scheduler.sock"), app_cfg_(cfg),
         scheduler_(app_cfg_) {}
 
   void Start() {
@@ -158,7 +159,7 @@ public:
                      return Process::Create("gsched_loader", "--identity",
                                             node.Name(), "--library",
                                             node.Library(), "--scheduler",
-                                            "/tmp/gsched/scheduler.sock",
+                                            GSOCK_PREFIX "/scheduler.sock",
                                             "--params", node.Params());
                    });
     ctx_.run();
