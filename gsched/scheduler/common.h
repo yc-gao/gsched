@@ -7,7 +7,7 @@
 namespace gsched {
 
 struct Packet {
-  enum PacketType { NONE, CONNECT, DISCONNECT, FIRE, ASKRUN, COUNT };
+  enum PacketType { NONE, CONNECT, DISCONNECT, FIRE, ASKRUN, COUNT, DATA };
   enum FireType { IDENTITY };
 
   struct Header {
@@ -43,6 +43,12 @@ struct Packet {
   };
   struct DisconnectRequest {
     constexpr static PacketType packet_type = PacketType::DISCONNECT;
+  };
+
+  struct DataRequest {
+    std::size_t identity_size;
+    char identity[128];
+    char data[];
   };
 
   template <typename T> static void make_connect(T &buf) {

@@ -98,7 +98,7 @@ class SchedulerServer {
 
 public:
   SchedulerServer(const AppConfig &cfg)
-      : acceptor_(ctx_, "/tmp/scheduler.sock"), app_cfg_(cfg),
+      : acceptor_(ctx_, "/tmp/gsched/scheduler.sock"), app_cfg_(cfg),
         scheduler_(app_cfg_) {}
 
   void Start() {
@@ -155,10 +155,11 @@ public:
     auto &&nodes = app_cfg_.Nodes();
     std::transform(nodes.begin(), nodes.end(),
                    std::back_inserter(sub_processes), [this](auto &&node) {
-                     return Process::Create(
-                         "gsched_loader", "--identity", node.Name(),
-                         "--library", node.Library(), "--scheduler",
-                         "/tmp/scheduler.sock", "--params", node.Params());
+                     return Process::Create("gsched_loader", "--identity",
+                                            node.Name(), "--library",
+                                            node.Library(), "--scheduler",
+                                            "/tmp/gsched/scheduler.sock",
+                                            "--params", node.Params());
                    });
     ctx_.run();
   }
