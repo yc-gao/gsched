@@ -16,6 +16,15 @@
             "parameters": {}
         }
     },
+    "connections": {
+        "/num": {
+            "src": "node0",
+            "dst": [
+                "node1",
+                "async_node"
+            ]
+        }
+    },
     "schedule": {
         "period": 1000,
         "epochs": {
