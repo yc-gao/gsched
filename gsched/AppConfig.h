@@ -21,31 +21,14 @@ public:
     return cfg_["parameters"][key].get<std::string>();
   }
   auto Params() const { return cfg_["parameters"].dump(); }
-
-  void Dump(std::ostream &os) const {
-    os << "Node {" << std::endl;
-    os << "    name: " << Name() << std::endl;
-    os << "    library: " << Library() << std::endl;
-    os << "    parameters: " << Params() << std::endl;
-    os << "}";
-  }
 };
-inline std::ostream &operator<<(std::ostream &os, const NodeConfig &cfg) {
-  cfg.Dump(os);
-  return os;
-}
 
 class ScheduleConfig {
   const nlohmann::json &cfg_;
 
 public:
   ScheduleConfig(const nlohmann::json &cfg) : cfg_(cfg) {}
-  void Dump(std::ostream &os) const {}
 };
-inline std::ostream &operator<<(std::ostream &os, const ScheduleConfig &cfg) {
-  cfg.Dump(os);
-  return os;
-}
 
 class AppConfig {
   nlohmann::json cfg_;
@@ -66,12 +49,10 @@ public:
   const ScheduleConfig &Schedule() const { return scheduler_cfg_; }
 
   bool CheckValid() const { return true; }
-  void Dump(std::ostream &os) const {
-    os << "AppConfig {" << std::endl;
-    for (auto &&node : nodes_) {
-      os << node << std::endl;
-    }
-    os << "}";
+
+  friend std::ostream &operator<<(std::ostream &os, const AppConfig &cfg) {
+    os << cfg.cfg_.dump(2);
+    return os;
   }
 
   static AppConfig FromJson(const std::string &fname) {
@@ -79,9 +60,5 @@ public:
     return AppConfig(nlohmann::json::parse(fs));
   }
 };
-inline std::ostream &operator<<(std::ostream &os, const AppConfig &cfg) {
-  cfg.Dump(os);
-  return os;
-}
 
 } // namespace gsched
