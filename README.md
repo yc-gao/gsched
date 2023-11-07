@@ -5,6 +5,7 @@
 - gflags
 - glog
 - asio
+- boost(for signal2)
 
 ## launch
 
