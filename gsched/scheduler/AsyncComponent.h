@@ -101,19 +101,18 @@ class ComPlugin {
 
   asio::io_context *ctx_;
   Protocol::acceptor acceptor_;
-  // TODO:
-  Protocol::endpoint endpoint_;
 
   Component *comp_;
 
 public:
   ComPlugin(asio::io_context *ctx, Component *comp)
-      : ctx_(ctx), acceptor_(*ctx_),
-        endpoint_(GSOCK_PREFIX "/" + comp->Identity()), comp_(comp) {}
+      : ctx_(ctx),
+        acceptor_(*ctx_, GSOCK_PREFIX "/" + comp->Identity() + ".sock"),
+        comp_(comp) {}
 
   void Start() {
-    acceptor_.async_accept(endpoint_, [this](const asio::error_code &error,
-                                             typename Protocol::socket peer) {
+    acceptor_.async_accept(*ctx_, [this](const asio::error_code &error,
+                                         typename Protocol::socket peer) {
       if (error == asio::error::operation_aborted) {
         return;
       }
