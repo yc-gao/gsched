@@ -16,9 +16,9 @@
 
 namespace gsched {
 template <typename Protocol>
-class ClientProxy : public SchedulerProxy<Protocol, ClientProxy<Protocol>>,
+class ClientProxy : public ProxyBase<Protocol, ClientProxy<Protocol>>,
                     public std::enable_shared_from_this<ClientProxy<Protocol>> {
-  using proxy_type = SchedulerProxy<Protocol, ClientProxy<Protocol>>;
+  using proxy_type = ProxyBase<Protocol, ClientProxy<Protocol>>;
   using pointer_type = std::shared_ptr<ClientProxy>;
 
   asio::io_context &ctx_;

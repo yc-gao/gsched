@@ -14,9 +14,9 @@
 namespace gsched {
 
 template <typename Protocol>
-class ServerProxy : public SchedulerProxy<Protocol, ServerProxy<Protocol>>,
+class ServerProxy : public ProxyBase<Protocol, ServerProxy<Protocol>>,
                     public std::enable_shared_from_this<ServerProxy<Protocol>> {
-  using proxy_type = SchedulerProxy<Protocol, ServerProxy<Protocol>>;
+  using proxy_type = ProxyBase<Protocol, ServerProxy<Protocol>>;
   using pointer_type = std::shared_ptr<ServerProxy>;
 
   asio::io_context &ctx_;
@@ -60,8 +60,6 @@ public:
         });
   }
 
-  void Disconnect() { this->SendDisconnect(); }
-
   const asio::error_code &LastError() const { return last_error_; }
 
   void Start() {
@@ -75,6 +73,7 @@ public:
     this->SendConnect();
     this->ReadLoop();
   }
+  void Shutdown() { this->SendDisconnect(); }
 
   pointer_type RefSelf() override { return this->shared_from_this(); }
   static pointer_type Create(asio::io_context &ctx,
@@ -99,7 +98,6 @@ class SchedulerClient {
   bool shutdown_{false};
 
 public:
-  // TODO: pass connections to component?
   SchedulerClient(const std::string &scheduler, const std::string &identity,
                   const std::string &params, const std::string &connections)
       : scheduler_(scheduler), identity_(identity),
@@ -134,7 +132,7 @@ public:
     comp_->Shutdown();
     shutdown_ = true;
     if (proxy_) {
-      proxy_->Disconnect();
+      proxy_->Shutdown();
     }
   }
   void Run() {

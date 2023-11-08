@@ -146,7 +146,7 @@ public:
 };
 
 template <typename Protocol, typename Inhert>
-class SchedulerProxy : public EventLoop<Protocol, Inhert> {
+class ProxyBase : public EventLoop<Protocol, Inhert> {
   using pointer_type = std::shared_ptr<Inhert>;
 
   struct andop {
@@ -179,7 +179,7 @@ class SchedulerProxy : public EventLoop<Protocol, Inhert> {
       disconnect_cb_;
 
 protected:
-  SchedulerProxy(asio::io_context &ctx, typename Protocol::socket &socket)
+  ProxyBase(asio::io_context &ctx, typename Protocol::socket &socket)
       : EventLoop<Protocol, Inhert>(ctx, socket) {
     failure_cb_.connect([](auto) {});
     connect_cb_.connect([](std::size_t size, const void *buf) { return true; });
