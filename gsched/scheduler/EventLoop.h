@@ -66,7 +66,9 @@ public:
         socket_, rbuf_,
         [this, self = RefSelf()](Packet::PacketType type, std::size_t size,
                                  const void *buf) {
-          DispatchPacket(type, size, buf);
+          if (DispatchPacket(type, size, buf)) {
+            ReadLoop();
+          }
         },
         [this, self = RefSelf()](const asio::error_code &error) {
           OnFailure(error);
@@ -88,34 +90,28 @@ public:
                       });
   }
 
-  void DispatchPacket(Packet::PacketType type, std::size_t size,
+  bool DispatchPacket(Packet::PacketType type, std::size_t size,
                       const void *buf) {
     switch (type) {
     case Packet::PacketType::CONNECT:
-      if (OnConnect(size, buf)) {
-        ReadLoop();
-      }
+      return OnConnect(size, buf);
       break;
     case Packet::PacketType::FIRE:
-      if (OnFire(size, buf)) {
-        ReadLoop();
-      }
+      return OnFire(size, buf);
       break;
     case Packet::PacketType::ASKRUN:
-      if (OnAskRun(size, buf)) {
-        ReadLoop();
-      }
+      return OnAskRun(size, buf);
       break;
     case Packet::PacketType::DATA:
-      if (OnData(size, buf)) {
-        ReadLoop();
-      }
+      return OnData(size, buf);
       break;
     case Packet::PacketType::DISCONNECT:
       OnDisconnect(size, buf);
+      return false;
       break;
     default:
       OnFailure(asio::error::basic_errors::invalid_argument);
+      return false;
       break;
     }
   }
