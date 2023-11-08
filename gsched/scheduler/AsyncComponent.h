@@ -72,24 +72,24 @@ public:
         proxy->StartReadLoop();
       }
     });
-    for (auto &&conn : connections_) {
-      if (conn.second.src == comp_->Identity()) {
-        for (auto &&endpoint : conn.second.dst) {
-          auto channel = conn.first;
-          std::shared_ptr<Protocol::socket> sock(new Protocol::socket(*ctx_));
-          sock->async_connect(
-              GSOCK_PREFIX "/" + endpoint + ".sock",
-              [this, sock, channel](const asio::error_code &error) {
-                if (error) {
-                  LOG(ERROR) << "connect failure, msg: " << error.message();
-                } else {
-                  channel2proxys_[channel].emplace_back(
-                      proxy_type::Create(*ctx_, std::move(*sock)));
-                }
-              });
-        }
-      }
-    }
+    // for (auto &&conn : connections_) {
+    //   if (conn.second.src == comp_->Identity()) {
+    //     for (auto &&endpoint : conn.second.dst) {
+    //       auto channel = conn.first;
+    //       std::shared_ptr<Protocol::socket> sock(new Protocol::socket(*ctx_));
+    //       sock->async_connect(
+    //           GSOCK_PREFIX "/" + endpoint + ".sock",
+    //           [this, sock, channel](const asio::error_code &error) {
+    //             if (error) {
+    //               LOG(ERROR) << "connect failure, msg: " << error.message();
+    //             } else {
+    //               channel2proxys_[channel].emplace_back(
+    //                   proxy_type::Create(*ctx_, std::move(*sock)));
+    //             }
+    //           });
+    //     }
+    //   }
+    // }
   }
   void Shutdown() { acceptor_.cancel(); }
 };

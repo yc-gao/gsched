@@ -120,6 +120,10 @@ public:
         client->OnAskRun([this](std::shared_ptr<ClientProxy<Protocol>> client) {
           HandleAskRun(std::move(client));
         });
+        client->OnDisconnect(
+            [this](std::shared_ptr<ClientProxy<Protocol>> client) {
+              HandleDisconnect(std::move(client));
+            });
         client->Start();
       }
       Start();
@@ -127,6 +131,7 @@ public:
   }
 
   void HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
+    LOG(INFO) << "node " << client->GetIdentity() << " connected";
     clients_.emplace(client->GetIdentity(), client);
   }
 
@@ -145,6 +150,10 @@ public:
         // TODO: run after duration
       }
     }
+  }
+
+  void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {
+    LOG(INFO) << "node " << client->GetIdentity() << " disconnected";
   }
 
   void Shutdown() { acceptor_.cancel(); }
