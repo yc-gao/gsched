@@ -40,32 +40,18 @@ public:
 
   bool Good() const { return pid_ != -1; }
 
-  template <typename... Args> static Process Create(Args &&...args);
+  static Process Create(const char *name, const char *args[]) {
+    return Process(name, args);
+  }
+
+  static Process Create(const std::string &name,
+                        const std::vector<std::string> &tmp) {
+    std::vector<const char *> args;
+    std::transform(tmp.begin(), tmp.end(), std::back_inserter(args),
+                   [](auto &&item) { return item.c_str(); });
+    args.push_back(nullptr);
+    return Create(name.c_str(), args.data());
+  }
 };
-
-namespace {
-
-inline void SetupArg(const char *args[], const char *arg) { args[0] = arg; }
-
-inline void SetupArg(const char *args[], const std::string &arg) {
-  SetupArg(args, arg.data());
-}
-
-inline void SetupArgs(const char *args[]) { SetupArg(args, nullptr); }
-
-template <typename T, typename... Args>
-void SetupArgs(const char *args[], T &&arg, Args &&...extra) {
-  SetupArg(args, std::forward<T>(arg));
-  SetupArgs(args + 1, std::forward<Args>(extra)...);
-}
-
-} // namespace
-
-template <typename... Args> Process Process::Create(Args &&...args) {
-  static_assert(sizeof...(args) > 0, "please set cmd");
-  const char *buf[sizeof...(args) + 1];
-  SetupArgs(buf, std::forward<Args>(args)...);
-  return Process(buf[0], buf);
-}
 
 } // namespace gsched

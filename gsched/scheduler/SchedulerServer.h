@@ -165,12 +165,24 @@ public:
     std::vector<Process> sub_processes;
     std::transform(app_cfg_.nodes.begin(), app_cfg_.nodes.end(),
                    std::back_inserter(sub_processes), [this](auto &&node) {
-                     return Process::Create(
-                         "gsched_loader", "--identity", node.first, "--library",
-                         node.second.library, "--scheduler",
-                         GSOCK_PREFIX "/scheduler.sock", "--params",
-                         DumpConfig(node.second.parameters), "--connections",
-                         DumpConfig(app_cfg_.connections));
+                     // TODO: optim later
+                     std::vector<std::string> args{
+                         "gsched_loader",
+                         "--identity",
+                         node.first,
+                         "--library",
+                         node.second.library,
+                         "--scheduler",
+                         GSOCK_PREFIX "/scheduler.sock",
+                         "--params",
+                         DumpConfig(node.second.parameters),
+                         "--connections",
+                         DumpConfig(app_cfg_.connections)};
+                     LOG(INFO) << "create process using: ";
+                     for (auto &&item : args) {
+                       LOG(INFO) << "        " << item;
+                     }
+                     return Process::Create(args[0], args);
                    });
     ctx_.run();
   }
