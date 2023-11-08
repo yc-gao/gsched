@@ -43,9 +43,6 @@ struct Packet {
   };
   struct DataRequest {
     constexpr static PacketType packet_type = PacketType::DATA;
-    std::size_t channel_size;
-    char channel[128];
-    char data[];
   };
   struct DisconnectRequest {
     constexpr static PacketType packet_type = PacketType::DISCONNECT;
