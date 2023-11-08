@@ -154,6 +154,7 @@ public:
 
   void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {
     LOG(INFO) << "node " << client->GetIdentity() << " disconnected";
+    clients_.erase(client->GetIdentity());
   }
 
   void Shutdown() { acceptor_.cancel(); }
