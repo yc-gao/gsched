@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <typeindex>
 #include <unordered_map>
 
@@ -31,7 +32,9 @@ public:
   }
 
   virtual void AsyncComInit(void *, const std::string &) {}
-  virtual void Start() {}
+  virtual void Start(std::function<void(const std::error_code &)> cb) {
+    cb(std::error_code());
+  }
   virtual void Shutdown() {}
 
   virtual void RunOnce() = 0;

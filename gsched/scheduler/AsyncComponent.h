@@ -1,6 +1,8 @@
 #pragma once
+#include <chrono>
 #include <functional>
 #include <memory>
+#include <system_error>
 
 #include <asio.hpp>
 #include <gsl/span>
@@ -42,6 +44,7 @@ class ComponentComPlugin {
 
   asio::io_context *ctx_;
   Protocol::acceptor acceptor_;
+  asio::steady_timer timer_;
 
   Component *comp_;
   std::unordered_map<std::string, ConnectionConfig> connections_;
@@ -53,12 +56,12 @@ public:
                      const std::string &connections)
       : ctx_(ctx),
         acceptor_(*ctx_, GSOCK_PREFIX "/" + comp->Identity() + ".sock"),
-        comp_(comp),
+        timer_(*ctx_), comp_(comp),
         connections_(
             CfgFromString<std::unordered_map<std::string, ConnectionConfig>>(
                 connections)) {}
 
-  void Start() {
+  void Start(std::function<void(const std::error_code &)> cb) {
     acceptor_.async_accept(*ctx_, [this](const asio::error_code &error,
                                          typename Protocol::socket peer) {
       if (error == asio::error::operation_aborted) {
@@ -67,29 +70,32 @@ public:
       if (error) {
         LOG(ERROR) << "accept error, msg: " << error.message();
       } else {
-        auto proxy = ChannelProxy<Protocol>::Create(*ctx_, std::move(peer));
+        auto proxy = proxy_type::Create(*ctx_, std::move(peer));
         // TODO: register data callback
         proxy->StartReadLoop();
       }
     });
-    // for (auto &&conn : connections_) {
-    //   if (conn.second.src == comp_->Identity()) {
-    //     for (auto &&endpoint : conn.second.dst) {
-    //       auto channel = conn.first;
-    //       std::shared_ptr<Protocol::socket> sock(new
-    //       Protocol::socket(*ctx_)); sock->async_connect(
-    //           GSOCK_PREFIX "/" + endpoint + ".sock",
-    //           [this, sock, channel](const asio::error_code &error) {
-    //             if (error) {
-    //               LOG(ERROR) << "connect failure, msg: " << error.message();
-    //             } else {
-    //               channel2proxys_[channel].emplace_back(
-    //                   proxy_type::Create(*ctx_, std::move(*sock)));
-    //             }
-    //           });
-    //     }
-    //   }
-    // }
+
+    timer_.expires_after(std::chrono::seconds(2));
+    timer_.async_wait(
+        [this, cb = std::move(cb)](const asio::error_code &error) {
+          if (error) {
+            cb(error);
+          } else {
+            for (auto &&item : connections_) {
+              auto &&channel = item.first;
+              auto &&conn = item.second;
+              if (conn.src == comp_->Identity()) {
+                for (auto &&dst : conn.dst) {
+                  Protocol::endpoint endpoint(GSOCK_PREFIX "/" + dst + ".sock");
+                  Protocol::socket sock(*ctx_);
+                  sock.connect(endpoint);
+                }
+              }
+            }
+            cb(std::error_code());
+          }
+        });
   }
   void Shutdown() { acceptor_.cancel(); }
 };
@@ -104,7 +110,9 @@ public:
     com_ = std::make_unique<ComponentComPlugin>(
         reinterpret_cast<asio::io_context *>(ctx), this, connections);
   }
-  void Start() override { com_->Start(); }
+  void Start(std::function<void(const std::error_code &)> cb) override {
+    com_->Start(std::move(cb));
+  }
   void Shutdown() override { com_->Shutdown(); }
 };
 

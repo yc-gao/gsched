@@ -1,6 +1,7 @@
 #pragma once
 #include <functional>
 #include <memory>
+#include <system_error>
 #include <vector>
 
 #include <asio.hpp>
@@ -137,8 +138,13 @@ public:
     }
   }
   void Run() {
-    comp_->Start();
-    Start();
+    comp_->Start([this](const std::error_code &error) {
+      if (error) {
+        LOG(ERROR) << "init comp failed, msg: " << error.message();
+      } else {
+        Start();
+      }
+    });
     ctx_.run();
   }
 };
