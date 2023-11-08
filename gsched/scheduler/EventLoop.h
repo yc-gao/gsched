@@ -128,15 +128,16 @@ public:
   virtual void OnDisconnect(std::size_t size, const void *buf) {}
 
   template <typename T> void SendPacket(const T &packet) {
-    auto init_size = wbuf_.size();
-    std::ostream os(&wbuf_);
-
     Packet::Header header;
     header.type = T::packet_type;
     header.size = sizeof(packet);
-    os.write(reinterpret_cast<const char *>(&header), sizeof(header));
 
-    os.write(reinterpret_cast<const char *>(&packet), sizeof(packet));
+    auto init_size = wbuf_.size();
+    auto buf = wbuf_.prepare(sizeof(header) + sizeof(packet));
+    std::memcpy(buf.data(), &header, sizeof(header));
+    std::memcpy(reinterpret_cast<char *>(buf.data()) + sizeof(header), &packet,
+                sizeof(packet));
+    wbuf_.commit(buf.size());
 
     if (!init_size) {
       WriteLoop();
