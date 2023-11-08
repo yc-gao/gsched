@@ -7,20 +7,28 @@
 #include <typeindex>
 #include <unordered_map>
 
-#include <nlohmann/json.hpp>
+#include "gsched/AppConfig.h"
 
 namespace gsched {
 
 class Component {
   std::string identity_;
-  nlohmann::json params_;
+  std::unordered_map<std::string, std::string> params_;
 
 public:
   Component(const std::string &identity, const std::string &params)
-      : identity_(identity), params_(nlohmann::json::parse(params)) {}
+      : identity_(identity),
+        params_(CfgFromString<std::unordered_map<std::string, std::string>>(
+            params)) {}
 
   const std::string &Identity() const { return identity_; }
-  const auto &Params() const { return params_; }
+  std::string Param(const std::string &key, const std::string &def = "") const {
+    auto iter = params_.find(key);
+    if (iter == params_.end()) {
+      return def;
+    }
+    return iter->second;
+  }
 
   virtual void AsyncComInit(void *, const std::string &) {}
   virtual void Start() {}

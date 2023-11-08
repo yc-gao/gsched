@@ -3,17 +3,23 @@
     "nodes": {
         "node0": {
             "library": "libnode0.so",
-            "parameters": {
-                "num": "123"
-            }
+            "parameters": {}
         },
         "node1": {
             "library": "libnode1.so",
             "parameters": {}
         },
-        "async_node": {
+        "producer": {
             "library": "libasync_node.so",
-            "parameters": {}
+            "parameters": {
+                "role": "producer"
+            }
+        },
+        "consumer": {
+            "library": "libasync_node.so",
+            "parameters": {
+                "role": "consumer"
+            }
         }
     },
     "connections": {
