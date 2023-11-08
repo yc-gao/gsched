@@ -4,7 +4,7 @@
         "node0": {
             "library": "libnode0.so",
             "parameters": {
-                "num": 123
+                "num": "123"
             }
         },
         "node1": {

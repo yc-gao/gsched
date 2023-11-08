@@ -7,58 +7,65 @@
 
 namespace gsched {
 
-class NodeConfig {
-  std::string name_;
-  const nlohmann::json &cfg_;
-
-public:
-  NodeConfig(std::string name, const nlohmann::json &cfg)
-      : name_(std::move(name)), cfg_(cfg) {}
-
-  const std::string &Name() const { return name_; }
-  std::string Library() const { return cfg_["library"].get<std::string>(); }
-  std::string Param(const std::string &key) const {
-    return cfg_["parameters"][key].get<std::string>();
-  }
-  auto Params() const { return cfg_["parameters"].dump(); }
+struct NodeConfig {
+  std::string library;
+  std::map<std::string, std::string> parameters;
 };
 
-class ScheduleConfig {
-  const nlohmann::json &cfg_;
-
-public:
-  ScheduleConfig(const nlohmann::json &cfg) : cfg_(cfg) {}
+struct ConnectionConfig {
+  std::string src;
+  std::vector<std::string> dst;
 };
 
-class AppConfig {
-  nlohmann::json cfg_;
+struct AppConfig {
+  std::string name;
+  std::map<std::string, NodeConfig> nodes;
+  std::map<std::string, ConnectionConfig> connections;
 
-  std::vector<NodeConfig> nodes_;
-  ScheduleConfig scheduler_cfg_;
-
-public:
-  AppConfig(nlohmann::json cfg)
-      : cfg_(std::move(cfg)), scheduler_cfg_(cfg["schedule"]) {
-    auto &&items = cfg_["nodes"].items();
-    std::transform(
-        items.begin(), items.end(), std::back_inserter(nodes_),
-        [](auto &&item) { return NodeConfig(item.key(), item.value()); });
-  }
-
-  const std::vector<NodeConfig> &Nodes() const { return nodes_; }
-  const ScheduleConfig &Schedule() const { return scheduler_cfg_; }
-
-  bool CheckValid() const { return true; }
-
-  friend std::ostream &operator<<(std::ostream &os, const AppConfig &cfg) {
-    os << cfg.cfg_.dump(2);
-    return os;
-  }
-
-  static AppConfig FromJson(const std::string &fname) {
-    std::ifstream fs(fname);
-    return AppConfig(nlohmann::json::parse(fs));
-  }
+  static AppConfig FromFile(const std::string &fname);
+  static AppConfig FromString(const std::string &str);
 };
+
+inline void to_json(nlohmann::json &j, const NodeConfig &node) {
+  j = nlohmann::json{{"library", node.library},
+                     {"parameters", node.parameters}};
+}
+inline void from_json(const nlohmann::json &j, NodeConfig &node) {
+  j.at("library").get_to(node.library);
+  j.at("parameters").get_to(node.parameters);
+}
+
+inline void to_json(nlohmann::json &j, const ConnectionConfig &connect) {
+  j = nlohmann::json{{"src", connect.src}, {"dst", connect.dst}};
+}
+inline void from_json(const nlohmann::json &j, ConnectionConfig &connect) {
+  j.at("src").get_to(connect.src);
+  j.at("dst").get_to(connect.dst);
+}
+
+inline void to_json(nlohmann::json &j, const AppConfig &app) {
+  j = nlohmann::json{{"name", app.name},
+                     {"nodes", app.nodes},
+                     {"connections", app.connections}};
+}
+inline void from_json(const nlohmann::json &j, AppConfig &node) {
+  j.at("name").get_to(node.name);
+  j.at("nodes").get_to(node.nodes);
+  j.at("connections").get_to(node.connections);
+}
+
+inline AppConfig AppConfig::FromFile(const std::string &fname) {
+  std::ifstream fs(fname);
+  return nlohmann::json::parse(fs);
+}
+inline AppConfig FromString(const std::string &str) {
+  return nlohmann::json::parse(str);
+}
+
+template <typename T, typename... Args>
+std::string DumpConfig(T &&item, Args &&...args) {
+  nlohmann::json j = std::forward<T>(item);
+  return j.dump(std::forward<Args>(args)...);
+}
 
 } // namespace gsched

@@ -11,8 +11,8 @@
 #include "common.h"
 #include "gsched/AppConfig.h"
 #include "gsched/Process.h"
-#include "gsched/logging.h"
 #include "gsched/common.h"
+#include "gsched/logging.h"
 
 namespace gsched {
 template <typename Protocol>
@@ -153,14 +153,13 @@ public:
     Start();
 
     std::vector<Process> sub_processes;
-    auto &&nodes = app_cfg_.Nodes();
-    std::transform(nodes.begin(), nodes.end(),
+    std::transform(app_cfg_.nodes.begin(), app_cfg_.nodes.end(),
                    std::back_inserter(sub_processes), [this](auto &&node) {
-                     return Process::Create("gsched_loader", "--identity",
-                                            node.Name(), "--library",
-                                            node.Library(), "--scheduler",
-                                            GSOCK_PREFIX "/scheduler.sock",
-                                            "--params", node.Params());
+                     return Process::Create(
+                         "gsched_loader", "--identity", node.first, "--library",
+                         node.second.library, "--scheduler",
+                         GSOCK_PREFIX "/scheduler.sock", "--params",
+                         DumpConfig(node.second.parameters));
                    });
     ctx_.run();
   }

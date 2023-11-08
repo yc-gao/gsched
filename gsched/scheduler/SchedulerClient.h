@@ -99,6 +99,7 @@ class SchedulerClient {
   bool shutdown_{false};
 
 public:
+  // TODO: pass connections to component?
   SchedulerClient(const std::string &scheduler, const std::string &identity,
                   const std::string &params, const std::string &connections)
       : scheduler_(scheduler), identity_(identity),
