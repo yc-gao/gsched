@@ -61,6 +61,13 @@ inline AppConfig AppConfig::FromFile(const std::string &fname) {
 inline AppConfig FromString(const std::string &str) {
   return nlohmann::json::parse(str);
 }
+template <typename T> inline T CfgFromString(const std::string &str) {
+  return nlohmann::json::parse(str);
+}
+template <typename T> inline T CfgFromFile(const std::string &fname) {
+  std::ifstream fs(fname);
+  return nlohmann::json::parse(fs);
+}
 
 template <typename T, typename... Args>
 std::string DumpConfig(T &&item, Args &&...args) {

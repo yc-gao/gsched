@@ -22,7 +22,7 @@ public:
   const std::string &Identity() const { return identity_; }
   const auto &Params() const { return params_; }
 
-  virtual void AsyncInit(void *) {}
+  virtual void AsyncComInit(void *, const std::string &) {}
   virtual void Start() {}
   virtual void Shutdown() {}
 

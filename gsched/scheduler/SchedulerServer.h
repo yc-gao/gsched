@@ -159,7 +159,8 @@ public:
                          "gsched_loader", "--identity", node.first, "--library",
                          node.second.library, "--scheduler",
                          GSOCK_PREFIX "/scheduler.sock", "--params",
-                         DumpConfig(node.second.parameters));
+                         DumpConfig(node.second.parameters), "--connections",
+                         DumpConfig(app_cfg_.connections));
                    });
     ctx_.run();
   }

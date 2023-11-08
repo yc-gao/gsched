@@ -6,6 +6,7 @@
 #include <gsl/span>
 
 #include "common.h"
+#include "gsched/AppConfig.h"
 #include "gsched/Component.h"
 #include "gsched/common.h"
 #include "gsched/logging.h"
@@ -114,12 +115,17 @@ class ComponentComPlugin {
   Protocol::acceptor acceptor_;
 
   Component *comp_;
+  std::unordered_map<std::string, ConnectionConfig> connections_;
 
 public:
-  ComponentComPlugin(asio::io_context *ctx, Component *comp)
+  ComponentComPlugin(asio::io_context *ctx, Component *comp,
+                     const std::string &connections)
       : ctx_(ctx),
         acceptor_(*ctx_, GSOCK_PREFIX "/" + comp->Identity() + ".sock"),
-        comp_(comp) {}
+        comp_(comp),
+        connections_(
+            CfgFromString<std::unordered_map<std::string, ConnectionConfig>>(
+                connections)) {}
 
   bool OnPacket(std::string identity, std::size_t len, const void *buf) {
     return true;
@@ -153,9 +159,9 @@ class AsyncComponent : public Component {
 public:
   using Component::Component;
 
-  void AsyncInit(void *ctx) override {
+  void AsyncComInit(void *ctx, const std::string &connections) override {
     com_ = std::make_unique<ComponentComPlugin>(
-        reinterpret_cast<asio::io_context *>(ctx), this);
+        reinterpret_cast<asio::io_context *>(ctx), this, connections);
   }
   void Start() override { com_->Start(); }
   void Shutdown() override { com_->Shutdown(); }

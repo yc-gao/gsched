@@ -105,7 +105,7 @@ public:
       : scheduler_(scheduler), identity_(identity),
         comp_(ComponentRegistry::Instance().GetComponent(identity_, params)) {
     CHECK(comp_) << "undefined component: " << identity_;
-    comp_->AsyncInit(&ctx_);
+    comp_->AsyncComInit(&ctx_, connections);
   }
 
   void Start() {
