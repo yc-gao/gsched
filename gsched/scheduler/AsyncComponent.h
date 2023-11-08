@@ -17,8 +17,9 @@
 namespace gsched {
 
 template <typename Protocol>
-class ChannelProxy : public ProxyBase<Protocol, ChannelProxy<Protocol>>,
-                     std::enable_shared_from_this<ChannelProxy<Protocol>> {
+class ChannelProxy
+    : public ProxyBase<Protocol, ChannelProxy<Protocol>>,
+      public std::enable_shared_from_this<ChannelProxy<Protocol>> {
   using self_type = ChannelProxy<Protocol>;
   using pointer_type = std::shared_ptr<self_type>;
 
