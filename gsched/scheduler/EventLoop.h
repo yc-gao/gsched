@@ -115,26 +115,33 @@ public:
   virtual bool OnData(std::size_t size, const void *buf) { return true; }
   virtual void OnDisconnect(std::size_t size, const void *buf) {}
 
+  void SendRawData(const void *ptr, std::size_t size) {
+    auto init_size = wbuf_.size();
+    auto buf = wbuf_.prepare(size);
+    std::memcpy(buf.data(), ptr, size);
+    wbuf_.commit(buf.size());
+    if (!init_size) {
+      WriteLoop();
+    }
+  }
   template <typename T> void SendPacket(const T &packet) {
     Packet::Header header;
     header.type = T::packet_type;
     header.size = sizeof(packet);
-
-    auto init_size = wbuf_.size();
-    auto buf = wbuf_.prepare(sizeof(header) + sizeof(packet));
-    std::memcpy(buf.data(), &header, sizeof(header));
-    std::memcpy(reinterpret_cast<char *>(buf.data()) + sizeof(header), &packet,
-                sizeof(packet));
-    wbuf_.commit(buf.size());
-
-    if (!init_size) {
-      WriteLoop();
-    }
+    SendRawData(&header, sizeof(header));
+    SendRawData(&packet, sizeof(packet));
   }
 
   void SendConnect() { SendPacket(Packet::ConnectRequest()); }
   void SendAskRun() { SendPacket(Packet::AskRunRequest()); }
   void SendFire(const Packet::FireRequest &packet) { SendPacket(packet); }
+  void SendData(const std::string &channel, const void *ptr, std::size_t size) {
+    Packet::DataRequest req;
+    req.channel_size = channel.size();
+    std::memcpy(req.channel, channel.data(), channel.size());
+    SendPacket(req);
+    SendRawData(ptr, size);
+  }
   void SendDisconnect() { SendPacket(Packet::DisconnectRequest()); }
 
   virtual pointer_type RefSelf() = 0;
