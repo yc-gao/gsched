@@ -63,15 +63,16 @@ public:
   const asio::error_code &LastError() const { return last_error_; }
 
   void Start() {
-    asio::error_code ec;
-    socket_.connect(endpoint_, ec);
-    if (ec) {
-      proxy_type::OnFailure(ec);
-      return;
-    }
-    this->SendFire(Packet::FireRequest::FronIdentity(identity_));
-    this->SendConnect();
-    this->ReadLoop();
+    socket_.async_connect(
+        endpoint_, [this, self = RefSelf()](const asio::error_code &error) {
+          if (error) {
+            proxy_type::OnFailure(error);
+          } else {
+            this->SendFire(Packet::FireRequest::FronIdentity(identity_));
+            this->SendConnect();
+            this->ReadLoop();
+          }
+        });
   }
   void Shutdown() { this->SendDisconnect(); }
 
