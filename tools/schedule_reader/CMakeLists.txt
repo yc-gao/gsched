@@ -6,6 +6,7 @@ include_directories(${CMAKE_BINARY_DIR}/_deps/json-src/single_include)
 
 add_executable(schedule_reader test.cpp)
 file(COPY "schedule.json" DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
+file(COPY "schedule2.json" DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 install(TARGETS schedule_reader)
 
 add_executable(schedule_parser schedule_parser.cpp main.cpp)

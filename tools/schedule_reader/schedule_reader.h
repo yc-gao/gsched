@@ -149,7 +149,8 @@ public:
         Epoch &e = p.epochs_[it.key()];
 
         auto &runnables = it.value()["Runnables"];
-        for (auto &runnable : runnables) {
+        for (int runnable_idx = 0; runnable_idx < runnables.size(); runnable_idx++) {
+          auto &runnable = runnables[runnable_idx];
           json::iterator it = runnable.begin();
           Pass &pass = e.passes_[it.key()];
           pass.epochs_name_ = e.epoch_name_;
@@ -164,6 +165,22 @@ public:
             }
             else if (resources[r] == "DLA") {
               pass.resources_.push_back(ResourceType::DLA);
+            }
+            else if (resources[r] == "CUDA_STREAM") {
+              // Sanity check ONLY, next runnable's resource must be GPU
+              assert(runnable_idx + 1 < runnables.size());
+              auto &next_resource = runnables[runnable_idx + 1].begin().value()["Resources"];
+              if (next_resource[0] != "GPU") {
+                std::cerr << "CUDA_STREAM pass must be followed by GPU pass." << std::endl;
+              }
+            }
+            else if (resources[r] == "CUDLA_STREAM") {
+              // Sanity check ONLY, next runnable's resource must be DLA
+              assert(runnable_idx + 1 < runnables.size());
+              auto &next_resource = runnables[runnable_idx + 1].begin().value()["Resources"];
+              if (next_resource[0] != "DLA") {
+                std::cerr << "CUDLA_STREAM pass must be followed by DLA pass." << std::endl;
+              }
             }
             else {
               std::cerr << "not implemented" << std::endl;
@@ -192,7 +209,6 @@ public:
           }
 
           std::string wcet = std::string(it.value()["WCET"]);
-
           if (wcet != "") {
             pass.wect_ = ParseTime(wcet);
           }

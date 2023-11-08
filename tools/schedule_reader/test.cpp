@@ -1,6 +1,6 @@
 #include "schedule_reader.h"
-int main(int argc, const char *argv[]) {
-  ScheduleReader reader("/home/hezhanning/Code/dw/gsched/tools/schedule_reader/schedule.json");
+void test(std::string schedule_name) {
+  ScheduleReader reader(schedule_name);
 
   std::cout << "schedule name: " << reader.schedules_[0].name_ << std::endl;
 
@@ -63,5 +63,11 @@ int main(int argc, const char *argv[]) {
       }
     }
   }
+  std::cout << std::endl;
+}
+
+int main(int argc, const char *argv[]) {
+  test("/home/hezhanning/Code/dw/gsched/tools/schedule_reader/schedule.json");
+  test("/home/hezhanning/Code/dw/gsched/tools/schedule_reader/schedule2.json");
   return 0;
 }
