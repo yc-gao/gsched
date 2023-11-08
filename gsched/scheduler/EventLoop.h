@@ -92,13 +92,24 @@ public:
                       const void *buf) {
     switch (type) {
     case Packet::PacketType::CONNECT:
-      OnConnect(size, buf);
+      if (OnConnect(size, buf)) {
+        ReadLoop();
+      }
       break;
     case Packet::PacketType::FIRE:
-      OnFire(size, buf);
+      if (OnFire(size, buf)) {
+        ReadLoop();
+      }
       break;
     case Packet::PacketType::ASKRUN:
-      OnAskRun(size, buf);
+      if (OnAskRun(size, buf)) {
+        ReadLoop();
+      }
+      break;
+    case Packet::PacketType::DATA:
+      if (OnData(size, buf)) {
+        ReadLoop();
+      }
       break;
     case Packet::PacketType::DISCONNECT:
       OnDisconnect(size, buf);
@@ -110,9 +121,10 @@ public:
   }
 
   virtual void OnFailure(const asio::error_code &error) {}
-  virtual void OnConnect(std::size_t size, const void *buf) { ReadLoop(); }
-  virtual void OnFire(std::size_t size, const void *buf) { ReadLoop(); }
-  virtual void OnAskRun(std::size_t size, const void *buf) { ReadLoop(); }
+  virtual bool OnConnect(std::size_t size, const void *buf) { return true; }
+  virtual bool OnFire(std::size_t size, const void *buf) { return true; }
+  virtual bool OnAskRun(std::size_t size, const void *buf) { return true; }
+  virtual bool OnData(std::size_t size, const void *buf) { return true; }
   virtual void OnDisconnect(std::size_t size, const void *buf) {}
 
   template <typename T> void SendPacket(const T &packet) {
@@ -173,7 +185,13 @@ class SchedulerProxy : public EventLoop<Protocol, Inhert> {
 
 public:
   SchedulerProxy(asio::io_context &ctx, typename Protocol::socket &socket)
-      : eventloop(ctx, socket) {}
+      : eventloop(ctx, socket) {
+    failure_cb_.connect([](auto) {});
+    connect_cb_.connect([](std::size_t size, const void *buf) { return true; });
+    fire_cb_.connect([](std::size_t size, const void *buf) { return true; });
+    askrun_cb_.connect([](std::size_t size, const void *buf) { return true; });
+    disconnect_cb_.connect([](std::size_t size, const void *buf) {});
+  }
 
   void OnFailure(std::function<void(const asio::error_code &error)> func) {
     failure_cb_.connect(std::move(func));
@@ -191,32 +209,22 @@ public:
     disconnect_cb_.connect(std::move(func));
   }
 
-  void OnFailure(const asio::error_code &error) {
-    failure_cb_(error);
-    eventloop::OnFailure(error);
+  void OnFailure(const asio::error_code &error) override { failure_cb_(error); }
+
+  bool OnConnect(std::size_t size, const void *buf) override {
+    return connect_cb_(size, buf);
   }
 
-  void OnConnect(std::size_t size, const void *buf) {
-    if (connect_cb_(size, buf)) {
-      eventloop::OnConnect(size, buf);
-    }
+  bool OnFire(std::size_t size, const void *buf) override {
+    return fire_cb_(size, buf);
   }
 
-  void OnFire(std::size_t size, const void *buf) {
-    if (fire_cb_(size, buf)) {
-      eventloop::OnFire(size, buf);
-    }
+  bool OnAskRun(std::size_t size, const void *buf) override {
+    return askrun_cb_(size, buf);
   }
 
-  void OnAskRun(std::size_t size, const void *buf) {
-    if (askrun_cb_(size, buf)) {
-      eventloop::OnAskRun(size, buf);
-    }
-  }
-
-  void OnDisconnect(std::size_t size, const void *buf) {
+  void OnDisconnect(std::size_t size, const void *buf) override {
     disconnect_cb_(size, buf);
-    eventloop::OnDisconnect(size, buf);
   }
 };
 
