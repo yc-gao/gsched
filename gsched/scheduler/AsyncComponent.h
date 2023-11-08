@@ -138,7 +138,7 @@ public:
         return;
       }
       if (error) {
-        LOG(WARNING) << "accept error, msg: " << error.message();
+        LOG(ERROR) << "accept error, msg: " << error.message();
       } else {
         auto conn = PacketReader<Protocol>::Create(ctx_, std::move(peer));
         conn->OnPacket(

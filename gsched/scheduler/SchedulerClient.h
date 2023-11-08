@@ -118,7 +118,7 @@ public:
 
   void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) {
     auto &&ec = proxy->LastError();
-    LOG(WARNING) << "SchedulerClient::HandleFailure, msg: " << ec.message();
+    LOG(ERROR) << "SchedulerClient::HandleFailure, msg: " << ec.message();
   }
   void HandleConnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
     proxy->SendAskRun();
