@@ -98,7 +98,10 @@ public:
           }
         });
   }
-  void Shutdown() { acceptor_.cancel(); }
+  void Shutdown() {
+    timer_.cancel();
+    acceptor_.cancel();
+  }
 };
 
 class AsyncComponent : public Component {
