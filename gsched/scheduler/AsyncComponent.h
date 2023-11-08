@@ -80,8 +80,12 @@ public:
           sock->async_connect(
               GSOCK_PREFIX "/" + endpoint + ".sock",
               [this, sock, channel](const asio::error_code &error) {
-                channel2proxys_[channel].emplace_back(
-                    proxy_type::Create(*ctx_, std::move(*sock)));
+                if (error) {
+                  LOG(ERROR) << "connect failure, msg: " << error.message();
+                } else {
+                  channel2proxys_[channel].emplace_back(
+                      proxy_type::Create(*ctx_, std::move(*sock)));
+                }
               });
         }
       }
