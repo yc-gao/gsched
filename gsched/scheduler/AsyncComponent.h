@@ -33,7 +33,7 @@ public:
                              typename Protocol::socket sock) {
     return pointer_type(new self_type(ctx, std::move(sock)));
   }
-  pointer_type RefSelf() { return this->shared_from_this(); }
+  pointer_type RefSelf() override { return this->shared_from_this(); }
 };
 
 class ComponentComPlugin {
@@ -76,8 +76,8 @@ public:
     //   if (conn.second.src == comp_->Identity()) {
     //     for (auto &&endpoint : conn.second.dst) {
     //       auto channel = conn.first;
-    //       std::shared_ptr<Protocol::socket> sock(new Protocol::socket(*ctx_));
-    //       sock->async_connect(
+    //       std::shared_ptr<Protocol::socket> sock(new
+    //       Protocol::socket(*ctx_)); sock->async_connect(
     //           GSOCK_PREFIX "/" + endpoint + ".sock",
     //           [this, sock, channel](const asio::error_code &error) {
     //             if (error) {
