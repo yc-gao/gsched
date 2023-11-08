@@ -10,69 +10,61 @@
 
 namespace gsched {
 
-namespace {
-
-template <typename S, typename C, typename F1, typename F2>
-void Recv(S &s, C &c, F1 &&resolve, F2 &&reject) {
-  asio::async_read(
-      s, asio::buffer(c), asio::transfer_exactly(c.size()),
-      [&c, resolve = std::forward<F1>(resolve),
-       reject = std::forward<F2>(reject)](const asio::error_code &error,
-                                          std::size_t bytes_transferred) {
-        if (error) {
-          reject(error);
-        } else if (bytes_transferred != c.size()) {
-          reject(asio::error::basic_errors::broken_pipe);
-        } else {
-          resolve();
-        }
-      });
-}
-template <typename S, typename C, typename F1, typename F2>
-void RecvPacket(S &s, C &c, F1 &&resolve, F2 &&reject) {
-  c.resize(sizeof(Packet::Header));
-  Recv(
-      s, c,
-      [&s, &c, resolve, reject]() {
-        Packet::Header header = *reinterpret_cast<Packet::Header *>(c.data());
-        c.resize(header.size);
-        Recv(
-            s, c,
-            [&c, resolve, header]() {
-              resolve(header.type, header.size, c.data());
-            },
-            reject);
-      },
-      reject);
-}
-
-} // namespace
-
 template <typename Protocol, typename Inhert> class EventLoop {
   using pointer_type = std::shared_ptr<Inhert>;
 
   asio::io_context &ctx_;
   typename Protocol::socket &socket_;
 
-  std::vector<char> rbuf_;
+  asio::streambuf rbuf_;
   asio::streambuf wbuf_;
 
 public:
   EventLoop(asio::io_context &ctx, typename Protocol::socket &socket)
       : ctx_(ctx), socket_(socket) {}
 
+  void ReadBody(const Packet::Header &header) {
+    if (rbuf_.size() >= header.size) {
+      bool flag = DispatchPacket(header.type, header.size, rbuf_.data().data());
+      rbuf_.consume(header.size);
+      if (flag) {
+        ReadLoop();
+      }
+    } else {
+      asio::async_read(
+          socket_, rbuf_.prepare(1024),
+          asio::transfer_at_least(header.size - rbuf_.size()),
+          [this, header, self = RefSelf()](const asio::error_code &error,
+                                           std::size_t bytes_transferred) {
+            if (error) {
+              OnFailure(error);
+            } else {
+              rbuf_.commit(bytes_transferred);
+              ReadBody(header);
+            }
+          });
+    }
+  }
   void ReadLoop() {
-    RecvPacket(
-        socket_, rbuf_,
-        [this, self = RefSelf()](Packet::PacketType type, std::size_t size,
-                                 const void *buf) {
-          if (DispatchPacket(type, size, buf)) {
-            ReadLoop();
-          }
-        },
-        [this, self = RefSelf()](const asio::error_code &error) {
-          OnFailure(error);
-        });
+    if (rbuf_.size() >= sizeof(Packet::Header)) {
+      Packet::Header header =
+          *reinterpret_cast<const Packet::Header *>(rbuf_.data().data());
+      rbuf_.consume(sizeof(Packet::Header));
+      ReadBody(header);
+    } else {
+      asio::async_read(
+          socket_, rbuf_.prepare(1024),
+          asio::transfer_at_least(sizeof(Packet::Header) - rbuf_.size()),
+          [this, self = RefSelf()](const asio::error_code &error,
+                                   std::size_t bytes_transferred) {
+            if (error) {
+              OnFailure(error);
+            } else {
+              rbuf_.commit(bytes_transferred);
+              ReadLoop();
+            }
+          });
+    }
   }
 
   void WriteLoop() {
