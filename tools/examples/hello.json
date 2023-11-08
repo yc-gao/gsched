@@ -1,14 +1,6 @@
 {
     "name": "hello",
     "nodes": {
-        "node0": {
-            "library": "libnode0.so",
-            "parameters": {}
-        },
-        "node1": {
-            "library": "libnode1.so",
-            "parameters": {}
-        },
         "producer": {
             "library": "libasync_node.so",
             "parameters": {
@@ -24,10 +16,9 @@
     },
     "connections": {
         "/num": {
-            "src": "node0",
+            "src": "producer",
             "dst": [
-                "node1",
-                "async_node"
+                "consumer"
             ]
         }
     },
