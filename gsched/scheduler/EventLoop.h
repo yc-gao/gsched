@@ -134,8 +134,14 @@ public:
   void SendConnect() { SendPacket(Packet::ConnectPacket()); }
   void SendDisconnect() { SendPacket(Packet::DisconnectPacket()); }
 
-  void SendFire(const Packet::FirePacket &packet) { SendPacket(packet); }
-  void SendReq(const Packet::ReqPacket &packet) { SendPacket(packet); }
+  void SendFire(const Packet::FirePacket &packet,
+                std::size_t size = sizeof(Packet::FirePacket)) {
+    SendPacket(packet, size);
+  }
+  void SendReq(const Packet::ReqPacket &packet,
+               std::size_t size = sizeof(Packet::ReqPacket)) {
+    SendPacket(packet, size);
+  }
 
   virtual pointer_type RefSelf() = 0;
 };
