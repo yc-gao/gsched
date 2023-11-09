@@ -4,6 +4,7 @@
 #include <set>
 
 #include "schedule_reader.h"
+#include "serial_sched.h"
 
 namespace gsched {
 namespace SchedAlgo {
@@ -110,6 +111,9 @@ SchedResult Algo::Parse(Graph const& graph) {
   for (int i = 0; i < n; i++) {
     auto u = graph.nodes[i];
     for (auto v : u->successor) {
+      // std::cout << u->pass_name << " ---> " << v->pass_name << ' ' <<
+      // u->period
+      //           << ':' << v->period << std::endl;
       deg[node_index[v]]++;
       g[i].push_back(node_index[v]);
     }
@@ -246,49 +250,11 @@ SchedResult Algo::Parse(Graph const& graph) {
     // std::cout << "add a pass info: " << node->pass_name << std::endl;
     finish_queue.push({cur_time + node->time, u});
     result.pass_info.push_back({node, cur_time, res});
+    auto& period = result.period[node->period];
+    period = std::max(period, cur_time);
   }
   // std::cout << "cpu num for 100ms period: " << cpu_set.size() << std::endl;
   // std::cout << "max: " << max_cpu[0] << ' ' << max_cpu[1] << std::endl;
-  return result;
-}
-
-std::string Printer::Parse(SchedResult const& sched_result, int row) {
-  std::string result;
-  using QNode = std::pair<TimeType, int>;
-  std::priority_queue<QNode, std::vector<QNode>, std::greater<QNode>> Q;
-
-  std::function<std::string(std::string)> ReplaceFormat =
-      [](std::string s) -> std::string {
-    s = std::string(s.begin() + 3, s.end());
-    return "core-" + s;
-  };
-
-  int n = sched_result.pass_info.size();
-  for (int i = 0; i < n; i++) {
-    auto info = sched_result.pass_info[i];
-    auto node = std::get<0>(info);
-    Q.push({std::get<1>(info), i});
-  }
-
-  int cnt = 0;
-  while (1) {
-    if (cnt++ >= row) break;
-    int u = Q.top().second;
-    TimeType cur = Q.top().first;
-    Q.pop();
-    auto info = sched_result.pass_info[u];
-    {
-      auto node = std::get<0>(info);
-      auto& resource = std::get<2>(info);
-      auto& cpu = std::get<0>(resource);
-      result += node->pass_name + "," + std::to_string(cur) + "," +
-                std::to_string(node->time) + "," + ReplaceFormat(cpu[0]);
-      result += "\n";
-      cur += node->period;
-    }
-    Q.push(QNode{cur, u});
-  }
-
   return result;
 }
 
@@ -330,9 +296,53 @@ bool Checker::CheckCycle(Graph const& graph) {
 
 }  // namespace SchedAlgo
 
+std::string Printer::Parse(SchedAlgo::SchedResult const& sched_result,
+                           int row) {
+  using namespace SchedAlgo;
+  std::string result;
+  using QNode = std::pair<TimeType, int>;
+  std::priority_queue<QNode, std::vector<QNode>, std::greater<QNode>> Q;
+
+  std::function<std::string(std::string)> ReplaceFormat =
+      [](std::string s) -> std::string {
+    s = std::string(s.begin() + 3, s.end());
+    return "core-" + s;
+  };
+
+  int n = sched_result.pass_info.size();
+  for (int i = 0; i < n; i++) {
+    auto info = sched_result.pass_info[i];
+    auto node = std::get<0>(info);
+    Q.push({std::get<1>(info), i});
+    // std::cout << "cur time: " << std::get<1>(info) << ' ' << node->period << ' '
+    //           << node->pass_name << std::endl;
+  }
+
+  int cnt = 0;
+  while (1) {
+    if (cnt++ >= row) break;
+    int u = Q.top().second;
+    TimeType cur = Q.top().first;
+    Q.pop();
+    auto info = sched_result.pass_info[u];
+    {
+      auto node = std::get<0>(info);
+      auto& resource = std::get<2>(info);
+      auto& cpu = std::get<0>(resource);
+      result += node->pass_name + "," + std::to_string(cur) + "," +
+                std::to_string(node->time) + "," + ReplaceFormat(cpu[0]);
+      result += "\n";
+      // cur += sched_result.period.at(node->period);
+      cur += node->period;
+    }
+    Q.push(QNode{cur, u});
+  }
+
+  return result;
+}
+
 void SchedAlgoParser::Trace(std::string filename, int row) {
-  SchedAlgo::Printer printer;
-  SchedAlgo::Algo algo;
+  Printer printer;
   SchedAlgo::Parser parser;
   SchedAlgo::Graph graph = parser.Parse(filename);
   SchedAlgo::Checker checker;
@@ -340,7 +350,14 @@ void SchedAlgoParser::Trace(std::string filename, int row) {
     std::cout << "directed-cycle in graph" << std::endl;
     exit(-1);
   }
-  auto str = printer.Parse(algo.Parse(graph), row);
+
+  SchedAlgo::SplitBlock split_block;
+  auto blocks = split_block.CommonSplit(graph);
+  SchedAlgo::TopoSort topo_sort;
+  blocks = topo_sort.Sort(blocks);
+  SchedAlgo::ArrangePass arrange_pass;
+  auto result = arrange_pass.CommonArrange(blocks, graph);
+  auto str = printer.Parse(result, row);
   std::cout << str << std::endl;
 }
 

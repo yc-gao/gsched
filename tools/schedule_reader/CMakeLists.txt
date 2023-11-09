@@ -9,4 +9,6 @@ file(COPY "schedule.json" DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 file(COPY "schedule2.json" DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 install(TARGETS schedule_reader)
 
-add_executable(schedule_parser schedule_parser.cpp main.cpp)
+add_executable(schedule_parser schedule_parser.cpp main.cpp serial_sched.cpp)
+add_executable(drawDAG drawDAG.cpp schedule_parser.cpp serial_sched.cpp)
+
