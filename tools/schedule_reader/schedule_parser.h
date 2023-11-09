@@ -3,6 +3,7 @@
 #include <iostream>
 #include <memory>
 #include <vector>
+#include <map>
 
 namespace gsched {
 
@@ -56,9 +57,7 @@ struct Algo {
 struct SchedResult {
   using PassInfo = std::tuple<NodePtr, TimeType, ResContainer>;
   std::vector<PassInfo> pass_info;
-};
-struct Printer {
-  std::string Parse(SchedResult const& sched_result,int row);
+  std::map<TimeType, TimeType> period;
 };
 using Vi = std::vector<int>;
 using Vii = std::vector<Vi>;
@@ -66,6 +65,9 @@ struct Checker {
   bool CheckCycle(Graph const& graph);
 };
 }  // namespace SchedAlgo
+struct Printer {
+  std::string Parse(SchedAlgo::SchedResult const& sched_result,int row);
+};
 
 class SchedAlgoParser {
  public:

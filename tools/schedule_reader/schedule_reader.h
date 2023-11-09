@@ -183,7 +183,7 @@ public:
               }
             }
             else {
-              std::cerr << "not implemented" << std::endl;
+              std::cerr << "not implemented: " << resources[r] << std::endl;
               exit(-1);
             }
           }
