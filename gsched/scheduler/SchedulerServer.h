@@ -18,8 +18,9 @@ namespace gsched {
 template <typename Protocol>
 class ClientProxy : public ProxyBase<Protocol, ClientProxy<Protocol>>,
                     public std::enable_shared_from_this<ClientProxy<Protocol>> {
-  using proxy_type = ProxyBase<Protocol, ClientProxy<Protocol>>;
-  using pointer_type = std::shared_ptr<ClientProxy>;
+  using self_type = ClientProxy<Protocol>;
+  using proxy_type = ProxyBase<Protocol, self_type>;
+  using pointer_type = std::shared_ptr<self_type>;
 
   asio::io_context &ctx_;
   typename Protocol::socket socket_;
@@ -81,7 +82,7 @@ public:
   pointer_type RefSelf() override { return this->shared_from_this(); }
   static pointer_type Create(asio::io_context &ctx,
                              typename Protocol::socket peer) {
-    return pointer_type(new ClientProxy(ctx, std::move(peer)));
+    return pointer_type(new self_type(ctx, std::move(peer)));
   }
 };
 

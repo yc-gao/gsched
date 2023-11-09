@@ -28,7 +28,7 @@ struct Packet {
       };
     };
 
-    static FireRequest FronIdentity(const std::string &identity) {
+    static FireRequest FromIdentity(const std::string &identity) {
       FireRequest req;
       req.type = FireType::IDENTITY;
       CHECK(sizeof(FireRequest::identity) >= identity.size())

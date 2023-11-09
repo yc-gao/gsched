@@ -69,7 +69,7 @@ public:
           if (error) {
             proxy_type::OnFailure(error);
           } else {
-            this->SendFire(Packet::FireRequest::FronIdentity(identity_));
+            this->SendFire(Packet::FireRequest::FromIdentity(identity_));
             this->SendConnect();
             this->ReadLoop();
           }
