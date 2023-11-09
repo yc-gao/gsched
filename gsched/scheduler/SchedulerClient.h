@@ -143,20 +143,15 @@ public:
   }
 
   void Shutdown() {
-    comp_->Shutdown();
     shutdown_ = true;
     if (proxy_) {
       proxy_->Shutdown();
     }
+    comp_->Shutdown();
   }
   void Run() {
-    comp_->Start([this](const std::error_code &error) {
-      if (error) {
-        LOG(ERROR) << "init comp failed, msg: " << error.message();
-      } else {
-        Start();
-      }
-    });
+    comp_->Start();
+    Start();
     ctx_.run();
   }
 };
