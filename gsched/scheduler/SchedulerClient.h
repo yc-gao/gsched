@@ -43,21 +43,21 @@ public:
   }
   void OnConnect(std::function<void(pointer_type)> func) {
     proxy_type::OnConnect(
-        [this, func = std::move(func)](std::size_t, const void *) {
+        [this, func = std::move(func)](const void *, std::size_t) {
           func(RefSelf());
           return true;
         });
   }
   void OnDisconnect(std::function<void(pointer_type)> func) {
     proxy_type::OnDisconnect(
-        [this, func = std::move(func)](std::size_t, const void *) {
+        [this, func = std::move(func)](const void *, std::size_t) {
           func(RefSelf());
         });
   }
 
   void OnAskRun(std::function<void(pointer_type)> func) {
     proxy_type::OnRequest(
-        [this, func = std::move(func)](std::size_t size, const void *buf) {
+        [this, func = std::move(func)](const void *buf, std::size_t size) {
           const Packet::ReqPacket *packet =
               reinterpret_cast<const Packet::ReqPacket *>(buf);
           switch (packet->type) {

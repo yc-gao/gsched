@@ -30,11 +30,11 @@ class ClientProxy : public ProxyBase<Protocol, ClientProxy<Protocol>>,
   ClientProxy(asio::io_context &ctx, typename Protocol::socket peer)
       : ctx_(ctx), socket_(std::move(peer)), proxy_type(ctx, socket_) {
 
-    proxy_type::OnConnect([this](std::size_t, const void *) {
+    proxy_type::OnConnect([this](const void*, std::size_t) {
       this->SendConnect();
       return true;
     });
-    proxy_type::OnFire([this](std::size_t size, const void *buf) {
+    proxy_type::OnFire([this](const void *buf, std::size_t size) {
       if (size < sizeof(Packet::FirePacket)) {
         proxy_type::OnFailure(asio::error::basic_errors::broken_pipe);
         return false;
@@ -56,7 +56,7 @@ class ClientProxy : public ProxyBase<Protocol, ClientProxy<Protocol>>,
       }
     });
     proxy_type::OnDisconnect(
-        [this](std::size_t, const void *) { this->SendDisconnect(); });
+        [this](const void*, std::size_t) { this->SendDisconnect(); });
 
   }
 
@@ -67,21 +67,21 @@ public:
   }
   void OnConnect(std::function<void(pointer_type)> func) {
     proxy_type::OnConnect(
-        [this, func = std::move(func)](std::size_t, const void *) {
+        [this, func = std::move(func)](const void*, std::size_t) {
           func(RefSelf());
           return true;
         });
   }
   void OnDisconnect(std::function<void(pointer_type)> func) {
     proxy_type::OnDisconnect(
-        [this, func = std::move(func)](std::size_t, const void *) {
+        [this, func = std::move(func)](const void*, std::size_t) {
           func(RefSelf());
         });
   }
 
   void OnRequest(std::function<void(pointer_type)> func) {
     proxy_type::OnRequest(
-        [this, func = std::move(func)](std::size_t, const void *) {
+        [this, func = std::move(func)](const void*, std::size_t) {
           func(RefSelf());
           return true;
         });
@@ -89,7 +89,7 @@ public:
 
   void OnAskRun(std::function<void(pointer_type)> func) {
     proxy_type::OnRequest(
-        [this, func = std::move(func)](std::size_t size, const void *buf) {
+        [this, func = std::move(func)](const void *buf, std::size_t size) {
           const Packet::ReqPacket *packet =
               reinterpret_cast<const Packet::ReqPacket *>(buf);
           switch (packet->type) {
