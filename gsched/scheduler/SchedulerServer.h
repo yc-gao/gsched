@@ -30,7 +30,7 @@ class ClientProxy : public ProxyBase<Protocol, ClientProxy<Protocol>>,
   ClientProxy(asio::io_context &ctx, typename Protocol::socket peer)
       : ctx_(ctx), socket_(std::move(peer)), proxy_type(ctx, socket_) {
 
-    proxy_type::OnConnect([this](const void*, std::size_t) {
+    proxy_type::OnConnect([this]() {
       this->SendConnect();
       return true;
     });
@@ -55,9 +55,7 @@ class ClientProxy : public ProxyBase<Protocol, ClientProxy<Protocol>>,
         }
       }
     });
-    proxy_type::OnDisconnect(
-        [this](const void*, std::size_t) { this->SendDisconnect(); });
-
+    proxy_type::OnDisconnect([this]() { this->SendDisconnect(); });
   }
 
 public:
@@ -66,22 +64,19 @@ public:
                               const asio::error_code &ec) { func(RefSelf()); });
   }
   void OnConnect(std::function<void(pointer_type)> func) {
-    proxy_type::OnConnect(
-        [this, func = std::move(func)](const void*, std::size_t) {
-          func(RefSelf());
-          return true;
-        });
+    proxy_type::OnConnect([this, func = std::move(func)]() {
+      func(RefSelf());
+      return true;
+    });
   }
   void OnDisconnect(std::function<void(pointer_type)> func) {
     proxy_type::OnDisconnect(
-        [this, func = std::move(func)](const void*, std::size_t) {
-          func(RefSelf());
-        });
+        [this, func = std::move(func)]() { func(RefSelf()); });
   }
 
   void OnRequest(std::function<void(pointer_type)> func) {
     proxy_type::OnRequest(
-        [this, func = std::move(func)](const void*, std::size_t) {
+        [this, func = std::move(func)](const void *, std::size_t) {
           func(RefSelf());
           return true;
         });

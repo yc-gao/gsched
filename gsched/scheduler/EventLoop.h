@@ -83,8 +83,8 @@ protected:
   }
 
   virtual void OnFailure(const asio::error_code &error) = 0;
-  virtual bool OnConnect(const void *buf, std::size_t size) = 0;
-  virtual void OnDisconnect(const void *buf, std::size_t size) = 0;
+  virtual bool OnConnect() = 0;
+  virtual void OnDisconnect() = 0;
 
   virtual bool OnFire(const void *buf, std::size_t size) = 0;
   virtual bool OnRequest(const void *buf, std::size_t size) = 0;
@@ -93,10 +93,10 @@ protected:
                       std::size_t size) {
     switch (type) {
     case Packet::PacketType::CONNECT:
-      return OnConnect(buf, size);
+      return OnConnect();
       break;
     case Packet::PacketType::DISCONNECT:
-      OnDisconnect(buf, size);
+      OnDisconnect();
       return false;
       break;
     case Packet::PacketType::FIRE:
@@ -162,10 +162,8 @@ class ProxyBase : public EventLoop<Protocol, Inhert> {
   };
 
   boost::signals2::signal<void(const asio::error_code &)> failure_cb_;
-  boost::signals2::signal<bool(const void *buf, std::size_t size), andop>
-      connect_cb_;
-  boost::signals2::signal<void(const void *buf, std::size_t size)>
-      disconnect_cb_;
+  boost::signals2::signal<bool(), andop> connect_cb_;
+  boost::signals2::signal<void()> disconnect_cb_;
 
   boost::signals2::signal<bool(const void *buf, std::size_t size), andop>
       fire_cb_;
@@ -179,19 +177,15 @@ protected:
       : EventLoop<Protocol, Inhert>(ctx, socket) {
     failure_cb_.connect(
         [this](const asio::error_code &ec) { last_error_ = ec; });
-    connect_cb_.connect([](const void *buf, std::size_t size) { return true; });
-    disconnect_cb_.connect([](const void *buf, std::size_t size) {});
+    connect_cb_.connect([]() { return true; });
+    disconnect_cb_.connect([]() {});
     fire_cb_.connect([](const void *buf, std::size_t size) { return true; });
     req_cb_.connect([](const void *buf, std::size_t size) { return true; });
   }
 
   void OnFailure(const asio::error_code &error) override { failure_cb_(error); }
-  bool OnConnect(const void *buf, std::size_t size) override {
-    return connect_cb_(buf, size);
-  }
-  void OnDisconnect(const void *buf, std::size_t size) override {
-    disconnect_cb_(buf, size);
-  }
+  bool OnConnect() override { return connect_cb_(); }
+  void OnDisconnect() override { disconnect_cb_(); }
 
   bool OnFire(const void *buf, std::size_t size) override {
     return fire_cb_(buf, size);
@@ -204,10 +198,10 @@ public:
   void OnFailure(std::function<void(const asio::error_code &error)> func) {
     failure_cb_.connect(std::move(func));
   }
-  void OnConnect(std::function<bool(const void *, std::size_t)> func) {
+  void OnConnect(std::function<bool()> func) {
     connect_cb_.connect(std::move(func));
   }
-  void OnDisconnect(std::function<void(const void *, std::size_t)> func) {
+  void OnDisconnect(std::function<void()> func) {
     disconnect_cb_.connect(std::move(func));
   }
 

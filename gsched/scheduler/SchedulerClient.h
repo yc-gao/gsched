@@ -42,17 +42,14 @@ public:
                               const asio::error_code &ec) { func(RefSelf()); });
   }
   void OnConnect(std::function<void(pointer_type)> func) {
-    proxy_type::OnConnect(
-        [this, func = std::move(func)](const void *, std::size_t) {
-          func(RefSelf());
-          return true;
-        });
+    proxy_type::OnConnect([this, func = std::move(func)]() {
+      func(RefSelf());
+      return true;
+    });
   }
   void OnDisconnect(std::function<void(pointer_type)> func) {
     proxy_type::OnDisconnect(
-        [this, func = std::move(func)](const void *, std::size_t) {
-          func(RefSelf());
-        });
+        [this, func = std::move(func)]() { func(RefSelf()); });
   }
 
   void OnAskRun(std::function<void(pointer_type)> func) {
