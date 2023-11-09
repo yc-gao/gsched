@@ -17,8 +17,9 @@ namespace gsched {
 template <typename Protocol>
 class ServerProxy : public ProxyBase<Protocol, ServerProxy<Protocol>>,
                     public std::enable_shared_from_this<ServerProxy<Protocol>> {
-  using proxy_type = ProxyBase<Protocol, ServerProxy<Protocol>>;
-  using pointer_type = std::shared_ptr<ServerProxy>;
+  using self_type = ServerProxy<Protocol>;
+  using proxy_type = ProxyBase<Protocol, self_type>;
+  using pointer_type = std::shared_ptr<self_type>;
 
   asio::io_context &ctx_;
   typename Protocol::socket socket_;
@@ -47,19 +48,33 @@ public:
           return true;
         });
   }
-  void OnAskRun(std::function<void(pointer_type)> func) {
-    proxy_type::OnAskRun(
-        [this, func = std::move(func)](std::size_t, const void *) {
-          func(RefSelf());
-          return true;
-        });
-  }
   void OnDisconnect(std::function<void(pointer_type)> func) {
     proxy_type::OnDisconnect(
         [this, func = std::move(func)](std::size_t, const void *) {
           func(RefSelf());
         });
   }
+
+  void OnAskRun(std::function<void(pointer_type)> func) {
+    proxy_type::OnRequest(
+        [this, func = std::move(func)](std::size_t size, const void *buf) {
+          const Packet::ReqPacket *packet =
+              reinterpret_cast<const Packet::ReqPacket *>(buf);
+          switch (packet->type) {
+          case Packet::ReqType::ASKRUN:
+            func(RefSelf());
+            return true;
+            break;
+          default:
+            LOG(ERROR) << "OnRequest callback: undefined req type, type: "
+                       << static_cast<int>(packet->type);
+            proxy_type::OnFailure(asio::error::basic_errors::broken_pipe);
+            return false;
+            break;
+          }
+        });
+  }
+  void SendAskRun() { this->SendReq(Packet::ReqPacket::make_askrun()); }
 
   const asio::error_code &LastError() const { return last_error_; }
 
@@ -69,7 +84,7 @@ public:
           if (error) {
             proxy_type::OnFailure(error);
           } else {
-            this->SendFire(Packet::FireRequest::FromIdentity(identity_));
+            this->SendFire(Packet::FirePacket::make_identity(identity_));
             this->SendConnect();
             this->ReadLoop();
           }

@@ -84,10 +84,10 @@ protected:
 
   virtual void OnFailure(const asio::error_code &error) = 0;
   virtual bool OnConnect(std::size_t size, const void *buf) = 0;
-  virtual bool OnFire(std::size_t size, const void *buf) = 0;
-  virtual bool OnAskRun(std::size_t size, const void *buf) = 0;
-  virtual bool OnData(std::size_t size, const void *buf) = 0;
   virtual void OnDisconnect(std::size_t size, const void *buf) = 0;
+
+  virtual bool OnFire(std::size_t size, const void *buf) = 0;
+  virtual bool OnRequest(std::size_t size, const void *buf) = 0;
 
   bool DispatchPacket(Packet::PacketType type, std::size_t size,
                       const void *buf) {
@@ -95,18 +95,15 @@ protected:
     case Packet::PacketType::CONNECT:
       return OnConnect(size, buf);
       break;
-    case Packet::PacketType::FIRE:
-      return OnFire(size, buf);
-      break;
-    case Packet::PacketType::ASKRUN:
-      return OnAskRun(size, buf);
-      break;
-    case Packet::PacketType::DATA:
-      return OnData(size, buf);
-      break;
     case Packet::PacketType::DISCONNECT:
       OnDisconnect(size, buf);
       return false;
+      break;
+    case Packet::PacketType::FIRE:
+      return OnFire(size, buf);
+      break;
+    case Packet::PacketType::REQUEST:
+      return OnRequest(size, buf);
       break;
     default:
       OnFailure(asio::error::basic_errors::invalid_argument);
@@ -134,13 +131,11 @@ public:
     SendRawData(&packet, size);
   }
 
-  void SendConnect() { SendPacket(Packet::ConnectRequest()); }
-  void SendAskRun() { SendPacket(Packet::AskRunRequest()); }
-  void SendFire(const Packet::FireRequest &packet) { SendPacket(packet); }
-  void SendData(const void *ptr, std::size_t size) {
-    SendPacket(*reinterpret_cast<const Packet::DataRequest *>(ptr), size);
-  }
-  void SendDisconnect() { SendPacket(Packet::DisconnectRequest()); }
+  void SendConnect() { SendPacket(Packet::ConnectPacket()); }
+  void SendDisconnect() { SendPacket(Packet::DisconnectPacket()); }
+
+  void SendFire(const Packet::FirePacket &packet) { SendPacket(packet); }
+  void SendReq(const Packet::ReqPacket &packet) { SendPacket(packet); }
 
   virtual pointer_type RefSelf() = 0;
 };
@@ -169,14 +164,13 @@ class ProxyBase : public EventLoop<Protocol, Inhert> {
   boost::signals2::signal<void(const asio::error_code &)> failure_cb_;
   boost::signals2::signal<bool(std::size_t size, const void *buf), andop>
       connect_cb_;
+  boost::signals2::signal<void(std::size_t size, const void *buf)>
+      disconnect_cb_;
+
   boost::signals2::signal<bool(std::size_t size, const void *buf), andop>
       fire_cb_;
   boost::signals2::signal<bool(std::size_t size, const void *buf), andop>
-      askrun_cb_;
-  boost::signals2::signal<bool(std::size_t size, const void *buf), andop>
-      data_cb_;
-  boost::signals2::signal<void(std::size_t size, const void *buf)>
-      disconnect_cb_;
+      req_cb_;
 
   asio::error_code last_error_;
 
@@ -186,32 +180,24 @@ protected:
     failure_cb_.connect(
         [this](const asio::error_code &ec) { last_error_ = ec; });
     connect_cb_.connect([](std::size_t size, const void *buf) { return true; });
-    fire_cb_.connect([](std::size_t size, const void *buf) { return true; });
-    askrun_cb_.connect([](std::size_t size, const void *buf) { return true; });
-    data_cb_.connect([](std::size_t size, const void *buf) { return true; });
     disconnect_cb_.connect([](std::size_t size, const void *buf) {});
+    fire_cb_.connect([](std::size_t size, const void *buf) { return true; });
+    req_cb_.connect([](std::size_t size, const void *buf) { return true; });
   }
 
   void OnFailure(const asio::error_code &error) override { failure_cb_(error); }
-
   bool OnConnect(std::size_t size, const void *buf) override {
     return connect_cb_(size, buf);
+  }
+  void OnDisconnect(std::size_t size, const void *buf) override {
+    disconnect_cb_(size, buf);
   }
 
   bool OnFire(std::size_t size, const void *buf) override {
     return fire_cb_(size, buf);
   }
-
-  bool OnAskRun(std::size_t size, const void *buf) override {
-    return askrun_cb_(size, buf);
-  }
-
-  bool OnData(std::size_t size, const void *buf) override {
-    return data_cb_(size, buf);
-  }
-
-  void OnDisconnect(std::size_t size, const void *buf) override {
-    disconnect_cb_(size, buf);
+  bool OnRequest(std::size_t size, const void *buf) override {
+    return req_cb_(size, buf);
   }
 
 public:
@@ -221,17 +207,15 @@ public:
   void OnConnect(std::function<bool(std::size_t, const void *)> func) {
     connect_cb_.connect(std::move(func));
   }
+  void OnDisconnect(std::function<void(std::size_t, const void *)> func) {
+    disconnect_cb_.connect(std::move(func));
+  }
+
   void OnFire(std::function<bool(std::size_t, const void *)> func) {
     fire_cb_.connect(std::move(func));
   }
-  void OnAskRun(std::function<bool(std::size_t, const void *)> func) {
-    askrun_cb_.connect(std::move(func));
-  }
-  void OnData(std::function<bool(std::size_t, const void *)> func) {
-    data_cb_.connect(std::move(func));
-  }
-  void OnDisconnect(std::function<void(std::size_t, const void *)> func) {
-    disconnect_cb_.connect(std::move(func));
+  void OnRequest(std::function<bool(std::size_t, const void *)> func) {
+    req_cb_.connect(std::move(func));
   }
 
   asio::error_code LastError() const { return last_error_; }

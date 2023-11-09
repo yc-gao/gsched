@@ -7,18 +7,24 @@
 namespace gsched {
 
 struct Packet {
-  enum PacketType { NONE, CONNECT, DISCONNECT, FIRE, ASKRUN, COUNT, DATA };
-  enum FireType { IDENTITY };
+
+  enum class PacketType { NONE, CONNECT, DISCONNECT, FIRE, REQUEST, COUNT };
+  enum class FireType { IDENTITY, COUNT };
+  enum class ReqType { ASKRUN, COUNT };
 
   struct Header {
     PacketType type;
     std::size_t size;
   };
 
-  struct ConnectRequest {
+  struct ConnectPacket {
     constexpr static PacketType packet_type = PacketType::CONNECT;
   };
-  struct FireRequest {
+  struct DisconnectPacket {
+    constexpr static PacketType packet_type = PacketType::DISCONNECT;
+  };
+
+  struct FirePacket {
     constexpr static PacketType packet_type = PacketType::FIRE;
     FireType type;
     union {
@@ -28,24 +34,26 @@ struct Packet {
       };
     };
 
-    static FireRequest FromIdentity(const std::string &identity) {
-      FireRequest req;
+    static FirePacket make_identity(const std::string &identity) {
+      FirePacket req;
       req.type = FireType::IDENTITY;
-      CHECK(sizeof(FireRequest::identity) >= identity.size())
+      CHECK(sizeof(FirePacket::identity) >= identity.size())
           << "make identity fire packet failed";
       req.identity_size = identity.size();
       std::memcpy(req.identity, identity.data(), identity.size());
       return req;
     }
   };
-  struct AskRunRequest {
-    constexpr static PacketType packet_type = PacketType::ASKRUN;
-  };
-  struct DataRequest {
-    constexpr static PacketType packet_type = PacketType::DATA;
-  };
-  struct DisconnectRequest {
-    constexpr static PacketType packet_type = PacketType::DISCONNECT;
+
+  struct ReqPacket {
+    constexpr static PacketType packet_type = PacketType::REQUEST;
+    ReqType type;
+
+    static ReqPacket make_askrun() {
+      ReqPacket req;
+      req.type = ReqType::ASKRUN;
+      return req;
+    }
   };
 };
 

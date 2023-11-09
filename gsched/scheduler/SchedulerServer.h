@@ -29,23 +29,35 @@ class ClientProxy : public ProxyBase<Protocol, ClientProxy<Protocol>>,
 
   ClientProxy(asio::io_context &ctx, typename Protocol::socket peer)
       : ctx_(ctx), socket_(std::move(peer)), proxy_type(ctx, socket_) {
+
     proxy_type::OnConnect([this](std::size_t, const void *) {
       this->SendConnect();
       return true;
     });
     proxy_type::OnFire([this](std::size_t size, const void *buf) {
-      if (size < sizeof(Packet::FireRequest)) {
+      if (size < sizeof(Packet::FirePacket)) {
         proxy_type::OnFailure(asio::error::basic_errors::broken_pipe);
         return false;
       } else {
-        const Packet::FireRequest *req =
-            reinterpret_cast<const Packet::FireRequest *>(buf);
-        SetIdentity(std::string(req->identity, req->identity_size));
-        return true;
+        const Packet::FirePacket *packet =
+            reinterpret_cast<const Packet::FirePacket *>(buf);
+        switch (packet->type) {
+        case Packet::FireType::IDENTITY:
+          SetIdentity(std::string(packet->identity, packet->identity_size));
+          return true;
+          break;
+        default:
+          LOG(ERROR) << "OnFire callback: undefined fire type, type: "
+                     << static_cast<int>(packet->type);
+          proxy_type::OnFailure(asio::error::basic_errors::broken_pipe);
+          return false;
+          break;
+        }
       }
     });
     proxy_type::OnDisconnect(
         [this](std::size_t, const void *) { this->SendDisconnect(); });
+
   }
 
 public:
@@ -60,19 +72,41 @@ public:
           return true;
         });
   }
-  void OnAskRun(std::function<void(pointer_type)> func) {
-    proxy_type::OnAskRun(
-        [this, func = std::move(func)](std::size_t, const void *) {
-          func(RefSelf());
-          return true;
-        });
-  }
   void OnDisconnect(std::function<void(pointer_type)> func) {
     proxy_type::OnDisconnect(
         [this, func = std::move(func)](std::size_t, const void *) {
           func(RefSelf());
         });
   }
+
+  void OnRequest(std::function<void(pointer_type)> func) {
+    proxy_type::OnRequest(
+        [this, func = std::move(func)](std::size_t, const void *) {
+          func(RefSelf());
+          return true;
+        });
+  }
+
+  void OnAskRun(std::function<void(pointer_type)> func) {
+    proxy_type::OnRequest(
+        [this, func = std::move(func)](std::size_t size, const void *buf) {
+          const Packet::ReqPacket *packet =
+              reinterpret_cast<const Packet::ReqPacket *>(buf);
+          switch (packet->type) {
+          case Packet::ReqType::ASKRUN:
+            func(RefSelf());
+            return true;
+            break;
+          default:
+            LOG(ERROR) << "OnRequest callback: undefined req type, type: "
+                       << static_cast<int>(packet->type);
+            proxy_type::OnFailure(asio::error::basic_errors::broken_pipe);
+            return false;
+            break;
+          }
+        });
+  }
+  void SendAskRun() { this->SendReq(Packet::ReqPacket::make_askrun()); }
 
   void Start() { this->ReadLoop(); }
 
