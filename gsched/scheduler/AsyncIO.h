@@ -48,13 +48,6 @@ public:
           }
         });
   }
-
-  template <typename F1, typename F2>
-  void RecvHeader(void *data, std::size_t size, F1 &&resolve, F2 &&reject) {
-    CHECK(size >= sizeof(Packet::Header)) << "buffer too small to store header";
-    Recv(data, sizeof(Packet::Header), std::forward<F1>(resolve),
-         std::forward<F2>(reject));
-  }
 };
 
 template <typename Protocol, typename Inhert> class SchedulerProxy {
@@ -141,7 +134,7 @@ protected:
 
   void RecvLoop() {
     auto buf = rbuf_.prepare(sizeof(Packet::Header));
-    asyncio_.RecvHeader(
+    asyncio_.Recv(
         buf.data(), buf.size(),
         [this, buf, self = RefSelf()]() {
           rbuf_.commit(buf.size());
