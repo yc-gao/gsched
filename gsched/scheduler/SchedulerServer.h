@@ -6,7 +6,7 @@
 
 #include <asio.hpp>
 
-#include "EventLoop.h"
+#include "AsyncIO.h"
 #include "Scheduler.h"
 #include "common.h"
 #include "gsched/AppConfig.h"
@@ -15,11 +15,12 @@
 #include "gsched/logging.h"
 
 namespace gsched {
+
 template <typename Protocol>
-class ClientProxy : public ProxyBase<Protocol, ClientProxy<Protocol>>,
+class ClientProxy : public SchedulerProxy<Protocol, ClientProxy<Protocol>>,
                     public std::enable_shared_from_this<ClientProxy<Protocol>> {
   using self_type = ClientProxy<Protocol>;
-  using proxy_type = ProxyBase<Protocol, self_type>;
+  using proxy_type = SchedulerProxy<Protocol, self_type>;
   using pointer_type = std::shared_ptr<self_type>;
 
   asio::io_context &ctx_;
@@ -28,82 +29,17 @@ class ClientProxy : public ProxyBase<Protocol, ClientProxy<Protocol>>,
   std::string identity_;
 
   ClientProxy(asio::io_context &ctx, typename Protocol::socket peer)
-      : ctx_(ctx), socket_(std::move(peer)), proxy_type(ctx, socket_) {
-
-    proxy_type::OnConnect([this]() {
-      this->SendConnect();
-      return true;
-    });
-    proxy_type::OnFire([this](const void *buf, std::size_t size) {
-      if (size < sizeof(Packet::FirePacket)) {
-        proxy_type::OnFailure(asio::error::basic_errors::broken_pipe);
-        return false;
-      } else {
-        const Packet::FirePacket *packet =
-            reinterpret_cast<const Packet::FirePacket *>(buf);
-        switch (packet->type) {
-        case Packet::FireType::IDENTITY:
-          SetIdentity(std::string(packet->identity, packet->identity_size));
-          return true;
-          break;
-        default:
-          LOG(ERROR) << "OnFire callback: undefined fire type, type: "
-                     << static_cast<int>(packet->type);
-          proxy_type::OnFailure(asio::error::basic_errors::broken_pipe);
-          return false;
-          break;
-        }
-      }
-    });
-    proxy_type::OnDisconnect([this]() { this->SendDisconnect(); });
-  }
+      : ctx_(ctx), socket_(std::move(peer)), proxy_type(socket_) {}
 
 public:
-  void OnFailure(std::function<void(pointer_type)> func) {
-    proxy_type::OnFailure([this, func = std::move(func)](
-                              const asio::error_code &ec) { func(RefSelf()); });
-  }
-  void OnConnect(std::function<void(pointer_type)> func) {
-    proxy_type::OnConnect([this, func = std::move(func)]() {
-      func(RefSelf());
-      return true;
-    });
-  }
-  void OnDisconnect(std::function<void(pointer_type)> func) {
-    proxy_type::OnDisconnect(
-        [this, func = std::move(func)]() { func(RefSelf()); });
-  }
+  void Start() {
+    this->OnDisconnect([this]() { this->SendDisconnect(); });
+    this->OnConnect([this]() { this->SendConnect(); });
+    this->OnIdentity(
+        [this](std::string identity) { SetIdentity(std::move(identity)); });
 
-  void OnRequest(std::function<void(pointer_type)> func) {
-    proxy_type::OnRequest(
-        [this, func = std::move(func)](const void *, std::size_t) {
-          func(RefSelf());
-          return true;
-        });
+    this->RecvLoop();
   }
-
-  void OnAskRun(std::function<void(pointer_type)> func) {
-    proxy_type::OnRequest(
-        [this, func = std::move(func)](const void *buf, std::size_t size) {
-          const Packet::ReqPacket *packet =
-              reinterpret_cast<const Packet::ReqPacket *>(buf);
-          switch (packet->type) {
-          case Packet::ReqType::ASKRUN:
-            func(RefSelf());
-            return true;
-            break;
-          default:
-            LOG(ERROR) << "OnRequest callback: undefined req type, type: "
-                       << static_cast<int>(packet->type);
-            proxy_type::OnFailure(asio::error::basic_errors::broken_pipe);
-            return false;
-            break;
-          }
-        });
-  }
-  void SendAskRun() { this->SendReq(Packet::ReqPacket::make_askrun()); }
-
-  void Start() { this->ReadLoop(); }
 
   const std::string GetIdentity() const { return identity_; }
   void SetIdentity(std::string identity) { identity_ = std::move(identity); }
@@ -143,29 +79,31 @@ public:
         LOG(ERROR) << "accept error, msg: " << error.message();
       } else {
         auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
-        client->OnConnect(
-            [this](std::shared_ptr<ClientProxy<Protocol>> client) {
-              HandleConnect(std::move(client));
-            });
-        client->OnAskRun([this](std::shared_ptr<ClientProxy<Protocol>> client) {
+        client->OnConnect([this, client = client.get()]() {
+          HandleConnect(std::move(client));
+        });
+        client->OnAskRun([this, client = client.get()]() {
           HandleAskRun(std::move(client));
         });
-        client->OnDisconnect(
-            [this](std::shared_ptr<ClientProxy<Protocol>> client) {
-              HandleDisconnect(std::move(client));
-            });
+        client->OnDisconnect([this, client = client.get()]() {
+          HandleDisconnect(std::move(client));
+        });
         client->Start();
       }
       Start();
     });
   }
 
-  void HandleConnect(std::shared_ptr<ClientProxy<Protocol>> client) {
+  void HandleDisconnect(ClientProxy<Protocol> *client) {
+    LOG(INFO) << "node " << client->GetIdentity() << " disconnected";
+    clients_.erase(client->GetIdentity());
+  }
+  void HandleConnect(ClientProxy<Protocol> *client) {
     LOG(INFO) << "node " << client->GetIdentity() << " connected";
-    clients_.emplace(client->GetIdentity(), client);
+    clients_.emplace(client->GetIdentity(), client->RefSelf());
   }
 
-  void HandleAskRun(std::shared_ptr<ClientProxy<Protocol>> client) {
+  void HandleAskRun(ClientProxy<Protocol> *client) {
     scheduler_.EnqueueAskRun(client->GetIdentity());
     while (auto next = scheduler_.GetNextRunnable()) {
       auto &&item = *next;
@@ -180,11 +118,6 @@ public:
         // TODO: run after duration
       }
     }
-  }
-
-  void HandleDisconnect(std::shared_ptr<ClientProxy<Protocol>> client) {
-    LOG(INFO) << "node " << client->GetIdentity() << " disconnected";
-    clients_.erase(client->GetIdentity());
   }
 
   void Shutdown() { acceptor_.cancel(); }

@@ -39,7 +39,7 @@ struct Packet {
       };
     };
 
-    static FirePacket make_identity(const std::string &identity) {
+    static FirePacket create_identity(const std::string &identity) {
       FirePacket req;
       req.type = FireType::IDENTITY;
       CHECK(sizeof(FirePacket::identity) >= identity.size())
@@ -53,12 +53,6 @@ struct Packet {
   struct ReqPacket {
     constexpr static PacketType packet_type = PacketType::REQUEST;
     ReqType type;
-
-    static ReqPacket make_askrun() {
-      ReqPacket req;
-      req.type = ReqType::ASKRUN;
-      return req;
-    }
   };
 };
 

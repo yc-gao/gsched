@@ -6,7 +6,7 @@
 
 #include <asio.hpp>
 
-#include "EventLoop.h"
+#include "AsyncIO.h"
 #include "common.h"
 #include "gsched/AppConfig.h"
 #include "gsched/Component.h"
@@ -15,10 +15,10 @@
 namespace gsched {
 
 template <typename Protocol>
-class ServerProxy : public ProxyBase<Protocol, ServerProxy<Protocol>>,
+class ServerProxy : public SchedulerProxy<Protocol, ServerProxy<Protocol>>,
                     public std::enable_shared_from_this<ServerProxy<Protocol>> {
   using self_type = ServerProxy<Protocol>;
-  using proxy_type = ProxyBase<Protocol, self_type>;
+  using proxy_type = SchedulerProxy<Protocol, self_type>;
   using pointer_type = std::shared_ptr<self_type>;
 
   asio::io_context &ctx_;
@@ -26,64 +26,21 @@ class ServerProxy : public ProxyBase<Protocol, ServerProxy<Protocol>>,
   typename Protocol::endpoint endpoint_;
   std::string identity_;
 
-  asio::error_code last_error_;
-
   ServerProxy(asio::io_context &ctx, typename Protocol::endpoint endpoint,
               std::string identity)
       : ctx_(ctx), socket_(ctx_), endpoint_(std::move(endpoint)),
-        identity_(std::move(identity)), proxy_type(ctx_, socket_) {
-    proxy_type::OnFailure(
-        [this](const asio::error_code &error) { last_error_ = error; });
-  }
+        identity_(std::move(identity)), proxy_type(socket_) {}
 
 public:
-  void OnFailure(std::function<void(pointer_type)> func) {
-    proxy_type::OnFailure([this, func = std::move(func)](
-                              const asio::error_code &ec) { func(RefSelf()); });
-  }
-  void OnConnect(std::function<void(pointer_type)> func) {
-    proxy_type::OnConnect([this, func = std::move(func)]() {
-      func(RefSelf());
-      return true;
-    });
-  }
-  void OnDisconnect(std::function<void(pointer_type)> func) {
-    proxy_type::OnDisconnect(
-        [this, func = std::move(func)]() { func(RefSelf()); });
-  }
-
-  void OnAskRun(std::function<void(pointer_type)> func) {
-    proxy_type::OnRequest(
-        [this, func = std::move(func)](const void *buf, std::size_t size) {
-          const Packet::ReqPacket *packet =
-              reinterpret_cast<const Packet::ReqPacket *>(buf);
-          switch (packet->type) {
-          case Packet::ReqType::ASKRUN:
-            func(RefSelf());
-            return true;
-            break;
-          default:
-            LOG(ERROR) << "OnRequest callback: undefined req type, type: "
-                       << static_cast<int>(packet->type);
-            proxy_type::OnFailure(asio::error::basic_errors::broken_pipe);
-            return false;
-            break;
-          }
-        });
-  }
-  void SendAskRun() { this->SendReq(Packet::ReqPacket::make_askrun()); }
-
-  const asio::error_code &LastError() const { return last_error_; }
-
   void Start() {
     socket_.async_connect(
         endpoint_, [this, self = RefSelf()](const asio::error_code &error) {
           if (error) {
-            proxy_type::OnFailure(error);
+            this->DispatchFailure(error);
           } else {
-            this->SendFire(Packet::FirePacket::make_identity(identity_));
+            this->SendFire(Packet::FirePacket::create_identity(identity_));
             this->SendConnect();
-            this->ReadLoop();
+            this->RecvLoop();
           }
         });
   }
@@ -122,23 +79,16 @@ public:
 
   void Start() {
     proxy_ = ServerProxy<Protocol>::Create(ctx_, scheduler_, identity_);
-    proxy_->OnFailure([this](auto proxy) { HandleFailure(proxy); });
-    proxy_->OnConnect([this](auto proxy) { HandleConnect(std::move(proxy)); });
-    proxy_->OnAskRun([this](auto proxy) { HandleAskRun(std::move(proxy)); });
+    proxy_->OnConnect([this]() { HandleConnect(); });
+    proxy_->OnAskRun([this]() { HandleAskRun(); });
     proxy_->Start();
   }
 
-  void HandleFailure(std::shared_ptr<ServerProxy<Protocol>> proxy) {
-    auto &&ec = proxy->LastError();
-    LOG(ERROR) << "SchedulerClient::HandleFailure, msg: " << ec.message();
-  }
-  void HandleConnect(std::shared_ptr<ServerProxy<Protocol>> proxy) {
-    proxy->SendAskRun();
-  }
-  void HandleAskRun(std::shared_ptr<ServerProxy<Protocol>> proxy) {
+  void HandleConnect() { proxy_->SendAskRun(); }
+  void HandleAskRun() {
     comp_->RunOnce();
     if (!shutdown_) {
-      proxy->SendAskRun();
+      proxy_->SendAskRun();
     }
   }
 
