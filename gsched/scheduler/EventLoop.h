@@ -178,10 +178,13 @@ class ProxyBase : public EventLoop<Protocol, Inhert> {
   boost::signals2::signal<void(std::size_t size, const void *buf)>
       disconnect_cb_;
 
+  asio::error_code last_error_;
+
 protected:
   ProxyBase(asio::io_context &ctx, typename Protocol::socket &socket)
       : EventLoop<Protocol, Inhert>(ctx, socket) {
-    failure_cb_.connect([](auto) {});
+    failure_cb_.connect(
+        [this](const asio::error_code &ec) { last_error_ = ec; });
     connect_cb_.connect([](std::size_t size, const void *buf) { return true; });
     fire_cb_.connect([](std::size_t size, const void *buf) { return true; });
     askrun_cb_.connect([](std::size_t size, const void *buf) { return true; });
@@ -230,6 +233,8 @@ public:
   void OnDisconnect(std::function<void(std::size_t, const void *)> func) {
     disconnect_cb_.connect(std::move(func));
   }
+
+  asio::error_code LastError() const { return last_error_; }
 };
 
 } // namespace gsched
