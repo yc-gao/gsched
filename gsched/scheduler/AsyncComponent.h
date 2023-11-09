@@ -20,37 +20,48 @@ class ChannelStorage {
   using buffer_type = std::vector<char>;
 
   std::unordered_map<std::string, buffer_type> channel2buffer_;
-  std::unordered_map<std::string, bool> channel_available_;
+  std::unordered_map<std::string, bool> channel_locked_;
 
 public:
-  void *LockChannel(const std::string &channel, std::size_t size) {
-    auto iter = channel_available_.find(channel);
-    if (iter == channel_available_.end()) {
-      channel_available_[channel] = false;
-      auto &buf = channel2buffer_[channel];
-      buf.resize(size);
-      return buf.data();
-    } else {
-      if (!iter->second) {
-        return nullptr;
-      } else {
-        iter->second = false;
-        auto &buf = channel2buffer_[channel];
-        buf.resize(size);
-        return buf.data();
-      }
+  class ChannelEntry {
+    ChannelStorage *storage_;
+    std::string channel_;
+
+    void *buf_;
+    std::size_t size_;
+
+  public:
+    ~ChannelEntry() { storage_->UnlockChannel(channel_); }
+    ChannelEntry(const ChannelEntry &) = delete;
+    ChannelEntry &operator=(const ChannelEntry &) = delete;
+
+    ChannelEntry(ChannelStorage *storage, std::string channel)
+        : storage_(storage), channel_(std::move(channel)),
+          buf_(storage_->LockChannel(channel_)),
+          size_(storage_->channel2buffer_[channel_].size()) {}
+
+    bool available() const { return buf_ != nullptr; }
+
+    void *data() { return buf_; }
+    std::size_t size() const { return size_; }
+  };
+
+  void *LockChannel(const std::string &channel, std::size_t size = 0) {
+    if (channel_locked_[channel]) {
+      return nullptr;
     }
+    channel_locked_[channel] = true;
+    if (size) {
+      channel2buffer_[channel].resize(size);
+    }
+    return channel2buffer_[channel].data();
   }
 
   void UnlockChannel(const std::string &channel) {
-    auto iter = channel_available_.find(channel);
-    if (iter == channel_available_.end()) {
-      throw std::out_of_range("unlock channel nonexist");
-    }
-    if (iter->second) {
+    if (!channel_locked_[channel]) {
       throw std::logic_error("unlock channel unlocked");
     }
-    iter->second = true;
+    channel_locked_[channel] = false;
   }
 };
 
