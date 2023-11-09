@@ -5,6 +5,7 @@
 #include <system_error>
 
 #include <asio.hpp>
+#include <utility>
 
 #include "AsyncIO.h"
 #include "common.h"
@@ -15,30 +16,102 @@
 
 namespace gsched {
 
+class ChannelStorage {
+  using buffer_type = std::vector<char>;
+
+  std::unordered_map<std::string, buffer_type> channel2buffer_;
+  std::unordered_map<std::string, bool> channel_available_;
+
+public:
+  void *LockChannel(const std::string &channel, std::size_t size) {
+    auto iter = channel_available_.find(channel);
+    if (iter == channel_available_.end()) {
+      channel_available_[channel] = false;
+      auto &buf = channel2buffer_[channel];
+      buf.resize(size);
+      return buf.data();
+    } else {
+      if (!iter->second) {
+        return nullptr;
+      } else {
+        iter->second = false;
+        auto &buf = channel2buffer_[channel];
+        buf.resize(size);
+        return buf.data();
+      }
+    }
+  }
+
+  void UnlockChannel(const std::string &channel) {
+    auto iter = channel_available_.find(channel);
+    if (iter == channel_available_.end()) {
+      throw std::out_of_range("unlock channel nonexist");
+    }
+    if (iter->second) {
+      throw std::logic_error("unlock channel unlocked");
+    }
+    iter->second = true;
+  }
+};
+
 template <typename Protocol>
 class EndpointProxy
     : public std::enable_shared_from_this<EndpointProxy<Protocol>> {
   using self_type = EndpointProxy<Protocol>;
   using pointer_type = std::shared_ptr<self_type>;
 
+  struct Message {
+    std::size_t channel_size;
+    char channel[128];
+    std::size_t msg_size;
+  };
+
   asio::io_context &ctx_;
   typename Protocol::socket sock_;
   typename Protocol::endpoint endpoint_;
   AsyncIO<Protocol> asyncio_;
+  ChannelStorage &channel_storage_;
+
+  Message mbuf_;
 
   asio::error_code last_error_;
 
-  EndpointProxy(asio::io_context &ctx, typename Protocol::socket sock)
-      : ctx_(ctx), sock_(std::move(sock)), asyncio_(sock_) {}
+  EndpointProxy(asio::io_context &ctx, typename Protocol::socket sock,
+                ChannelStorage &channel_storage)
+      : ctx_(ctx), sock_(std::move(sock)), asyncio_(sock_),
+        channel_storage_(channel_storage) {}
 
-  EndpointProxy(asio::io_context &ctx, typename Protocol::endpoint endpoint)
-      : ctx_(ctx), sock_(ctx_), endpoint_(std::move(endpoint)),
-        asyncio_(sock_) {}
+  EndpointProxy(asio::io_context &ctx, typename Protocol::endpoint endpoint,
+                ChannelStorage &channel_storage)
+      : ctx_(ctx), sock_(ctx_), endpoint_(std::move(endpoint)), asyncio_(sock_),
+        channel_storage_(channel_storage) {}
 
 public:
   void DispatchFailure(const asio::error_code &error) { last_error_ = error; }
+
+  void RecvLoop() {
+    asyncio_.Recv(
+        &mbuf_, sizeof(mbuf_),
+        [this, self = this->shared_from_this()]() {
+          auto channel = std::string(mbuf_.channel, mbuf_.channel_size);
+          auto buf = channel_storage_.LockChannel(channel, mbuf_.msg_size);
+          asyncio_.Recv(
+              buf, mbuf_.msg_size,
+              [this, channel, self = this->shared_from_this()]() {
+                channel_storage_.UnlockChannel(channel);
+                RecvLoop();
+              },
+              [this, self = this->shared_from_this()](
+                  const asio::error_code &error) { DispatchFailure(error); });
+        },
+        [this, self = this->shared_from_this()](const asio::error_code &error) {
+          DispatchFailure(error);
+        });
+  }
+
   void Start() {
     if (endpoint_ == typename Protocol::endpoint()) {
+      RecvLoop();
     } else {
       sock_.async_connect(endpoint_, [this, self = this->shared_from_this()](
                                          const asio::error_code &error) {
@@ -51,12 +124,14 @@ public:
   }
 
   static pointer_type Create(asio::io_context &ctx,
-                             typename Protocol::socket sock) {
-    return pointer_type(new self_type(ctx, std::move(sock)));
+                             typename Protocol::socket sock,
+                             ChannelStorage &s) {
+    return pointer_type(new self_type(ctx, std::move(sock), s));
   }
   static pointer_type Create(asio::io_context &ctx,
-                             typename Protocol::endpoint endpoint) {
-    return pointer_type(new self_type(ctx, std::move(endpoint)));
+                             typename Protocol::endpoint endpoint,
+                             ChannelStorage &s) {
+    return pointer_type(new self_type(ctx, std::move(endpoint), s));
   }
 };
 
@@ -72,7 +147,7 @@ class ComponentComPlugin {
   std::map<std::string, ConnectionConfig> connections_;
   std::unordered_map<std::string, std::shared_ptr<proxy_type>> endpoint2proxy_;
 
-  std::unordered_map<std::string, std::vector<char>> channel2buf_;
+  ChannelStorage channel_storage_;
 
 public:
   ComponentComPlugin(Component *comp, asio::io_context &ctx,
@@ -90,7 +165,8 @@ public:
           if (error) {
             LOG(ERROR) << "accept error, msg: " << error.message();
           } else {
-            auto proxy = proxy_type::Create(ctx_, std::move(peer));
+            auto proxy =
+                proxy_type::Create(ctx_, std::move(peer), channel_storage_);
             proxy->Start();
           }
         });
@@ -108,8 +184,8 @@ public:
           if (conn.src == comp_->Identity()) {
             for (auto &&dst : conn.dst) {
               if (!endpoint2proxy_.count(dst)) {
-                endpoint2proxy_[dst] =
-                    proxy_type::Create(ctx_, GSOCK_PREFIX "/" + dst + ".sock");
+                endpoint2proxy_[dst] = proxy_type::Create(
+                    ctx_, GSOCK_PREFIX "/" + dst + ".sock", channel_storage_);
               }
             }
           }
