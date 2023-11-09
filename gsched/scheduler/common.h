@@ -9,7 +9,7 @@ namespace gsched {
 struct Packet {
 
   enum class PacketType { NONE, CONNECT, DISCONNECT, FIRE, REQUEST, COUNT };
-  enum class FireType { IDENTITY, COUNT };
+  enum class FireType { IDENTITY, DATA, COUNT };
   enum class ReqType { ASKRUN, COUNT };
 
   struct Header {
@@ -31,6 +31,11 @@ struct Packet {
       struct {
         std::size_t identity_size;
         char identity[128];
+      };
+      struct {
+        std::size_t channel_size;
+        char channel[128];
+        char data[];
       };
     };
 

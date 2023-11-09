@@ -36,6 +36,25 @@ class EndpointProxy
         proxy_type(ctx_, sock_) {}
 
 public:
+  void OnData(std::function<void(const std::string &channel, const void *,
+                                 std::size_t size)>
+                  func) {
+    proxy_type::OnFire(
+        [this, func = std::move(func)](const void *buf, std::size_t size) {
+          const Packet::FirePacket *packet =
+              reinterpret_cast<const Packet::FirePacket *>(buf);
+          if (packet->type == Packet::FireType::DATA) {
+            func(std::string(packet->channel, packet->channel_size),
+                 packet->data, size - sizeof(*packet));
+            return true;
+          } else {
+            LOG(ERROR) << "OnFire callback: undefined fire type, type: "
+                       << static_cast<int>(packet->type);
+            proxy_type::OnFailure(asio::error::basic_errors::broken_pipe);
+            return false;
+          }
+        });
+  }
   void Start() {
     if (endpoint_ == typename Protocol::endpoint()) {
       sock_.async_connect(
@@ -96,6 +115,10 @@ public:
         LOG(ERROR) << "accept error, msg: " << error.message();
       } else {
         auto proxy = proxy_type::Create(ctx_, std::move(peer));
+        proxy->OnData(
+            [this](const std::string &channel, const void *, std::size_t size) {
+              // TODO:
+            });
         proxy->Start();
       }
     });
