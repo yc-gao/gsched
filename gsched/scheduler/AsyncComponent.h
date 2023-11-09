@@ -95,6 +95,8 @@ class ComponentComPlugin {
   std::unordered_map<std::string, ConnectionConfig> connections_;
   std::unordered_map<std::string, std::shared_ptr<proxy_type>> endpoint2proxy_;
 
+  std::unordered_map<std::string, std::vector<char>> channel2buf_;
+
 public:
   ComponentComPlugin(Component *comp, asio::io_context &ctx,
                      const std::string &connections)
@@ -115,10 +117,12 @@ public:
         LOG(ERROR) << "accept error, msg: " << error.message();
       } else {
         auto proxy = proxy_type::Create(ctx_, std::move(peer));
-        proxy->OnData(
-            [this](const std::string &channel, const void *, std::size_t size) {
-              // TODO:
-            });
+        proxy->OnData([this](const std::string &channel, const void *ptr,
+                             std::size_t size) {
+          auto &buf = channel2buf_[channel];
+          buf.resize(size);
+          std::memcpy(buf.data(), ptr, size);
+        });
         proxy->Start();
       }
     });
