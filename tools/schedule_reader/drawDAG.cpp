@@ -43,23 +43,25 @@ int main(int argc, char** argv) {
   }
   fout.write((const char*)M, n * n * sizeof(int));
 
-  for (int k = 0; k < n; k++) {
-    for (int i = 0; i < n; i++) {
-      for (int j = 0; j < n; j++) {
-        M[i][j] |= M[i][k] & M[k][j];
-      }
-    }
-  }
+  // for (int k = 0; k < n; k++) {
+  //   for (int i = 0; i < n; i++) {
+  //     for (int j = 0; j < n; j++) {
+  //       M[i][j] |= M[i][k] & M[k][j];
+  //     }
+  //   }
+  // }
   for (int i = 0; i < n; i++) {
     for (int j = 0; j < n; j++) {
       if (!M[i][j]) continue;
-      std::cout << graph.nodes[i]->pass_name << " ---> "
-                << graph.nodes[j]->pass_name << std::endl;
+      std::cout << graph.nodes[i]->pass_name << "(" << graph.nodes[i]->period
+                << ") ---> " << graph.nodes[j]->pass_name << "("
+                << graph.nodes[j]->period << ")" << std::endl;
     }
   }
   std::cout << "finished" << std::endl;
-  // for(int i=0;i<n;i++){
-  //   std::cout<<i<<" : \""<<graph.nodes[i]->pass_name<<"\","<<std::endl;
-  // }
+  for (int i = 0; i < n; i++) {
+    std::cout << i << " : \"" << graph.nodes[i]->pass_name << "\","
+              << std::endl;
+  }
   return 0;
 }

@@ -305,8 +305,9 @@ std::string Printer::Parse(SchedAlgo::SchedResult const& sched_result,
 
   std::function<std::string(std::string)> ReplaceFormat =
       [](std::string s) -> std::string {
-    s = std::string(s.begin() + 3, s.end());
-    return "core-" + s;
+    return s;
+    // s = std::string(s.begin() + 3, s.end());
+    // return "core-" + s;
   };
 
   int n = sched_result.pass_info.size();
