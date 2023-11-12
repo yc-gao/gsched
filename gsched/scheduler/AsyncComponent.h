@@ -26,6 +26,8 @@ class ChannelBuffer {
 public:
   void Flip() { std::swap(fg_, bg_); }
 
+  void clear() { fg_.clear(); }
+
   gsl::span<char> front(std::size_t size = 0) {
     if (size) {
       fg_.resize(size);
@@ -56,6 +58,9 @@ class ChannelStorage {
   std::unordered_map<std::string, ChannelBuffer> channel2buffer_;
 
 public:
+  auto clear(const std::string &channel) {
+    return channel2buffer_[channel].clear();
+  }
   auto front(const std::string &channel, std::size_t size = 0) {
     return channel2buffer_[channel].front(size);
   }
@@ -257,7 +262,8 @@ public:
   auto GetBuffer(const std::string &channel, std::size_t size = 0) {
     return storage_.front(channel, size);
   }
-  void Send(const std::string &channel) { com_->SendChannel(channel); }
+  void Commit(const std::string &channel) { com_->SendChannel(channel); }
+  void Consume(const std::string &channel) { storage_.clear(channel); }
 
   void AsyncComInit(void *ctx, const std::string &connections) override {
     com_ = std::make_unique<ComPlugin>(

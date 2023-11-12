@@ -13,7 +13,7 @@ public:
   void do_producer() {
     auto buf = GetBuffer("/num", 4);
     *reinterpret_cast<int *>(buf.data()) = num_;
-    Send("/num");
+    Commit("/num");
     std::cout << "async producer node, send num: " << num_++ << std::endl;
   }
 
@@ -22,6 +22,7 @@ public:
     if (buf.size() >= sizeof(int)) {
       int num = *reinterpret_cast<int *>(buf.data());
       std::cout << "async consumer node, recv num: " << num << std::endl;
+      Consume("/num");
     }
   }
 
