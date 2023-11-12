@@ -206,8 +206,7 @@ public:
           if (conn.src == comp_->Identity()) {
             for (auto &&dst : conn.dst) {
               if (!endpoint2proxy_.count(dst)) {
-                auto proxy = proxy_type::Create(
-                    ctx_, GSOCK_PREFIX "/" + dst + ".sock", storage_);
+                auto proxy = proxy_type::Create(ctx_, storage_);
                 proxy->StartConnect(GSOCK_PREFIX "/" + dst + ".sock");
                 endpoint2proxy_[dst] = std::move(proxy);
               }
