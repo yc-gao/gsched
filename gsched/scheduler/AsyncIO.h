@@ -70,6 +70,17 @@ template <typename Protocol, typename Inhert> class SchedulerProxy {
     }
   };
 
+  struct FirePacket {
+    enum class FireType { NONE, IDENTITY, ASKRUN, COUNT };
+    FireType type;
+    union {
+      struct {
+        std::size_t identity_size;
+        char identity[64];
+      };
+    };
+  };
+
   AsyncIO<Protocol> asyncio_;
   asio::streambuf rbuf_;
   asio::streambuf wbuf_;
@@ -88,25 +99,20 @@ protected:
   void OnFailure(const asio::error_code &error) { failure_cb_(error); }
   void OnDisconnect() { disconnect_cb_(); }
   bool OnConnect() { return connect_cb_(); }
-  bool OnFire() {
-    auto buf = rbuf_.data();
-    const Packet::Header *header =
-        reinterpret_cast<const Packet::Header *>(buf.data());
-    return fire_cb_((char *)header + sizeof(Packet::Header), header->size);
+  bool OnFire(const Packet *packet) {
+    return fire_cb_(packet->data, packet->header.size);
   }
-  bool OnRequest() {
-    auto buf = rbuf_.data();
-    const Packet::Header *header =
-        reinterpret_cast<const Packet::Header *>(buf.data());
-    return req_cb_((char *)header + sizeof(Packet::Header), header->size);
+  bool OnRequest(const Packet *packet) {
+    return req_cb_(packet->data, packet->header.size);
   }
 
   void DispatchPacket() {
-    auto buf = rbuf_.data();
-    const Packet::Header *header =
-        reinterpret_cast<const Packet::Header *>(buf.data());
+    auto &&buf = rbuf_.data();
+    const Packet *packet = reinterpret_cast<const Packet *>(buf.data());
+    CHECK(buf.size() >= sizeof(*packet) + packet->header.size)
+        << "broken packet";
     bool flag = false;
-    switch (header->type) {
+    switch (packet->header.type) {
     case Packet::PacketType::DISCONNECT:
       OnDisconnect();
       break;
@@ -114,18 +120,17 @@ protected:
       flag = OnConnect();
       break;
     case Packet::PacketType::FIRE:
-      flag = OnFire();
+      flag = OnFire(packet);
       break;
     case Packet::PacketType::REQUEST:
-      flag = OnRequest();
+      flag = OnRequest(packet);
       break;
     default:
-      LOG(ERROR) << "DispatchPacket, unknown packet type: "
-                 << static_cast<int>(header->type);
-      DispatchFailure(asio::error::broken_pipe);
+      LOG(FATAL) << "DispatchPacket, unknown packet type: "
+                 << static_cast<int>(packet->header.type);
       break;
     }
-    rbuf_.consume(sizeof(*header) + header->size);
+    rbuf_.consume(sizeof(*packet) + packet->header.size);
     if (flag) {
       RecvLoop();
     }
@@ -197,56 +202,75 @@ public:
     });
   }
 
-  void OnIdentity(std::function<void(std::string)> cb) {
-    fire_cb_.connect([this, cb = std::move(cb)](const void *buf,
-                                                std::size_t size) {
-      CHECK(size >= sizeof(Packet::FirePacket)) << "recv fire packet, broken";
-      const Packet::FirePacket *packet =
-          reinterpret_cast<const Packet::FirePacket *>(buf);
-      if (packet->type == Packet::FireType::IDENTITY) {
-        cb(std::string(packet->identity, packet->identity_size));
-      }
-      return true;
-    });
-  }
-
-  void OnAskRun(std::function<void()> cb) {
-    req_cb_.connect([this, cb = std::move(cb)](const void *buf,
-                                               std::size_t size) {
-      CHECK(size >= sizeof(Packet::ReqPacket)) << "recv request packet, broken";
-      const Packet::ReqPacket *packet =
-          reinterpret_cast<const Packet::ReqPacket *>(buf);
-      if (packet->type == Packet::ReqType::ASKRUN) {
-        cb();
-      }
-      return true;
-    });
-  }
-
-  template <typename P> void SendPacket(P &&packet) {
+  void SendRaw(const void *data, std::size_t size) {
     auto init_size = wbuf_.size();
-    auto buf = wbuf_.prepare(sizeof(Packet::Header) + sizeof(packet));
 
-    Packet::Header *header = reinterpret_cast<Packet::Header *>(buf.data());
-    header->type = packet.packet_type;
-    header->size = sizeof(packet);
+    auto buf = wbuf_.prepare(size);
+    std::memcpy(buf.data(), data, size);
+    wbuf_.commit(size);
 
-    std::memcpy((char *)buf.data() + sizeof(Packet::Header), &packet,
-                sizeof(packet));
-
-    wbuf_.commit(buf.size());
     if (!init_size) {
       SendLoop();
     }
   }
 
-  void SendDisconnect() { SendPacket(Packet::DisconnectPacket()); }
-  void SendConnect() { SendPacket(Packet::ConnectPacket()); }
-  void SendFire(const Packet::FirePacket &packet) { SendPacket(packet); }
-  void SendRequest(const Packet::ReqPacket &packet) { SendPacket(packet); }
+  void SendDisconnect() {
+    Packet packet{{Packet::PacketType::DISCONNECT, 0}};
+    SendRaw(&packet, sizeof(packet));
+  }
+  void SendConnect() {
+    Packet packet{{Packet::PacketType::CONNECT, 0}};
+    SendRaw(&packet, sizeof(packet));
+  }
+  void SendFire(const void *data, std::size_t size) {
+    Packet packet{{Packet::PacketType::FIRE, size}};
+    SendRaw(&packet, sizeof(packet));
+    SendRaw(data, size);
+  }
+  void SendRequest(const void *data, std::size_t size) {
+    Packet packet{{Packet::PacketType::REQUEST, size}};
+    SendRaw(&packet, sizeof(packet));
+    SendRaw(data, size);
+  }
+
+  void OnIdentity(std::function<void(std::string)> cb) {
+    fire_cb_.connect(
+        [this, cb = std::move(cb)](const void *buf, std::size_t size) {
+          CHECK(size >= sizeof(FirePacket)) << "recv fire packet, broken ";
+          const FirePacket *fire = reinterpret_cast<const FirePacket *>(buf);
+          if (fire->type == FirePacket::FireType::IDENTITY) {
+            cb(std::string(fire->identity, fire->identity_size));
+          }
+          return true;
+        });
+  }
+
+  void OnAskRun(std::function<void()> cb) {
+    fire_cb_.connect(
+        [this, cb = std::move(cb)](const void *buf, std::size_t size) {
+          CHECK(size >= sizeof(FirePacket)) << "recv fire packet, broken ";
+          const FirePacket *fire = reinterpret_cast<const FirePacket *>(buf);
+          if (fire->type == FirePacket::FireType::ASKRUN) {
+            cb();
+          }
+          return true;
+        });
+  }
+
+  void SendIdentity(const std::string &identity) {
+    CHECK(identity.size() <= sizeof(FirePacket::identity))
+        << "identity too long to send";
+    FirePacket fire;
+    fire.type = FirePacket::FireType::IDENTITY;
+    fire.identity_size = identity.size();
+    std::memcpy(fire.identity, identity.data(), identity.size());
+    SendFire(&fire, sizeof(fire));
+  }
 
   void SendAskRun() {
-    this->SendRequest(Packet::ReqPacket{Packet::ReqType::ASKRUN});
+    FirePacket fire;
+    fire.type = FirePacket::FireType::ASKRUN;
+    SendFire(&fire, sizeof(fire));
   }
 };
 

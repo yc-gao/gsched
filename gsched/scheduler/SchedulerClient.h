@@ -38,7 +38,7 @@ public:
           if (error) {
             this->DispatchFailure(error);
           } else {
-            this->SendFire(Packet::FirePacket::create_identity(identity_));
+            this->SendIdentity(identity_);
             this->SendConnect();
             this->RecvLoop();
           }

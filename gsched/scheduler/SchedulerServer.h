@@ -76,7 +76,7 @@ public:
       }
 
       if (error) {
-        LOG(ERROR) << "accept error, msg: " << error.message();
+        LOG(FATAL) << "accept error, msg: " << error.message();
       } else {
         auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
         client->OnConnect([this, client = client.get()]() {
