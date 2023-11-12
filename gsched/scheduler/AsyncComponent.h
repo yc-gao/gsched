@@ -89,15 +89,11 @@ class EndpointProxy
 
   EndpointProxy(asio::io_context &ctx, typename Protocol::socket sock,
                 ChannelStorage &storage)
-      : ctx_(ctx), sock_(std::move(sock)), asyncio_(sock_), storage_(storage) {
-    StartRead();
-  }
-  EndpointProxy(asio::io_context &ctx, typename Protocol::endpoint endpoint,
-                ChannelStorage &storage)
-      : ctx_(ctx), sock_(ctx_), asyncio_(sock_), storage_(storage) {
-    StartConnect(std::move(endpoint));
-  }
+      : ctx_(ctx), sock_(std::move(sock)), asyncio_(sock_), storage_(storage) {}
+  EndpointProxy(asio::io_context &ctx, ChannelStorage &storage)
+      : ctx_(ctx), sock_(ctx_), asyncio_(sock_), storage_(storage) {}
 
+public:
   void StartRead() {
     asyncio_.Recv(
         &rpacket_, sizeof(rpacket_),
@@ -134,7 +130,6 @@ class EndpointProxy
     });
   }
 
-public:
   void SendChannel(const std::string &channel, gsl::span<char> buf) {
     rpacket_.channel_size = channel.size();
     std::memcpy(rpacket_.channel, channel.data(), channel.size());
@@ -193,7 +188,7 @@ public:
           if (error) {
             LOG(ERROR) << "accept error, msg: " << error.message();
           } else {
-            proxy_type::Create(ctx_, std::move(sock), storage_);
+            proxy_type::Create(ctx_, std::move(sock), storage_)->StartRead();
           }
         });
 
@@ -211,8 +206,10 @@ public:
           if (conn.src == comp_->Identity()) {
             for (auto &&dst : conn.dst) {
               if (!endpoint2proxy_.count(dst)) {
-                endpoint2proxy_[dst] = proxy_type::Create(
+                auto proxy = proxy_type::Create(
                     ctx_, GSOCK_PREFIX "/" + dst + ".sock", storage_);
+                proxy->StartConnect(GSOCK_PREFIX "/" + dst + ".sock");
+                endpoint2proxy_[dst] = std::move(proxy);
               }
             }
           }

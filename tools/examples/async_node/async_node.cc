@@ -12,7 +12,7 @@ public:
 
   void do_producer() {
     auto buf = GetBuffer("/num", 4);
-    *reinterpret_cast<int *>(buf.data()) = num_++;
+    *reinterpret_cast<int *>(buf.data()) = num_;
     Send("/num");
     std::cout << "async producer node, send num: " << num_++ << std::endl;
   }
