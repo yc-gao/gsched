@@ -85,7 +85,7 @@ class EndpointProxy
 
   ChannelStorage &storage_;
 
-  ChannelPacket rpacket_;
+  ChannelPacket packet;
 
   EndpointProxy(asio::io_context &ctx, typename Protocol::socket sock,
                 ChannelStorage &storage)
@@ -96,12 +96,12 @@ class EndpointProxy
 public:
   void StartRead() {
     asyncio_.Recv(
-        &rpacket_, sizeof(rpacket_),
+        &packet, sizeof(packet),
         [this, self = this->shared_from_this()]() {
           // 1. parse channel
-          std::string channel(rpacket_.channel, rpacket_.channel_size);
+          std::string channel(packet.channel, packet.channel_size);
           // 2. prepare packet buffer
-          auto &&buf = storage_.back_ref(channel, rpacket_.size);
+          auto &&buf = storage_.back_ref(channel, packet.size);
 
           // 3. read data
           asyncio_.Recv(
@@ -131,11 +131,11 @@ public:
   }
 
   void SendChannel(const std::string &channel, gsl::span<char> buf) {
-    rpacket_.channel_size = channel.size();
-    std::memcpy(rpacket_.channel, channel.data(), channel.size());
-    rpacket_.size = buf.size();
+    packet.channel_size = channel.size();
+    std::memcpy(packet.channel, channel.data(), channel.size());
+    packet.size = buf.size();
     asyncio_.Send(
-        &rpacket_, sizeof(rpacket_),
+        &packet, sizeof(packet),
         [this, channel, buf, self = this->shared_from_this()]() {
           asyncio_.Send(
               buf.data(), buf.size(),
