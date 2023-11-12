@@ -10,14 +10,28 @@ class AsyncNode : public gsched::AsyncComponent {
 public:
   using gsched::AsyncComponent::AsyncComponent;
 
+  void do_producer() {
+    auto buf = GetBuffer("/num", 4);
+    *reinterpret_cast<int *>(buf.data()) = num_++;
+    Send("/num");
+    std::cout << "async producer node, send num: " << num_++ << std::endl;
+  }
+
+  void do_consumer() {
+    auto buf = GetBuffer("/num");
+    if (buf.size() >= sizeof(int)) {
+      int num = *reinterpret_cast<int *>(buf.data());
+      std::cout << "async consumer node, recv num: " << num << std::endl;
+    }
+  }
+
   void RunOnce() override {
+    std::this_thread::sleep_for(std::chrono::seconds(2));
     auto role = Param("role");
     if (role == "producer") {
-      std::cout << "async producer node, num: " << num_++ << std::endl;
-      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      do_producer();
     } else if (role == "consumer") {
-      std::cout << "async consumer node, num: " << num_++ << std::endl;
-      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      do_consumer();
     } else {
       std::cout << "async node, num: " << num_++ << std::endl;
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
