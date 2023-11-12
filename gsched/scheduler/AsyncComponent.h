@@ -144,11 +144,12 @@ public:
               },
               [this,
                self = this->shared_from_this()](const asio::error_code &error) {
-                LOG(ERROR) << "send packet failed, msg: " << error.message();
+                LOG(ERROR) << "send packet body failed, msg: "
+                           << error.message();
               });
         },
         [this, self = this->shared_from_this()](const asio::error_code &error) {
-          LOG(ERROR) << "send packet failed, msg: " << error.message();
+          LOG(ERROR) << "send packet header failed, msg: " << error.message();
         });
   }
 
