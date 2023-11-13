@@ -11,21 +11,21 @@ public:
   using gsched::AsyncComponent::AsyncComponent;
 
   void do_producer() {
-    auto buf = GetBuffer("/num", 4);
-    *reinterpret_cast<int *>(buf.data()) = num_;
-    Commit("/num");
-    std::cout << "producer node, send num: " << num_++ << std::endl;
+    // auto buf = GetBuffer("/num", 4);
+    // *reinterpret_cast<int *>(buf.data()) = num_;
+    // Commit("/num");
+    // std::cout << "producer node, send num: " << num_++ << std::endl;
   }
 
   void do_consumer() {
-    auto buf = GetBuffer("/num");
-    if (buf.size() >= sizeof(int)) {
-      int num = *reinterpret_cast<int *>(buf.data());
-      std::cout << "consumer node, recv num: " << num << std::endl;
-      Consume("/num");
-    } else {
-      std::cout << "consumer node, empty" << std::endl;
-    }
+    // auto buf = GetBuffer("/num");
+    // if (buf.size() >= sizeof(int)) {
+    //   int num = *reinterpret_cast<int *>(buf.data());
+    //   std::cout << "consumer node, recv num: " << num << std::endl;
+    //   Consume("/num");
+    // } else {
+    //   std::cout << "consumer node, empty" << std::endl;
+    // }
   }
 
   void RunOnce() override {
