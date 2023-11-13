@@ -9,6 +9,7 @@
 #include <gsl/span>
 
 #include "AsyncIO.h"
+#include "ChannelStorage.h"
 #include "common.h"
 #include "gsched/AppConfig.h"
 #include "gsched/Component.h"
