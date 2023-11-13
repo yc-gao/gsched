@@ -34,10 +34,12 @@ class EndpointProxy
   typename Protocol::socket sock_;
   AsyncIO<Protocol> asyncio_;
 
+  bool ready_;
   Header header;
 
   EndpointProxy(ChannelStorage &storage, typename Protocol::socket sock)
-      : storage_(storage), sock_(std::move(sock)), asyncio_(sock_) {}
+      : storage_(storage), sock_(std::move(sock)), asyncio_(sock_),
+        ready_(false) {}
 
 public:
   void StartRecv() {
@@ -62,6 +64,17 @@ public:
         });
   }
 
+  void StartConnect(typename Protocol::endpoint endpoint) {
+    sock_.async_connect(endpoint, [this, self = this->shared_from_this()](
+                                      const asio::error_code &error) {
+      if (error) {
+        LOG(ERROR) << "connect error, msg: " << error.message();
+      } else {
+        ready_ = true;
+      }
+    });
+  }
+
   template <typename... Args> static pointer_type Create(Args &&...args) {
     return pointer_type(new self_type(std::forward<Args>(args)...));
   }
@@ -76,7 +89,9 @@ class ComPlugin {
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
   asio::steady_timer timer_;
+
   std::unordered_map<std::string, ConnectionConfig> connections_;
+  std::unordered_map<std::string, std::shared_ptr<proxy_type>> endpoint2proxy_;
 
 public:
   ComPlugin(Component *comp, ChannelStorage &storage, asio::io_context &ctx,
@@ -101,8 +116,37 @@ public:
             proxy->StartRecv();
           }
         });
+
+    timer_.expires_after(std::chrono::seconds(1));
+    timer_.async_wait([this](const asio::error_code &error) {
+      if (error == asio::error::operation_aborted) {
+        return;
+      }
+      if (error) {
+        LOG(ERROR) << "timer error, msg: " << error.message();
+      } else {
+        for (auto &&item : connections_) {
+          auto &&channel_name = item.first;
+          auto &&conn = item.second;
+          if (conn.src == comp_->Identity()) {
+            for (auto &&dst : conn.dst) {
+              if (!endpoint2proxy_.count(dst)) {
+                Protocol::socket sock(ctx_);
+                auto proxy = proxy_type::Create(storage_, std::move(sock));
+                proxy->StartConnect(GSOCK_PREFIX "/" + dst + ".sock");
+                endpoint2proxy_[dst] = std::move(proxy);
+              }
+            }
+          }
+        }
+      }
+    });
   }
-  void Shutdown() {}
+  void Shutdown() {
+    endpoint2proxy_.clear();
+    timer_.cancel();
+    acceptor_.cancel();
+  }
 
   void SendChannel(const std::string &channel_name) {}
 };
