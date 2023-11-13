@@ -53,6 +53,7 @@ public:
               buf.data(), header.body_size,
               [this, &channel, self = this->shared_from_this()]() {
                 channel.flip();
+                StartRecv();
               },
               [this,
                self = this->shared_from_this()](const asio::error_code &error) {
@@ -76,7 +77,23 @@ public:
   }
 
   void SendChannel(const std::string &channel_name) {
-    auto &channel = storage_.buffer(channel_name);
+    if (!sendable_) {
+      LOG(ERROR) << "send channel failed, connect not established";
+      return;
+    }
+
+    header.channel_size = channel_name.size();
+    std::memcpy(header.channel_name, channel_name.data(), channel_name.size());
+    header.body_size = 0;
+
+    asyncio_.Send(
+        &header, sizeof(header),
+        [this, self = this->shared_from_this()]() { sendable_ = true; },
+        [this, self = this->shared_from_this()](const asio::error_code &error) {
+          LOG(ERROR) << "send header failed, msg: " << error.message();
+        });
+
+    sendable_ = false;
   }
 
   template <typename... Args> static pointer_type Create(Args &&...args) {
