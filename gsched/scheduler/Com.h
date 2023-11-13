@@ -23,7 +23,7 @@ class EndpointProxy
     : public std::enable_shared_from_this<EndpointProxy<Protocol>> {
   using self_type = EndpointProxy<Protocol>;
   using pointer_type = std::shared_ptr<self_type>;
-  struct Header {
+  struct ChannelHeader {
     char channel_name[128];
     std::size_t channel_size;
     std::size_t body_size;
@@ -35,7 +35,7 @@ class EndpointProxy
   AsyncIO<Protocol> asyncio_;
 
   bool sendable_;
-  Header header;
+  ChannelHeader header;
 
   EndpointProxy(ChannelStorage &storage, typename Protocol::socket sock)
       : storage_(storage), sock_(std::move(sock)), asyncio_(sock_),
@@ -77,36 +77,27 @@ public:
   }
 
   void SendChannel(const std::string &channel_name) {
-    auto &channel = storage_.buffer(channel_name);
-    auto buf = channel.back();
     if (!sendable_) {
-      channel.back_unref();
       LOG(ERROR) << "send channel failed, connect not established";
       return;
     }
 
     header.channel_size = channel_name.size();
     std::memcpy(header.channel_name, channel_name.data(), channel_name.size());
-    header.body_size = buf.size();
+    header.body_size = sizeof(header);
 
     asyncio_.Send(
         &header, sizeof(header),
-        [this, &channel, buf, self = this->shared_from_this()]() {
+        [this, self = this->shared_from_this()]() {
           asyncio_.Send(
-              buf.data(), buf.size(),
-              [this, &channel, self = this->shared_from_this()]() {
-                channel.back_unref();
-                sendable_ = true;
-              },
-              [this, &channel,
+              &header, sizeof(header),
+              [this, self = this->shared_from_this()]() { sendable_ = true; },
+              [this,
                self = this->shared_from_this()](const asio::error_code &error) {
-                channel.back_unref();
                 LOG(ERROR) << "send body failed, msg: " << error.message();
               });
         },
-        [this, &channel,
-         self = this->shared_from_this()](const asio::error_code &error) {
-          channel.back_unref();
+        [this, self = this->shared_from_this()](const asio::error_code &error) {
           LOG(ERROR) << "send header failed, msg: " << error.message();
         });
 
@@ -192,19 +183,13 @@ public:
       LOG(ERROR) << "send channel failed, no channel to send";
       return;
     }
-    auto &channel = storage_.buffer(channel_name);
-    channel.back_ref();
-    if (!channel.back_unref()) {
-      channel.flip();
-      for (auto &&dst : conn->second.dst) {
-        auto peer = endpoint2proxy_.find(dst);
-        if (peer == endpoint2proxy_.end()) {
-          LOG(ERROR) << "send channel failed, no endpoints to send";
-          continue;
-        }
-        channel.back_ref();
-        peer->second->SendChannel(channel_name);
+    for (auto &&dst : conn->second.dst) {
+      auto peer = endpoint2proxy_.find(dst);
+      if (peer == endpoint2proxy_.end()) {
+        LOG(ERROR) << "send channel failed, no endpoints to send";
+        continue;
       }
+      peer->second->SendChannel(channel_name);
     }
   }
 };
