@@ -18,8 +18,29 @@
 
 namespace gsched {
 
+template <typename Protocol>
+class EndpointProxy
+    : public std::enable_shared_from_this<EndpointProxy<Protocol>> {
+  using self_type = EndpointProxy<Protocol>;
+  using pointer_type = std::shared_ptr<self_type>;
+
+  ChannelStorage &storage_;
+
+  typename Protocol::socket sock_;
+
+  EndpointProxy(ChannelStorage &storage, typename Protocol::socket sock)
+      : storage_(storage), sock_(std::move(sock)) {}
+
+public:
+  void StartRecv() {}
+  template <typename... Args> static pointer_type Create(Args &&...args) {
+    return pointer_type(new self_type(std::forward<Args>(args)...));
+  }
+};
+
 class ComPlugin {
   using Protocol = asio::local::stream_protocol;
+  using proxy_type = EndpointProxy<Protocol>;
 
   Component *comp_;
   ChannelStorage &storage_;
@@ -38,7 +59,20 @@ public:
             CfgFromString<std::unordered_map<std::string, ConnectionConfig>>(
                 conn)) {}
 
-  void Start() {}
+  void Start() {
+    acceptor_.async_accept(
+        [this](const asio::error_code &error, typename Protocol::socket sock) {
+          if (error == asio::error::operation_aborted) {
+            return;
+          }
+          if (error) {
+            LOG(ERROR) << "accept error, msg: " << error.message();
+          } else {
+            auto proxy = proxy_type::Create(storage_, std::move(sock));
+            proxy->StartRecv();
+          }
+        });
+  }
   void Shutdown() {}
 
   void SendChannel(const std::string &channel_name) {}
