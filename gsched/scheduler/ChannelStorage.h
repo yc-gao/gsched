@@ -12,6 +12,8 @@ class ChannelBuffer {
   buffer_type fbuf_;
   buffer_type bbuf_;
 
+  std::size_t bg_count_{0};
+
 public:
   void flip() {
     using std::swap;
@@ -37,6 +39,9 @@ public:
     using std::swap;
     swap(bbuf_, buf);
   }
+
+  std::size_t back_ref() { return ++bg_count_; }
+  std::size_t back_unref() { return --bg_count_; }
 };
 
 class ChannelStorage {

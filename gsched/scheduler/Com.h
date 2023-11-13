@@ -77,19 +77,36 @@ public:
   }
 
   void SendChannel(const std::string &channel_name) {
+    auto &channel = storage_.buffer(channel_name);
+    auto buf = channel.back();
     if (!sendable_) {
+      channel.back_unref();
       LOG(ERROR) << "send channel failed, connect not established";
       return;
     }
 
     header.channel_size = channel_name.size();
     std::memcpy(header.channel_name, channel_name.data(), channel_name.size());
-    header.body_size = 0;
+    header.body_size = buf.size();
 
     asyncio_.Send(
         &header, sizeof(header),
-        [this, self = this->shared_from_this()]() { sendable_ = true; },
-        [this, self = this->shared_from_this()](const asio::error_code &error) {
+        [this, &channel, buf, self = this->shared_from_this()]() {
+          asyncio_.Send(
+              buf.data(), buf.size(),
+              [this, &channel, self = this->shared_from_this()]() {
+                channel.back_unref();
+                sendable_ = true;
+              },
+              [this, &channel,
+               self = this->shared_from_this()](const asio::error_code &error) {
+                channel.back_unref();
+                LOG(ERROR) << "send body failed, msg: " << error.message();
+              });
+        },
+        [this, &channel,
+         self = this->shared_from_this()](const asio::error_code &error) {
+          channel.back_unref();
           LOG(ERROR) << "send header failed, msg: " << error.message();
         });
 
@@ -175,13 +192,18 @@ public:
       LOG(ERROR) << "send channel failed, no channel to send";
       return;
     }
-    for (auto &&dst : conn->second.dst) {
-      auto peer = endpoint2proxy_.find(dst);
-      if (peer == endpoint2proxy_.end()) {
-        LOG(ERROR) << "send channel failed, no endpoints to send";
-        continue;
+    auto &channel = storage_.buffer(channel_name);
+    channel.back_ref();
+    if (!channel.back_unref()) {
+      for (auto &&dst : conn->second.dst) {
+        auto peer = endpoint2proxy_.find(dst);
+        if (peer == endpoint2proxy_.end()) {
+          LOG(ERROR) << "send channel failed, no endpoints to send";
+          continue;
+        }
+        channel.back_ref();
+        peer->second->SendChannel(channel_name);
       }
-      peer->second->SendChannel(channel_name);
     }
   }
 };
