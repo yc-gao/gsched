@@ -68,6 +68,30 @@ public:
         });
   }
 
+  void SendChannel(const std::string &channel_name, ChannelBuffer *channel) {
+    channel->back_ref();
+    packet.channel_size = channel_name.size();
+    std::memcpy(packet.channel, channel_name.data(), channel_name.size());
+    packet.size = channel->back().size();
+    asyncio_.Send(
+        &packet, sizeof(packet),
+        [this, channel, self = this->shared_from_this()]() {
+          asyncio_.Send(
+              channel->back().data(), channel->back().size(),
+              [this, channel, self = this->shared_from_this()]() {
+                channel->back_unref();
+              },
+              [this,
+               self = this->shared_from_this()](const asio::error_code &error) {
+                LOG(ERROR) << "send packet header failed, msg: "
+                           << error.message();
+              });
+        },
+        [this, self = this->shared_from_this()](const asio::error_code &error) {
+          LOG(ERROR) << "send packet header failed, msg: " << error.message();
+        });
+  }
+
   void StartConnect(typename Protocol::endpoint endpoint) {
     sock_.async_connect(endpoint, [endpoint](const asio::error_code &error) {
       if (error) {
@@ -142,7 +166,30 @@ public:
     });
   }
 
-  void SendChannel(const std::string &channel) {}
+  void SendChannel(const std::string &channel_name) {
+    auto channel = storage_.channel(channel_name);
+    if (channel->back_count()) {
+      LOG(ERROR) << "drop packet, no slot to store";
+      return;
+    }
+
+    channel->Flip();
+    auto iter = connections_.find(channel_name);
+    if (iter == connections_.end()) {
+      LOG(ERROR) << "drop packet, no connection for channel " << channel_name;
+      return;
+    }
+    auto &&conn = iter->second;
+    for (auto &&dst : conn.dst) {
+      auto iter = endpoint2proxy_.find(dst);
+      if (iter == endpoint2proxy_.end()) {
+        LOG(ERROR) << "drop packet, no connection for endpoint " << dst;
+        continue;
+      }
+      auto proxy = iter->second;
+      proxy->SendChannel(channel_name, channel);
+    }
+  }
   void Shutdown() {
     endpoint2proxy_.clear();
     timer_.cancel();

@@ -28,6 +28,10 @@ public:
     return std::move(buf);
   }
 
+  std::size_t back_ref() { return ++bg_counter_; }
+  std::size_t back_unref() { return --bg_counter_; }
+  std::size_t back_count() { return bg_counter_; }
+
   gsl::span<char> buffer(std::size_t size = -1) {
     if (size >= 0) {
       front().resize(size);
