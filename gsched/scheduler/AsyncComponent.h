@@ -47,26 +47,7 @@ class EndpointProxy
 public:
   void StartRead() {
     asyncio_.Recv(
-        &packet, sizeof(packet),
-        [this, self = this->shared_from_this()]() {
-          // 1. parse channel
-          std::string channel(packet.channel, packet.channel_size);
-          // 2. prepare packet buffer
-          auto &&buf = storage_.back_ref(channel, packet.size);
-
-          // 3. read data
-          asyncio_.Recv(
-              buf.data(), buf.size(),
-              [this, channel = std::move(channel),
-               self = this->shared_from_this()]() {
-                // 4. commit packet and start next loop
-                storage_.back_unref(channel);
-              },
-              [this,
-               self = this->shared_from_this()](const asio::error_code &error) {
-                LOG(ERROR) << "recv packet failed, msg: " << error.message();
-              });
-        },
+        &packet, sizeof(packet), [this, self = this->shared_from_this()]() {},
         [this, self = this->shared_from_this()](const asio::error_code &error) {
           LOG(ERROR) << "recv packet failed, msg: " << error.message();
         });
@@ -79,29 +60,6 @@ public:
                    << " failed, msg: " << error.message();
       }
     });
-  }
-
-  void SendChannel(const std::string &channel, gsl::span<char> buf) {
-    packet.channel_size = channel.size();
-    std::memcpy(packet.channel, channel.data(), channel.size());
-    packet.size = buf.size();
-    asyncio_.Send(
-        &packet, sizeof(packet),
-        [this, channel, buf, self = this->shared_from_this()]() {
-          asyncio_.Send(
-              buf.data(), buf.size(),
-              [this, channel, self = this->shared_from_this()]() {
-                storage_.back_unref(channel);
-              },
-              [this,
-               self = this->shared_from_this()](const asio::error_code &error) {
-                LOG(ERROR) << "send packet body failed, msg: "
-                           << error.message();
-              });
-        },
-        [this, self = this->shared_from_this()](const asio::error_code &error) {
-          LOG(ERROR) << "send packet header failed, msg: " << error.message();
-        });
   }
 
   template <typename... Args> static pointer_type Create(Args &&...args) {
@@ -169,27 +127,7 @@ public:
     });
   }
 
-  void SendChannel(const std::string &channel) {
-    storage_.back_ref(channel);
-    if (storage_.back_unref(channel)) {
-      auto &&conn = connections_[channel];
-      if (conn.src != comp_->Identity()) {
-        LOG(ERROR) << "send failed, " << comp_->Identity()
-                   << " not the src for channel " << channel;
-        return;
-      }
-      for (auto &&dst : conn.dst) {
-        auto iter = endpoint2proxy_.find(dst);
-        if (iter == endpoint2proxy_.end()) {
-          LOG(ERROR) << "send failed, dst " << dst << " not connected";
-          continue;
-        }
-        iter->second->SendChannel(channel, storage_.back_ref(channel));
-      }
-    } else {
-      LOG(ERROR) << "drop packet in channel: " << channel;
-    }
-  }
+  void SendChannel(const std::string &channel) {}
   void Shutdown() {
     endpoint2proxy_.clear();
     timer_.cancel();
@@ -206,10 +144,12 @@ public:
   using Component::Component;
 
   auto GetBuffer(const std::string &channel, std::size_t size = 0) {
-    return storage_.front(channel, size);
+    return storage_.channel(channel)->buffer(size);
   }
   void Commit(const std::string &channel) { com_->SendChannel(channel); }
-  void Consume(const std::string &channel) { storage_.clear(channel); }
+  void Consume(const std::string &channel) {
+    storage_.channel(channel)->buffer(0);
+  }
 
   void AsyncComInit(void *ctx, const std::string &connections) override {
     com_ = std::make_unique<ComPlugin>(

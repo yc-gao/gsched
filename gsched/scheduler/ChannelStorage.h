@@ -15,31 +15,24 @@ class ChannelBuffer {
 public:
   void Flip() { std::swap(fg_, bg_); }
 
-  void clear() { fg_.clear(); }
-
-  gsl::span<char> front(std::size_t size = 0) {
-    if (size) {
-      fg_.resize(size);
-    }
-    return fg_;
+  auto &&front() { return fg_; }
+  std::vector<char> front(std::vector<char> buf) {
+    using std::swap;
+    swap(fg_, buf);
+    return std::move(buf);
   }
-  gsl::span<char> back(std::size_t size = 0) {
-    if (size) {
-      bg_.resize(size);
-    }
-    return bg_;
+  auto &&back() { return bg_; }
+  std::vector<char> back(std::vector<char> buf) {
+    using std::swap;
+    swap(bg_, buf);
+    return std::move(buf);
   }
 
-  gsl::span<char> back_ref(std::size_t size = 0) {
-    ++bg_counter_;
-    return back(size);
-  }
-  bool back_unref() {
-    if (!--bg_counter_) {
-      Flip();
-      return true;
+  gsl::span<char> buffer(std::size_t size = -1) {
+    if (size >= 0) {
+      front().resize(size);
     }
-    return false;
+    return front();
   }
 };
 
@@ -47,17 +40,8 @@ class ChannelStorage {
   std::unordered_map<std::string, ChannelBuffer> channel2buffer_;
 
 public:
-  auto clear(const std::string &channel) {
-    return channel2buffer_[channel].clear();
-  }
-  auto front(const std::string &channel, std::size_t size = 0) {
-    return channel2buffer_[channel].front(size);
-  }
-  auto back_ref(const std::string &channel, std::size_t size = 0) {
-    return channel2buffer_[channel].back_ref(size);
-  }
-  auto back_unref(const std::string &channel) {
-    return channel2buffer_[channel].back_unref();
+  ChannelBuffer *channel(const std::string &channel) {
+    return &channel2buffer_[channel];
   }
 };
 
