@@ -23,16 +23,45 @@ class EndpointProxy
     : public std::enable_shared_from_this<EndpointProxy<Protocol>> {
   using self_type = EndpointProxy<Protocol>;
   using pointer_type = std::shared_ptr<self_type>;
+  struct Header {
+    char channel_name[128];
+    std::size_t channel_size;
+    std::size_t body_size;
+  };
 
   ChannelStorage &storage_;
 
   typename Protocol::socket sock_;
+  AsyncIO<Protocol> asyncio_;
+
+  Header header;
 
   EndpointProxy(ChannelStorage &storage, typename Protocol::socket sock)
-      : storage_(storage), sock_(std::move(sock)) {}
+      : storage_(storage), sock_(std::move(sock)), asyncio_(sock_) {}
 
 public:
-  void StartRecv() {}
+  void StartRecv() {
+    asyncio_.Recv(
+        &header, sizeof(header),
+        [this, self = this->shared_from_this()]() {
+          std::string channel_name(header.channel_name, header.channel_size);
+          auto &channel = storage_.buffer(channel_name);
+          auto buf = channel.back(header.body_size);
+          asyncio_.Recv(
+              buf.data(), header.body_size,
+              [this, &channel, self = this->shared_from_this()]() {
+                channel.flip();
+              },
+              [this,
+               self = this->shared_from_this()](const asio::error_code &error) {
+                LOG(ERROR) << "recv body error, msg: " << error.message();
+              });
+        },
+        [this, self = this->shared_from_this()](const asio::error_code &error) {
+          LOG(ERROR) << "recv header error, msg: " << error.message();
+        });
+  }
+
   template <typename... Args> static pointer_type Create(Args &&...args) {
     return pointer_type(new self_type(std::forward<Args>(args)...));
   }
