@@ -13,7 +13,7 @@ class ChannelBuffer {
   buffer_type bbuf_;
 
 public:
-  void Flip() {
+  void flip() {
     using std::swap;
     swap(fbuf_, bbuf_);
   }

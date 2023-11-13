@@ -50,6 +50,20 @@ public:
   }
   void Start() override { com_->Start(); }
   void Shutdown() override { com_->Shutdown(); }
+
+  auto GetBuffer(const std::string &channel) {
+    return storage_.buffer(channel).front();
+  }
+  auto GetBuffer(const std::string &channel, std::size_t size) {
+    return storage_.buffer(channel).front(size);
+  }
+  void Commit(const std::string &channel) {}
+  void Consume(const std::string &channel_name) {
+    std::vector<char> tmp;
+    auto &&channel = storage_.buffer(channel_name);
+    channel.front(tmp);
+    channel.flip();
+  }
 };
 
 } // namespace gsched
