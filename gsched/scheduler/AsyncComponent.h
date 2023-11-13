@@ -37,6 +37,7 @@ class EndpointProxy
   ChannelStorage &storage_;
 
   ChannelPacket packet;
+  std::vector<char> rbuf_;
 
   EndpointProxy(asio::io_context &ctx, typename Protocol::socket sock,
                 ChannelStorage &storage)
@@ -47,9 +48,23 @@ class EndpointProxy
 public:
   void StartRead() {
     asyncio_.Recv(
-        &packet, sizeof(packet), [this, self = this->shared_from_this()]() {},
+        &packet, sizeof(packet),
+        [this, self = this->shared_from_this()]() {
+          rbuf_.resize(packet.size);
+          asyncio_.Recv(
+              rbuf_.data(), rbuf_.size(),
+              [this, self = this->shared_from_this()]() {
+                std::string channel(packet.channel, packet.channel_size);
+                storage_.channel(std::move(channel))->front().swap(rbuf_);
+              },
+              [this,
+               self = this->shared_from_this()](const asio::error_code &error) {
+                LOG(ERROR) << "recv packet body failed, msg: "
+                           << error.message();
+              });
+        },
         [this, self = this->shared_from_this()](const asio::error_code &error) {
-          LOG(ERROR) << "recv packet failed, msg: " << error.message();
+          LOG(ERROR) << "recv packet header failed, msg: " << error.message();
         });
   }
 
