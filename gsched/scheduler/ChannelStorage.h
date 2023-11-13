@@ -13,6 +13,11 @@ class ChannelBuffer {
   buffer_type bbuf_;
 
 public:
+  void Flip() {
+    using std::swap;
+    swap(fbuf_, bbuf_);
+  }
+
   gsl::span<char> front() { return fbuf_; }
   gsl::span<char> front(std::size_t size) {
     fbuf_.resize(size);
