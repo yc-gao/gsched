@@ -11,14 +11,16 @@ public:
   using gsched::AsyncComponent::AsyncComponent;
 
   void do_producer() {
-    auto buf = GetBuffer("/num", 4);
-    *reinterpret_cast<int *>(buf.data()) = num_;
-    Commit("/num");
+    auto buf = Prepare("/num", 4);
+    if (!buf.empty()) {
+      *reinterpret_cast<int *>(buf.data()) = num_;
+      Commit("/num");
+    }
     std::cout << "producer node, send num: " << num_++ << std::endl;
   }
 
   void do_consumer() {
-    auto buf = GetBuffer("/num");
+    auto buf = Fetch("/num");
     if (buf.size() >= sizeof(int)) {
       int num = *reinterpret_cast<int *>(buf.data());
       std::cout << "consumer node, recv packet, size: " << buf.size()
