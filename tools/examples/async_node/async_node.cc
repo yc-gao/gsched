@@ -14,15 +14,17 @@ public:
     auto buf = GetBuffer("/num", 4);
     *reinterpret_cast<int *>(buf.data()) = num_;
     Commit("/num");
-    std::cout << "async producer node, send num: " << num_++ << std::endl;
+    std::cout << "producer node, send num: " << num_++ << std::endl;
   }
 
   void do_consumer() {
     auto buf = GetBuffer("/num");
     if (buf.size() >= sizeof(int)) {
       int num = *reinterpret_cast<int *>(buf.data());
-      std::cout << "async consumer node, recv num: " << num << std::endl;
+      std::cout << "consumer node, recv num: " << num << std::endl;
       Consume("/num");
+    } else {
+      std::cout << "consumer node, empty" << std::endl;
     }
   }
 
