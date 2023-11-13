@@ -20,12 +20,14 @@ namespace gsched {
 
 class ComPlugin {
   Component *comp_;
+  ChannelStorage &storage_;
   asio::io_context &ctx_;
   std::unordered_map<std::string, ConnectionConfig> connections_;
 
 public:
-  ComPlugin(Component *comp, asio::io_context &ctx, const std::string &conn)
-      : comp_(comp), ctx_(ctx),
+  ComPlugin(Component *comp, ChannelStorage &storage, asio::io_context &ctx,
+            const std::string &conn)
+      : comp_(comp), storage_(storage), ctx_(ctx),
         connections_(
             CfgFromString<std::unordered_map<std::string, ConnectionConfig>>(
                 conn)) {}
@@ -35,6 +37,7 @@ public:
 };
 
 class AsyncComponent : public Component {
+  ChannelStorage storage_;
   std::unique_ptr<ComPlugin> com_;
 
 public:
@@ -42,7 +45,8 @@ public:
 
   void AsyncComInit(void *ctx, const std::string &connections) override {
     com_ = std::make_unique<ComPlugin>(
-        this, *reinterpret_cast<asio::io_context *>(ctx), connections);
+        this, storage_, *reinterpret_cast<asio::io_context *>(ctx),
+        connections);
   }
   void Start() override { com_->Start(); }
   void Shutdown() override { com_->Shutdown(); }
