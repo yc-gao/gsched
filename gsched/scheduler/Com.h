@@ -34,12 +34,12 @@ class EndpointProxy
   typename Protocol::socket sock_;
   AsyncIO<Protocol> asyncio_;
 
-  bool ready_;
+  bool sendable_;
   Header header;
 
   EndpointProxy(ChannelStorage &storage, typename Protocol::socket sock)
       : storage_(storage), sock_(std::move(sock)), asyncio_(sock_),
-        ready_(false) {}
+        sendable_(false) {}
 
 public:
   void StartRecv() {
@@ -70,9 +70,13 @@ public:
       if (error) {
         LOG(ERROR) << "connect error, msg: " << error.message();
       } else {
-        ready_ = true;
+        sendable_ = true;
       }
     });
+  }
+
+  void SendChannel(const std::string &channel_name) {
+    auto &channel = storage_.buffer(channel_name);
   }
 
   template <typename... Args> static pointer_type Create(Args &&...args) {
@@ -148,7 +152,21 @@ public:
     acceptor_.cancel();
   }
 
-  void SendChannel(const std::string &channel_name) {}
+  void SendChannel(const std::string &channel_name) {
+    auto conn = connections_.find(channel_name);
+    if (conn == connections_.end()) {
+      LOG(ERROR) << "send channel failed, no channel to send";
+      return;
+    }
+    for (auto &&dst : conn->second.dst) {
+      auto peer = endpoint2proxy_.find(dst);
+      if (peer == endpoint2proxy_.end()) {
+        LOG(ERROR) << "send channel failed, no endpoints to send";
+        continue;
+      }
+      peer->second->SendChannel(channel_name);
+    }
+  }
 };
 
 } // namespace gsched
