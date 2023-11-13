@@ -30,7 +30,6 @@ public:
   }
 
   void RunOnce() override {
-    std::this_thread::sleep_for(std::chrono::seconds(1));
     auto role = Param("role");
     if (role == "producer") {
       do_producer();
@@ -38,8 +37,8 @@ public:
       do_consumer();
     } else {
       std::cout << "async node, num: " << num_++ << std::endl;
-      std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
 };
 
