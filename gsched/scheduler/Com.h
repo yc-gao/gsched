@@ -195,6 +195,7 @@ public:
     auto &channel = storage_.buffer(channel_name);
     channel.back_ref();
     if (!channel.back_unref()) {
+      channel.flip();
       for (auto &&dst : conn->second.dst) {
         auto peer = endpoint2proxy_.find(dst);
         if (peer == endpoint2proxy_.end()) {
