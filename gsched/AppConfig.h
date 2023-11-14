@@ -1,0 +1,83 @@
+#pragma once
+#include <algorithm>
+#include <fstream>
+#include <set>
+#include <string>
+
+#include <nlohmann/json.hpp>
+
+namespace gsched {
+
+template <typename C> struct Config {
+  static C FromString(const std::string &str) {
+    return nlohmann::json::parse(str);
+  }
+  static C FromFile(const std::string &fname) {
+    std::ifstream fs(fname);
+    return nlohmann::json::parse(fs);
+  }
+  template <typename... Args> std::string Dump(Args &&...args) const {
+    nlohmann::json j = *static_cast<const C *>(this);
+    return j.dump(std::forward<Args>(args)...);
+  }
+};
+
+struct NodeConfig : public Config<NodeConfig> {
+  struct Entry : public Config<Entry> {
+    std::string library;
+    std::map<std::string, std::string> parameters;
+  };
+  std::map<std::string, Entry> nodes;
+
+  friend void to_json(nlohmann::json &j, const Entry &entry) {
+    j = nlohmann::json{{"library", entry.library},
+                       {"parameters", entry.parameters}};
+  }
+  friend void from_json(const nlohmann::json &j, Entry &entry) {
+    j.at("library").get_to(entry.library);
+    j.at("parameters").get_to(entry.parameters);
+  }
+};
+inline void to_json(nlohmann::json &j, const NodeConfig &cfg) { j = cfg.nodes; }
+inline void from_json(const nlohmann::json &j, NodeConfig &cfg) {
+  j.get_to(cfg.nodes);
+}
+
+struct ConnConfig : public Config<ConnConfig> {
+  struct Entry {
+    std::string src;
+    std::set<std::string> dst;
+  };
+  std::map<std::string, Entry> conns;
+
+  friend void to_json(nlohmann::json &j, const Entry &entry) {
+    j = nlohmann::json{{"src", entry.src}, {"dst", entry.dst}};
+  }
+  friend void from_json(const nlohmann::json &j, Entry &entry) {
+    j.at("src").get_to(entry.src);
+    j.at("dst").get_to(entry.dst);
+  }
+};
+inline void to_json(nlohmann::json &j, const ConnConfig &cfg) { j = cfg.conns; }
+inline void from_json(const nlohmann::json &j, ConnConfig &cfg) {
+  j.get_to(cfg.conns);
+}
+
+struct AppConfig : public Config<AppConfig> {
+  std::string name;
+  NodeConfig node_cfg;
+  ConnConfig conn_cfg;
+};
+
+inline void to_json(nlohmann::json &j, const AppConfig &cfg) {
+  j = nlohmann::json{{"name", cfg.name},
+                     {"nodes", cfg.node_cfg.nodes},
+                     {"connections", cfg.conn_cfg.conns}};
+}
+inline void from_json(const nlohmann::json &j, AppConfig &cfg) {
+  j.at("name").get_to(cfg.name);
+  j.at("nodes").get_to(cfg.node_cfg.nodes);
+  j.at("connections").get_to(cfg.conn_cfg.conns);
+}
+
+} // namespace gsched

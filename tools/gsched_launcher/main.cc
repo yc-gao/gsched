@@ -3,11 +3,15 @@
 
 #include "gsched/gsched.h"
 
+DEFINE_string(cfg, "app.json", "app config path");
+
 int main(int argc, char *argv[]) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
   gsched::Init(argc, argv);
 
   asio::io_context ctx;
+
+  gsched::AppConfig cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
 
   asio::signal_set signals(ctx, SIGINT, SIGTERM);
   signals.async_wait([&](const asio::error_code &error, int sig) {
