@@ -17,27 +17,57 @@ class SchedulerProxy
     PacketType type;
   };
 
+  struct andop {
+    using result_type = bool;
+    template <typename InputIterator>
+    bool operator()(InputIterator first, InputIterator last) const {
+      if (first == last) {
+        return true;
+      }
+      bool ret = *first++;
+      while (first != last) {
+        ret = ret && *first;
+        ++first;
+      }
+      return ret;
+    }
+  };
+
   typename Protocol::socket sock_;
 
   asio::streambuf rbuf_;
   asio::streambuf wbuf_;
 
   boost::signals2::signal<void(const asio::error_code &)> failure_cb_;
+  boost::signals2::signal<bool(const void *, std::size_t), andop> connect_cb_;
+  boost::signals2::signal<void()> disconnect_cb_;
 
   SchedulerProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
 
 public:
   void DispatchPacket() {
+    bool flag = false;
     auto buf = rbuf_.data();
     const Packet *packet = reinterpret_cast<const Packet *>(buf.data());
+
     switch (packet->type) {
     case Packet::PacketType::CONNECT:
+      flag = connect_cb_(buf.data(), sizeof(Packet));
       break;
     case Packet::PacketType::DISCONNECT:
+      disconnect_cb_();
       break;
     default:
+      LOG(ERROR)
+          << "SchedulerProxy DispatchPacket failed, unknown packet type: "
+          << static_cast<int>(packet->type);
       failure_cb_(asio::error::fault);
       break;
+    }
+
+    rbuf_.consume(sizeof(Packet));
+    if (flag) {
+      StartRecv();
     }
   }
 
@@ -48,6 +78,8 @@ public:
         [this, self = this->shared_from_this()](const asio::error_code &error,
                                                 std::size_t bytes_transferred) {
           if (error) {
+            LOG(ERROR) << "SchedulerProxy Send failed, msg: "
+                       << error.message();
             failure_cb_(error);
           } else {
             wbuf_.consume(bytes_transferred);
@@ -66,6 +98,8 @@ public:
           [this, self = this->shared_from_this()](
               const asio::error_code &error, std::size_t bytes_transferred) {
             if (error) {
+              LOG(ERROR) << "SchedulerProxy Recv failed, msg: "
+                         << error.message();
               failure_cb_(error);
             } else {
               DispatchPacket();
