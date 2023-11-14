@@ -146,7 +146,7 @@ public:
     std::memcpy(buf.data(), addr, size);
     wbuf_.commit(size);
 
-    if (wbuf_.size() > size) {
+    if (wbuf_.size() <= size) {
       StartSend();
     }
   }
