@@ -20,7 +20,6 @@ int main(int argc, char *argv[]) {
     if (error) {
       LOG(ERROR) << "wait signal failed, msg: " << error.message();
     } else {
-      // TODO: deal with signal
       LOG(INFO) << "recv signal " << sig << ", prepare to shutdown...";
       server.Shutdown();
     }

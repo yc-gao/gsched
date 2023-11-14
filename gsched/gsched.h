@@ -4,6 +4,7 @@
 #include "AppConfig.h"
 
 #include "SchedulerServer.h"
+#include "SchedulerClient.h"
 
 namespace gsched {
 
