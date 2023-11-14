@@ -15,6 +15,10 @@ class SchedulerProxy
   SchedulerProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
 
 public:
+  void StartRecv() {}
+  template <typename F> void OnConnect(F &&cb) {}
+  template <typename F> void OnDisconnect(F &&cb) {}
+
   template <typename... Args> static pointer_type Create(Args &&...args) {
     return pointer_type(new self_type(std::forward<Args>(args)...));
   }

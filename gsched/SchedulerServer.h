@@ -8,6 +8,8 @@ namespace gsched {
 
 class SchedulerServer {
   using Protocol = asio::local::stream_protocol;
+  using proxy_type = SchedulerProxy<Protocol>;
+
   AppConfig cfg_;
 
   asio::io_context &ctx_;
@@ -19,8 +21,16 @@ public:
     Start();
   }
 
+  void HandleConnect(proxy_type *proxy) {}
+  void HandleDisconnect(proxy_type *proxy) {}
+
   void HandleClient(typename Protocol::socket peer) {
-    auto client = SchedulerProxy<Protocol>::Create(std::move(peer));
+    auto client = proxy_type::Create(std::move(peer));
+    client->OnConnect(
+        [this, client = client.get()]() { HandleConnect(client); });
+    client->OnDisconnect(
+        [this, client = client.get()]() { HandleDisconnect(client); });
+    client->StartRecv();
   }
 
   void Start() {
