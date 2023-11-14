@@ -29,9 +29,13 @@ public:
   bool HandleConnect(proxy_type *proxy) {
     proxy->OnAskRun([this, proxy]() { return HandleAskRun(proxy); });
     proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
+    proxy->SendAskRun();
     return true;
   }
-  bool HandleAskRun(proxy_type *proxy) { return true; }
+  bool HandleAskRun(proxy_type *proxy) {
+    proxy->SendAskRun();
+    return true;
+  }
   void HandleDisconnect(proxy_type *proxy) {}
 
   void Start() {
