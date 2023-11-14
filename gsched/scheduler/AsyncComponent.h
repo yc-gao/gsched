@@ -1,6 +1,6 @@
 #pragma once
 #include "ChannelStorage.h"
-#include "Com.h"
+#include "ComPlugin.h"
 
 namespace gsched {
 
