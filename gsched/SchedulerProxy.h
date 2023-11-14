@@ -28,6 +28,15 @@ public:
   void DispatchPacket() {
     auto buf = rbuf_.data();
     const Packet *packet = reinterpret_cast<const Packet *>(buf.data());
+    switch (packet->type) {
+    case Packet::PacketType::CONNECT:
+      break;
+    case Packet::PacketType::DISCONNECT:
+      break;
+    default:
+      OnFailure(asio::error::fault);
+      break;
+    }
   }
 
   void StartSend() {
