@@ -70,11 +70,12 @@ class SchedulerClient {
 
 public:
   SchedulerClient(const std::string &scheduler, const std::string &identity,
-                  const std::string &params, const std::string &connections)
+                  const gsched::NodeConfig::Entry &cfg,
+                  const gsched::ConnConfig &conn_cfg)
       : scheduler_(scheduler), identity_(identity),
-        comp_(ComponentRegistry::Instance().GetComponent(identity_, params)) {
+        comp_(ComponentRegistry::Instance().GetComponent(identity_, cfg)) {
     CHECK(comp_) << "undefined component: " << identity_;
-    comp_->AsyncComInit(&ctx_, connections);
+    comp_->AsyncComInit(&ctx_, conn_cfg);
   }
 
   void Start() {

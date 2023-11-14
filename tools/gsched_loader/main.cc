@@ -6,20 +6,25 @@
 #include <gsched/gsched.h>
 
 DEFINE_string(identity, "", "identity to run");
-DEFINE_string(library, "", "name to run");
 DEFINE_string(scheduler, "", "name to run");
-DEFINE_string(params, "", "params in json");
-DEFINE_string(connections, "", "params in json");
+DEFINE_string(cfg, "", "params in json");
+DEFINE_string(conns, "", "params in json");
 
 int main(int argc, char *argv[]) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
   gsched::Init(argc, argv);
 
-  CHECK(gsched::ComponentRegistry::Instance().LoadModule(FLAGS_library))
-      << "load module \"" << FLAGS_library << "\" failed";
+  gsched::NodeConfig::Entry cfg =
+      gsched::NodeConfig::Entry::FromString(FLAGS_cfg);
+  gsched::ConnConfig conn_cfg = gsched::ConnConfig::FromString(FLAGS_conns);
+  LOG(INFO) << "node config: " << std::endl << cfg.Dump(2) << std::endl;
+  LOG(INFO) << "conn config: " << std::endl << conn_cfg.Dump(2) << std::endl;
 
-  gsched::SchedulerClient client(FLAGS_scheduler, FLAGS_identity, FLAGS_params,
-                                 FLAGS_connections);
+  CHECK(gsched::ComponentRegistry::Instance().LoadModule(cfg.library))
+      << "load module \"" << cfg.library << "\" failed";
+
+  gsched::SchedulerClient client(FLAGS_scheduler, FLAGS_identity, cfg,
+                                 conn_cfg);
   gsched::Signal(SIGINT, [&](int sig) { client.Shutdown(); });
   client.Run();
   return 0;

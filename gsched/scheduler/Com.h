@@ -26,18 +26,15 @@ class ComPlugin {
   Protocol::acceptor acceptor_;
   asio::steady_timer timer_;
 
-  ChannelStorage &storage_;
-  std::unordered_map<std::string, ConnectionConfig> connections_;
+  gsched::ConnConfig conn_cfg_;
+
+  ChannelStorage storage_;
 
 public:
-  ComPlugin(Component *comp, asio::io_context &ctx, ChannelStorage &storage,
-            const std::string &conn)
+  ComPlugin(Component *comp, asio::io_context &ctx, gsched::ConnConfig conn_cfg)
       : comp_(comp), ctx_(ctx),
         acceptor_(ctx_, GSOCK_PREFIX "/" + comp_->Identity() + ".sock"),
-        timer_(ctx_), storage_(storage),
-        connections_(
-            CfgFromString<std::unordered_map<std::string, ConnectionConfig>>(
-                conn)) {}
+        timer_(ctx_), conn_cfg_(std::move(conn_cfg)) {}
 
   void Start() {}
   void Shutdown() {}

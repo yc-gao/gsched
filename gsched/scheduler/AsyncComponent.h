@@ -5,16 +5,14 @@
 namespace gsched {
 
 class AsyncComponent : public Component {
-  ChannelStorage storage_;
   std::unique_ptr<ComPlugin> com_;
 
 public:
   using Component::Component;
 
-  void AsyncComInit(void *ctx, const std::string &connections) override {
+  void AsyncComInit(void *ctx, const gsched::ConnConfig &conn_cfg) override {
     com_ = std::make_unique<ComPlugin>(
-        this, *reinterpret_cast<asio::io_context *>(ctx), storage_,
-        connections);
+        this, *reinterpret_cast<asio::io_context *>(ctx), conn_cfg);
   }
   void Start() override { com_->Start(); }
   void Shutdown() override { com_->Shutdown(); }

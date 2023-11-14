@@ -126,27 +126,25 @@ public:
     Start();
 
     std::vector<Process> sub_processes;
-    std::transform(app_cfg_.nodes.begin(), app_cfg_.nodes.end(),
-                   std::back_inserter(sub_processes), [this](auto &&node) {
-                     // TODO: optim later
-                     std::vector<std::string> args{
-                         "gsched_loader",
-                         "--identity",
-                         node.first,
-                         "--library",
-                         node.second.library,
-                         "--scheduler",
-                         GSOCK_PREFIX "/scheduler.sock",
-                         "--params",
-                         DumpConfig(node.second.parameters),
-                         "--connections",
-                         DumpConfig(app_cfg_.connections)};
-                     LOG(INFO) << "create process using: ";
-                     for (auto &&item : args) {
-                       LOG(INFO) << "        " << item;
-                     }
-                     return Process::Create(args[0], args);
-                   });
+    std::transform(
+        app_cfg_.node_cfg.nodes.begin(), app_cfg_.node_cfg.nodes.end(),
+        std::back_inserter(sub_processes), [this](auto &&node) {
+          // TODO: optim later
+          std::vector<std::string> args{"gsched_loader",
+                                        "--identity",
+                                        node.first,
+                                        "--scheduler",
+                                        GSOCK_PREFIX "/scheduler.sock",
+                                        "--cfg",
+                                        node.second.Dump(),
+                                        "--conns",
+                                        app_cfg_.conn_cfg.Dump()};
+          LOG(INFO) << "create process using: ";
+          for (auto &&item : args) {
+            LOG(INFO) << "        " << item;
+          }
+          return Process::Create(args[0], args);
+        });
     ctx_.run();
   }
 };
