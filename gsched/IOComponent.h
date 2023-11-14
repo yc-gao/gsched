@@ -8,7 +8,7 @@ namespace gsched {
 
 class AsyncComPlugin {
 public:
-  AsyncComPlugin(asio::io_context &, std::string identity,
+  AsyncComPlugin(asio::io_context &ctx, std::string identity,
                  NodeConfig::Entry node_cfg, ConnConfig conn_cfg) {}
   void Start() {}
   void Shutdown() {}
