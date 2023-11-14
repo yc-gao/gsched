@@ -3,11 +3,19 @@
 
 #include "gsched/gsched.h"
 
+DEFINE_string(identity, "hello", "identity of component");
+DEFINE_string(server, "", "server addr");
+DEFINE_string(cfg, "", "node config");
+
 int main(int argc, char *argv[]) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
   gsched::Init(argc, argv);
 
   asio::io_context ctx;
+
+  gsched::NodeConfig::Entry cfg =
+      gsched::NodeConfig::Entry::FromString(FLAGS_cfg);
+  LOG(INFO) << "node config: " << std::endl << cfg.Dump(2) << std::endl;
 
   asio::signal_set signals(ctx, SIGINT, SIGTERM);
   signals.async_wait([&](const asio::error_code &error, int sig) {
@@ -22,4 +30,3 @@ int main(int argc, char *argv[]) {
   ctx.run();
   return 0;
 }
-
