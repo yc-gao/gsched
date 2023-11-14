@@ -108,8 +108,12 @@ public:
     }
   }
 
-  template <typename F> void OnConnect(F &&cb) {}
-  template <typename F> void OnDisconnect(F &&cb) {}
+  template <typename F> void OnConnect(F &&cb) {
+    connect_cb_.connect(std::forward<F>(cb));
+  }
+  template <typename F> void OnDisconnect(F &&cb) {
+    disconnect_cb_.connect(std::forward<F>(cb));
+  }
 
   void SendRaw(const void *addr, std::size_t size) {
     auto buf = wbuf_.prepare(size);
