@@ -54,45 +54,19 @@ public:
 class SchedulerServer {
   using Protocol = asio::local::stream_protocol;
 
+  AppConfig app_cfg_;
+  Scheduler scheduler_;
+
   asio::io_context ctx_;
   Protocol::acceptor acceptor_;
-
-  const AppConfig &app_cfg_;
-  Scheduler scheduler_;
 
   std::unordered_map<std::string, std::weak_ptr<ClientProxy<Protocol>>>
       clients_;
 
 public:
-  SchedulerServer(const AppConfig &cfg)
-      : acceptor_(ctx_, GSOCK_PREFIX "/scheduler.sock"), app_cfg_(cfg),
-        scheduler_(app_cfg_) {}
-
-  void Start() {
-    acceptor_.async_accept(ctx_, [this](const asio::error_code &error,
-                                        typename Protocol::socket peer) {
-      if (error == asio::error::operation_aborted) {
-        return;
-      }
-
-      if (error) {
-        LOG(FATAL) << "accept error, msg: " << error.message();
-      } else {
-        auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
-        client->OnConnect([this, client = client.get()]() {
-          HandleConnect(std::move(client));
-        });
-        client->OnAskRun([this, client = client.get()]() {
-          HandleAskRun(std::move(client));
-        });
-        client->OnDisconnect([this, client = client.get()]() {
-          HandleDisconnect(std::move(client));
-        });
-        client->Start();
-      }
-      Start();
-    });
-  }
+  SchedulerServer(AppConfig cfg)
+      : app_cfg_(std::move(cfg)), scheduler_(app_cfg_),
+        acceptor_(ctx_, GSOCK_PREFIX "/scheduler.sock") {}
 
   void HandleDisconnect(ClientProxy<Protocol> *client) {
     LOG(INFO) << "node " << client->GetIdentity() << " disconnected";
@@ -120,11 +94,33 @@ public:
     }
   }
 
-  void Shutdown() { acceptor_.cancel(); }
+  void StartServer() {
+    acceptor_.async_accept(ctx_, [this](const asio::error_code &error,
+                                        typename Protocol::socket peer) {
+      if (error == asio::error::operation_aborted) {
+        return;
+      }
 
-  void Run() {
-    Start();
+      if (error) {
+        LOG(FATAL) << "accept error, msg: " << error.message();
+      } else {
+        auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
+        client->OnConnect([this, client = client.get()]() {
+          HandleConnect(std::move(client));
+        });
+        client->OnAskRun([this, client = client.get()]() {
+          HandleAskRun(std::move(client));
+        });
+        client->OnDisconnect([this, client = client.get()]() {
+          HandleDisconnect(std::move(client));
+        });
+        client->Start();
+      }
+      StartServer();
+    });
+  }
 
+  auto StartClients() {
     std::vector<Process> sub_processes;
     std::transform(
         app_cfg_.node_cfg.nodes.begin(), app_cfg_.node_cfg.nodes.end(),
@@ -145,6 +141,15 @@ public:
           }
           return Process::Create(args[0], args);
         });
+    return sub_processes;
+  }
+
+  void Shutdown() { acceptor_.cancel(); }
+
+  void Run() {
+    StartServer();
+    auto clients = StartClients();
+
     ctx_.run();
   }
 };

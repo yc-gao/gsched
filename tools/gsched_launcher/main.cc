@@ -15,7 +15,7 @@ int main(int argc, char *argv[]) {
   gsched::AppConfig cfg = gsched::AppConfig::FromFile(FLAGS_app);
   LOG(INFO) << "config: " << std::endl << cfg.Dump(2) << std::endl;
 
-  gsched::SchedulerServer s(cfg);
+  gsched::SchedulerServer s(std::move(cfg));
   gsched::Signal(SIGINT, [&](int sig) { s.Shutdown(); });
   s.Run();
   return 0;
