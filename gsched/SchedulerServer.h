@@ -25,12 +25,18 @@ public:
     proxy->SendConnect();
     return true;
   }
+  bool HandleAskRun(proxy_type *proxy) {
+    proxy->SendAskRun();
+    return true;
+  }
   void HandleDisconnect(proxy_type *proxy) { proxy->SendDisconnect(); }
 
   void HandleClient(typename Protocol::socket peer) {
     auto client = proxy_type::Create(std::move(peer));
     client->OnConnect(
         [this, client = client.get()]() { return HandleConnect(client); });
+    client->OnAskRun(
+        [this, client = client.get()]() { return HandleAskRun(client); });
     client->OnDisconnect(
         [this, client = client.get()]() { HandleDisconnect(client); });
     client->StartRecv();
