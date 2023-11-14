@@ -13,7 +13,7 @@ class SchedulerProxy
   using pointer_type = std::shared_ptr<self_type>;
 
   struct Packet {
-    enum class PacketType { NONE, CONNECT, DISCONNECT, COUNT };
+    enum class PacketType { NONE, CONNECT, ASKRUN, DISCONNECT, COUNT };
     PacketType type;
   };
 
@@ -40,6 +40,7 @@ class SchedulerProxy
 
   boost::signals2::signal<void(const asio::error_code &)> failure_cb_;
   boost::signals2::signal<bool(), andop> connect_cb_;
+  boost::signals2::signal<bool(), andop> askrun_cb_;
   boost::signals2::signal<void()> disconnect_cb_;
 
   SchedulerProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
@@ -53,6 +54,9 @@ public:
     switch (packet->type) {
     case Packet::PacketType::CONNECT:
       flag = connect_cb_();
+      break;
+    case Packet::PacketType::ASKRUN:
+      flag = askrun_cb_();
       break;
     case Packet::PacketType::DISCONNECT:
       disconnect_cb_();
@@ -111,6 +115,9 @@ public:
   template <typename F> void OnConnect(F &&cb) {
     connect_cb_.connect(std::forward<F>(cb));
   }
+  template <typename F> void OnAskRun(F &&cb) {
+    askrun_cb_.connect(std::forward<F>(cb));
+  }
   template <typename F> void OnDisconnect(F &&cb) {
     disconnect_cb_.connect(std::forward<F>(cb));
   }
@@ -129,7 +136,10 @@ public:
     Packet p{Packet::PacketType::CONNECT};
     SendRaw(&p, sizeof(p));
   }
-
+  void SendAskRun() {
+    Packet p{Packet::PacketType::ASKRUN};
+    SendRaw(&p, sizeof(p));
+  }
   void SendDisconnect() {
     Packet p{Packet::PacketType::DISCONNECT};
     SendRaw(&p, sizeof(p));
