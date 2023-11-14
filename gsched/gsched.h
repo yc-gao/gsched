@@ -2,10 +2,10 @@
 #include <glog/logging.h>
 
 #include "AppConfig.h"
-
-#include "SchedulerServer.h"
-#include "SchedulerClient.h"
 #include "Component.h"
+#include "IOComponent.h"
+#include "SchedulerClient.h"
+#include "SchedulerServer.h"
 
 namespace gsched {
 
