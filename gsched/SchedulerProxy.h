@@ -112,6 +112,9 @@ public:
     }
   }
 
+  template <typename F> void OnFailure(F &&cb) {
+    failure_cb_.connect(std::forward<F>(cb));
+  }
   template <typename F> void OnConnect(F &&cb) {
     connect_cb_.connect(std::forward<F>(cb));
   }
