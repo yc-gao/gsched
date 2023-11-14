@@ -15,20 +15,22 @@ class SchedulerClient {
   using Protocol = asio::local::stream_protocol;
   using proxy_type = SchedulerProxy<Protocol>;
 
+  asio::io_context &ctx_;
   std::string server_;
   std::string identity_;
   NodeConfig::Entry cfg_;
-
-  asio::io_context &ctx_;
+  ConnConfig conn_cfg_;
 
   std::unique_ptr<Component> comp_;
 
   bool shutdown_{false};
 
 public:
-  SchedulerClient(const std::string &server, const std::string &identity,
-                  NodeConfig::Entry cfg, asio::io_context &ctx)
-      : server_(server), identity_(identity), cfg_(std::move(cfg)), ctx_(ctx),
+  SchedulerClient(asio::io_context &ctx, const std::string &server,
+                  const std::string &identity, NodeConfig::Entry cfg,
+                  ConnConfig conn_cfg)
+      : ctx_(ctx), server_(server), identity_(identity), cfg_(std::move(cfg)),
+        conn_cfg_(std::move(conn_cfg)),
         comp_(ComponentRegistry::Instance().LoadComponent(cfg_.library,
                                                           identity_)) {
     CHECK(comp_) << "SchedulerClient LoadComponent failed";
