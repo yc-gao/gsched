@@ -1,9 +1,11 @@
 #pragma once
+#include <memory>
 #include <string>
 
 #include <asio.hpp>
 
 #include "AppConfig.h"
+#include "Component.h"
 #include "SchedulerProxy.h"
 #include "common.h"
 
@@ -19,10 +21,15 @@ class SchedulerClient {
 
   asio::io_context &ctx_;
 
+  std::unique_ptr<Component> comp_;
+
 public:
   SchedulerClient(const std::string &server, const std::string &identity,
                   NodeConfig::Entry cfg, asio::io_context &ctx)
-      : server_(server), identity_(identity), cfg_(std::move(cfg)), ctx_(ctx) {
+      : server_(server), identity_(identity), cfg_(std::move(cfg)), ctx_(ctx),
+        comp_(ComponentRegistry::Instance().LoadComponent(cfg_.library,
+                                                          identity_)) {
+    CHECK(comp_) << "SchedulerClient LoadComponent failed";
     Start();
   }
 
@@ -33,6 +40,8 @@ public:
     return true;
   }
   bool HandleAskRun(proxy_type *proxy) {
+    comp_->RunOnce();
+
     proxy->SendAskRun();
     return true;
   }

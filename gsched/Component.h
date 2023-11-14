@@ -67,6 +67,14 @@ public:
     return nullptr;
   }
 
+  std::unique_ptr<Component> LoadComponent(const std::string &fname,
+                                           const std ::string &identity) {
+    if (!LoadModule(fname)) {
+      return nullptr;
+    }
+    return GetComponent(identity);
+  }
+
   static ComponentRegistry &Instance();
 };
 
