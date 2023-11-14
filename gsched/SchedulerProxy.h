@@ -39,7 +39,7 @@ class SchedulerProxy
   asio::streambuf wbuf_;
 
   boost::signals2::signal<void(const asio::error_code &)> failure_cb_;
-  boost::signals2::signal<bool(const void *, std::size_t), andop> connect_cb_;
+  boost::signals2::signal<bool(), andop> connect_cb_;
   boost::signals2::signal<void()> disconnect_cb_;
 
   SchedulerProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
@@ -47,12 +47,12 @@ class SchedulerProxy
 public:
   void DispatchPacket() {
     bool flag = false;
+
     auto buf = rbuf_.data();
     const Packet *packet = reinterpret_cast<const Packet *>(buf.data());
-
     switch (packet->type) {
     case Packet::PacketType::CONNECT:
-      flag = connect_cb_(buf.data(), sizeof(Packet));
+      flag = connect_cb_();
       break;
     case Packet::PacketType::DISCONNECT:
       disconnect_cb_();
