@@ -50,7 +50,7 @@ public:
   void Start() {
     auto proxy = proxy_type::Create(ctx_);
     proxy->Socket().async_connect(
-        GSCHED_SERVER_PATH, [this, proxy](const asio::error_code &error) {
+        server_, [this, proxy](const asio::error_code &error) {
           if (error) {
             LOG(ERROR) << "SchedulerClient connect to server failed, msg: "
                        << error.message();
