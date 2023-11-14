@@ -148,6 +148,8 @@ public:
     SendRaw(&p, sizeof(p));
   }
 
+  typename Protocol::socket Socket() { return sock_; }
+
   template <typename... Args> static pointer_type Create(Args &&...args) {
     return pointer_type(new self_type(std::forward<Args>(args)...));
   }
