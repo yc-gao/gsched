@@ -1,4 +1,25 @@
-int main (int argc, char *argv[]) {
-    
-    return 0;
+#include <asio.hpp>
+#include <gflags/gflags.h>
+
+#include "gsched/gsched.h"
+
+int main(int argc, char *argv[]) {
+  gflags::ParseCommandLineFlags(&argc, &argv, true);
+  gsched::Init(argc, argv);
+
+  asio::io_context ctx;
+
+  asio::signal_set signals(ctx, SIGINT, SIGTERM);
+  signals.async_wait([&](const asio::error_code &error, int sig) {
+    if (error) {
+      LOG(ERROR) << "wait signal failed, msg: " << error.message();
+    } else {
+      // TODO: deal with signal
+      LOG(INFO) << "recv signal " << sig << ", prepare to shutdown...";
+    }
+  });
+
+  ctx.run();
+  return 0;
 }
+
