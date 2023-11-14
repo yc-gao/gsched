@@ -53,6 +53,7 @@ public:
 
 class SchedulerServer {
   using Protocol = asio::local::stream_protocol;
+  using proxy_type = ClientProxy<Protocol>;
 
   AppConfig app_cfg_;
   Scheduler scheduler_;
@@ -60,24 +61,23 @@ class SchedulerServer {
   asio::io_context ctx_;
   Protocol::acceptor acceptor_;
 
-  std::unordered_map<std::string, std::weak_ptr<ClientProxy<Protocol>>>
-      clients_;
+  std::unordered_map<std::string, std::weak_ptr<proxy_type>> clients_;
 
 public:
   SchedulerServer(AppConfig cfg)
       : app_cfg_(std::move(cfg)), scheduler_(app_cfg_),
         acceptor_(ctx_, GSOCK_PREFIX "/scheduler.sock") {}
 
-  void HandleDisconnect(ClientProxy<Protocol> *client) {
+  void HandleDisconnect(proxy_type *client) {
     LOG(INFO) << "node " << client->GetIdentity() << " disconnected";
     clients_.erase(client->GetIdentity());
   }
-  void HandleConnect(ClientProxy<Protocol> *client) {
+  void HandleConnect(proxy_type *client) {
     LOG(INFO) << "node " << client->GetIdentity() << " connected";
     clients_.emplace(client->GetIdentity(), client->RefSelf());
   }
 
-  void HandleAskRun(ClientProxy<Protocol> *client) {
+  void HandleAskRun(proxy_type *client) {
     scheduler_.EnqueueAskRun(client->GetIdentity());
     while (auto next = scheduler_.GetNextRunnable()) {
       auto &&item = *next;
@@ -104,14 +104,13 @@ public:
       if (error) {
         LOG(FATAL) << "accept error, msg: " << error.message();
       } else {
-        auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
-        client->OnConnect(
-            [this, client = client.get()]() { HandleConnect(client); });
-        client->OnAskRun(
-            [this, client = client.get()]() { HandleAskRun(client); });
-        client->OnDisconnect(
-            [this, client = client.get()]() { HandleDisconnect(client); });
-        client->Start();
+        auto proxy = proxy_type::Create(ctx_, std::move(peer));
+        proxy->OnConnect(
+            [this, proxy = proxy.get()]() { HandleConnect(proxy); });
+        proxy->OnAskRun([this, proxy = proxy.get()]() { HandleAskRun(proxy); });
+        proxy->OnDisconnect(
+            [this, proxy = proxy.get()]() { HandleDisconnect(proxy); });
+        proxy->Start();
       }
       StartServer();
     });

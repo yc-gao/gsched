@@ -57,6 +57,7 @@ public:
 
 class SchedulerClient {
   using Protocol = asio::local::stream_protocol;
+  using proxy_type = ServerProxy<Protocol>;
 
   std::string scheduler_;
   std::string identity_;
@@ -64,10 +65,9 @@ class SchedulerClient {
   ConnConfig conn_cfg_;
 
   asio::io_context ctx_;
-
   std::unique_ptr<Component> comp_;
 
-  std::shared_ptr<ServerProxy<Protocol>> proxy_;
+  std::shared_ptr<proxy_type> proxy_;
 
   bool shutdown_{false};
 
@@ -81,8 +81,8 @@ public:
     comp_->AsyncComInit(&ctx_, conn_cfg_);
   }
 
-  void HandleConnect() { proxy_->SendAskRun(); }
-  void HandleAskRun() {
+  void HandleConnect(proxy_type *proxy) { proxy_->SendAskRun(); }
+  void HandleAskRun(proxy_type *proxy) {
     comp_->RunOnce();
     if (!shutdown_) {
       proxy_->SendAskRun();
@@ -90,9 +90,9 @@ public:
   }
 
   void Start() {
-    proxy_ = ServerProxy<Protocol>::Create(ctx_, scheduler_, identity_);
-    proxy_->OnConnect([this]() { HandleConnect(); });
-    proxy_->OnAskRun([this]() { HandleAskRun(); });
+    proxy_ = proxy_type::Create(ctx_, scheduler_, identity_);
+    proxy_->OnConnect([this, proxy = proxy_.get()]() { HandleConnect(proxy); });
+    proxy_->OnAskRun([this, proxy = proxy_.get()]() { HandleAskRun(proxy); });
     proxy_->Start();
   }
 
