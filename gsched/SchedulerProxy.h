@@ -13,8 +13,17 @@ class SchedulerProxy
   using pointer_type = std::shared_ptr<self_type>;
 
   struct Packet {
-    enum class PacketType { NONE, CONNECT, ASKRUN, DISCONNECT, COUNT };
+    enum class PacketType {
+      NONE,
+      CONNECT,
+      ASKRUN,
+      IDENTITY,
+      DISCONNECT,
+      COUNT
+    };
     PacketType type;
+    std::size_t identity_size;
+    char identity[64];
   };
 
   struct andop {
@@ -147,7 +156,11 @@ public:
     SendRaw(&p, sizeof(p));
   }
   void SendIdentity() {
-
+    std::size_t identity_size =
+        std::min(identity_.size(), sizeof(Packet::identity));
+    Packet p{Packet::PacketType::IDENTITY, identity_size};
+    std::memcpy(p.identity, identity_.data(), identity_size);
+    SendRaw(&p, sizeof(p));
   }
   void SendDisconnect() {
     Packet p{Packet::PacketType::DISCONNECT};
