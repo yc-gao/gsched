@@ -10,5 +10,5 @@ target_link_libraries(gsched PUBLIC pthread glog nlohmann_json::nlohmann_json dl
 install(TARGETS gsched)
 
 add_subdirectory(tools)
-
+add_subdirectory(examples)
 
