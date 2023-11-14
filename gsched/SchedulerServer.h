@@ -2,6 +2,7 @@
 #include <asio.hpp>
 
 #include "AppConfig.h"
+#include "SchedulerProxy.h"
 
 namespace gsched {
 
@@ -18,15 +19,20 @@ public:
     Start();
   }
 
+  void HandleClient(typename Protocol::socket peer) {
+    auto client = SchedulerProxy<Protocol>::Create(std::move(peer));
+  }
+
   void Start() {
-    acceptor_.async_accept([](const asio::error_code &error,
-                              typename Protocol::socket peer) {
+    acceptor_.async_accept([this](const asio::error_code &error,
+                                  typename Protocol::socket peer) {
       if (error == asio::error::operation_aborted) {
         return;
       }
       if (error) {
         LOG(ERROR) << "SchedulerServer accept error, msg: " << error.message();
       } else {
+        HandleClient(std::move(peer));
       }
     });
   }
