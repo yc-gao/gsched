@@ -36,7 +36,6 @@ public:
 
   void Start() {
     auto proxy = proxy_type::Create(ctx_);
-    // proxy->SetIdentity(identity_);
     proxy->Socket().async_connect(
         GSCHED_SERVER_PATH, [this, proxy](const asio::error_code &error) {
           if (error) {
@@ -45,6 +44,8 @@ public:
           } else {
             proxy->OnConnect(
                 [this, proxy = proxy.get()]() { return HandleConnect(proxy); });
+            proxy->SetIdentity(identity_);
+            proxy->SendIdentity();
             proxy->SendConnect();
             proxy->StartRecv();
           }

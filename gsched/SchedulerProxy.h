@@ -43,6 +43,8 @@ class SchedulerProxy
   boost::signals2::signal<bool(), andop> askrun_cb_;
   boost::signals2::signal<void()> disconnect_cb_;
 
+  std::string identity_;
+
   SchedulerProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
   SchedulerProxy(asio::io_context &ctx) : sock_(ctx) {}
 
@@ -144,10 +146,16 @@ public:
     Packet p{Packet::PacketType::ASKRUN};
     SendRaw(&p, sizeof(p));
   }
+  void SendIdentity() {
+
+  }
   void SendDisconnect() {
     Packet p{Packet::PacketType::DISCONNECT};
     SendRaw(&p, sizeof(p));
   }
+
+  void SetIdentity(std::string identity) { identity_ = std::move(identity); }
+  std::string GetIdentity() { return identity_; }
 
   typename Protocol::socket &Socket() { return sock_; }
 
