@@ -34,6 +34,20 @@ public:
           }
         });
   }
+  template <typename C, typename F1, typename F2>
+  void Recv(C &c, F1 &&resolve, F2 &&reject) {
+    asio::async_read(
+        sock_, asio::buffer(c), asio::transfer_exactly(c.size()),
+        [resolve = std::forward<F1>(resolve),
+         reject = std::forward<F2>(reject)](const asio::error_code &error,
+                                            std::size_t bytes_transferred) {
+          if (error) {
+            reject(error);
+          } else {
+            resolve();
+          }
+        });
+  }
   template <typename F1, typename F2>
   void Send(const void *data, std::size_t size, F1 &&resolve, F2 &&reject) {
     asio::async_write(
