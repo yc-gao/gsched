@@ -79,6 +79,11 @@ public:
     shutdown_ = true;
     comp_->Shutdown();
   }
+
+  asio::io_context &GetCtx() { return ctx_; }
+  std::string GetIdentity() { return identity_; }
+  auto GetNodeConfig() { return cfg_; }
+  auto GetConnConfig() { return conn_cfg_; }
 };
 
 } // namespace gsched
