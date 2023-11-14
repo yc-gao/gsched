@@ -21,8 +21,8 @@ public:
     Start();
   }
 
-  void HandleConnect(proxy_type *proxy) {}
-  void HandleDisconnect(proxy_type *proxy) {}
+  void HandleConnect(proxy_type *proxy) { proxy->SendConnect(); }
+  void HandleDisconnect(proxy_type *proxy) { proxy->SendDisconnect(); }
 
   void HandleClient(typename Protocol::socket peer) {
     auto client = proxy_type::Create(std::move(peer));
