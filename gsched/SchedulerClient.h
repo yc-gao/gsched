@@ -23,6 +23,8 @@ class SchedulerClient {
 
   std::unique_ptr<Component> comp_;
 
+  bool shutdown_{false};
+
 public:
   SchedulerClient(const std::string &server, const std::string &identity,
                   NodeConfig::Entry cfg, asio::io_context &ctx)
@@ -42,7 +44,11 @@ public:
   bool HandleAskRun(proxy_type *proxy) {
     comp_->RunOnce();
 
-    proxy->SendAskRun();
+    if (shutdown_) {
+      proxy->SendDisconnect();
+    } else {
+      proxy->SendAskRun();
+    }
     return true;
   }
   void HandleDisconnect(proxy_type *proxy) {}
@@ -65,7 +71,7 @@ public:
         });
   }
 
-  void Shutdown() {}
+  void Shutdown() { shutdown_ = true; }
 };
 
 } // namespace gsched
