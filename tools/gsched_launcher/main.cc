@@ -12,6 +12,7 @@ int main(int argc, char *argv[]) {
   asio::io_context ctx;
 
   gsched::AppConfig cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
+  LOG(INFO) << "app config: " << std::endl << cfg.Dump(2) << std::endl;
 
   asio::signal_set signals(ctx, SIGINT, SIGTERM);
   signals.async_wait([&](const asio::error_code &error, int sig) {
