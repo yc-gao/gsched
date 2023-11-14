@@ -10,6 +10,11 @@ class SchedulerProxy
   using self_type = SchedulerProxy<Protocol>;
   using pointer_type = std::shared_ptr<self_type>;
 
+  struct Packet {
+    enum class PacketType { NONE, CONNECT, DISCONNECT, COUNT };
+    PacketType type;
+  };
+
   typename Protocol::socket sock_;
 
   asio::streambuf rbuf_;
@@ -19,6 +24,11 @@ class SchedulerProxy
 
 public:
   void OnFailure(const asio::error_code &error) {}
+
+  void DispatchPacket() {
+    auto buf = rbuf_.data();
+    const Packet *packet = reinterpret_cast<const Packet *>(buf.data());
+  }
 
   void StartSend() {
     auto buf = wbuf_.data();
@@ -36,7 +46,22 @@ public:
           }
         });
   }
-  void StartRecv() {}
+  void StartRecv() {
+    if (rbuf_.size() >= sizeof(Packet)) {
+      DispatchPacket();
+    } else {
+      asio::async_read(
+          sock_, rbuf_, asio::transfer_at_least(sizeof(Packet) - rbuf_.size()),
+          [this, self = this->shared_from_this()](
+              const asio::error_code &error, std::size_t bytes_transferred) {
+            if (error) {
+              OnFailure(error);
+            } else {
+              DispatchPacket();
+            }
+          });
+    }
+  }
 
   template <typename F> void OnConnect(F &&cb) {}
   template <typename F> void OnDisconnect(F &&cb) {}
@@ -51,8 +76,15 @@ public:
     }
   }
 
-  void SendConnect() {}
-  void SendDisconnect() {}
+  void SendConnect() {
+    Packet p{Packet::PacketType::CONNECT};
+    SendRaw(&p, sizeof(p));
+  }
+
+  void SendDisconnect() {
+    Packet p{Packet::PacketType::DISCONNECT};
+    SendRaw(&p, sizeof(p));
+  }
 
   template <typename... Args> static pointer_type Create(Args &&...args) {
     return pointer_type(new self_type(std::forward<Args>(args)...));
