@@ -3,6 +3,8 @@
 
 #include "AppConfig.h"
 
+#include "SchedulerServer.h"
+
 namespace gsched {
 
 inline void Init(int argc, char *argv[]) { google::InitGoogleLogging(argv[0]); }

@@ -13,6 +13,7 @@ int main(int argc, char *argv[]) {
 
   gsched::AppConfig cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
   LOG(INFO) << "app config: " << std::endl << cfg.Dump(2) << std::endl;
+  gsched::SchedulerServer server(std::move(cfg), ctx);
 
   asio::signal_set signals(ctx, SIGINT, SIGTERM);
   signals.async_wait([&](const asio::error_code &error, int sig) {
@@ -21,6 +22,7 @@ int main(int argc, char *argv[]) {
     } else {
       // TODO: deal with signal
       LOG(INFO) << "recv signal " << sig << ", prepare to shutdown...";
+      server.Shutdown();
     }
   });
 
