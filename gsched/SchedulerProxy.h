@@ -70,6 +70,10 @@ public:
     case Packet::PacketType::ASKRUN:
       flag = askrun_cb_();
       break;
+    case Packet::PacketType::IDENTITY:
+      identity_ = std::string(packet->identity, packet->identity_size);
+      flag = true;
+      break;
     case Packet::PacketType::DISCONNECT:
       disconnect_cb_();
       break;
