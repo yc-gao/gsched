@@ -32,6 +32,7 @@ public:
         comp_(ComponentRegistry::Instance().LoadComponent(cfg_.library,
                                                           identity_)) {
     CHECK(comp_) << "SchedulerClient LoadComponent failed";
+    comp_->Init(this);
     Start();
   }
 
@@ -54,6 +55,7 @@ public:
   void HandleDisconnect(proxy_type *proxy) {}
 
   void Start() {
+    comp_->Start();
     auto proxy = proxy_type::Create(ctx_);
     proxy->Socket().async_connect(
         server_, [this, proxy](const asio::error_code &error) {
@@ -71,7 +73,10 @@ public:
         });
   }
 
-  void Shutdown() { shutdown_ = true; }
+  void Shutdown() {
+    shutdown_ = true;
+    comp_->Shutdown();
+  }
 };
 
 } // namespace gsched

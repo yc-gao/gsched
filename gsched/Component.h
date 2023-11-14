@@ -12,7 +12,9 @@ class Component {
 public:
   virtual ~Component() {}
   virtual void Init(SchedulerClient *) {}
+  virtual void Start() {}
   virtual void RunOnce() = 0;
+  virtual void Shutdown() {}
 };
 
 template <typename C> class ComponentFactory;
