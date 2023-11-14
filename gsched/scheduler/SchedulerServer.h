@@ -105,15 +105,12 @@ public:
         LOG(FATAL) << "accept error, msg: " << error.message();
       } else {
         auto client = ClientProxy<Protocol>::Create(ctx_, std::move(peer));
-        client->OnConnect([this, client = client.get()]() {
-          HandleConnect(std::move(client));
-        });
-        client->OnAskRun([this, client = client.get()]() {
-          HandleAskRun(std::move(client));
-        });
-        client->OnDisconnect([this, client = client.get()]() {
-          HandleDisconnect(std::move(client));
-        });
+        client->OnConnect(
+            [this, client = client.get()]() { HandleConnect(client); });
+        client->OnAskRun(
+            [this, client = client.get()]() { HandleAskRun(client); });
+        client->OnDisconnect(
+            [this, client = client.get()]() { HandleDisconnect(client); });
         client->Start();
       }
       StartServer();
@@ -137,7 +134,7 @@ public:
                                         app_cfg_.conn_cfg.Dump()};
           LOG(INFO) << "create process using: ";
           for (auto &&item : args) {
-            LOG(INFO) << "        " << item;
+            LOG(INFO) << "    " << item;
           }
           return Process::Create(args[0], args);
         });

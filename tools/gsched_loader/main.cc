@@ -23,8 +23,8 @@ int main(int argc, char *argv[]) {
   CHECK(gsched::ComponentRegistry::Instance().LoadModule(cfg.library))
       << "load module \"" << cfg.library << "\" failed";
 
-  gsched::SchedulerClient client(FLAGS_scheduler, FLAGS_identity, cfg,
-                                 conn_cfg);
+  gsched::SchedulerClient client(FLAGS_scheduler, FLAGS_identity,
+                                 std::move(cfg), std::move(conn_cfg));
   gsched::Signal(SIGINT, [&](int sig) { client.Shutdown(); });
   client.Run();
   return 0;

@@ -58,10 +58,13 @@ public:
 class SchedulerClient {
   using Protocol = asio::local::stream_protocol;
 
-  asio::io_context ctx_;
-
   std::string scheduler_;
   std::string identity_;
+  NodeConfig::Entry cfg_;
+  ConnConfig conn_cfg_;
+
+  asio::io_context ctx_;
+
   std::unique_ptr<Component> comp_;
 
   std::shared_ptr<ServerProxy<Protocol>> proxy_;
@@ -70,19 +73,12 @@ class SchedulerClient {
 
 public:
   SchedulerClient(const std::string &scheduler, const std::string &identity,
-                  const gsched::NodeConfig::Entry &cfg,
-                  const gsched::ConnConfig &conn_cfg)
-      : scheduler_(scheduler), identity_(identity),
-        comp_(ComponentRegistry::Instance().GetComponent(identity_, cfg)) {
+                  NodeConfig::Entry cfg, ConnConfig conn_cfg)
+      : scheduler_(scheduler), identity_(identity), cfg_(std::move(cfg)),
+        conn_cfg_(std::move(conn_cfg)),
+        comp_(ComponentRegistry::Instance().GetComponent(identity_, cfg_)) {
     CHECK(comp_) << "undefined component: " << identity_;
-    comp_->AsyncComInit(&ctx_, conn_cfg);
-  }
-
-  void Start() {
-    proxy_ = ServerProxy<Protocol>::Create(ctx_, scheduler_, identity_);
-    proxy_->OnConnect([this]() { HandleConnect(); });
-    proxy_->OnAskRun([this]() { HandleAskRun(); });
-    proxy_->Start();
+    comp_->AsyncComInit(&ctx_, conn_cfg_);
   }
 
   void HandleConnect() { proxy_->SendAskRun(); }
@@ -91,6 +87,13 @@ public:
     if (!shutdown_) {
       proxy_->SendAskRun();
     }
+  }
+
+  void Start() {
+    proxy_ = ServerProxy<Protocol>::Create(ctx_, scheduler_, identity_);
+    proxy_->OnConnect([this]() { HandleConnect(); });
+    proxy_->OnAskRun([this]() { HandleAskRun(); });
+    proxy_->Start();
   }
 
   void Shutdown() {
