@@ -44,8 +44,7 @@ class SchedulerProxy
   boost::signals2::signal<void()> disconnect_cb_;
 
   SchedulerProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
-  SchedulerProxy(asio::io_context &ctx, typename Protocol::endpoint endpoint)
-      : sock_(ctx, endpoint) {}
+  SchedulerProxy(asio::io_context &ctx) : sock_(ctx) {}
 
 public:
   void DispatchPacket() {
@@ -150,7 +149,7 @@ public:
     SendRaw(&p, sizeof(p));
   }
 
-  typename Protocol::socket Socket() { return sock_; }
+  typename Protocol::socket &Socket() { return sock_; }
 
   template <typename... Args> static pointer_type Create(Args &&...args) {
     return pointer_type(new self_type(std::forward<Args>(args)...));

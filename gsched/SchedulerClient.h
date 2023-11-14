@@ -4,10 +4,15 @@
 #include <asio.hpp>
 
 #include "AppConfig.h"
+#include "SchedulerProxy.h"
+#include "common.h"
 
 namespace gsched {
 
 class SchedulerClient {
+  using Protocol = asio::local::stream_protocol;
+  using proxy_type = SchedulerProxy<Protocol>;
+
   std::string server_;
   std::string identity_;
   NodeConfig::Entry cfg_;
@@ -21,7 +26,30 @@ public:
     Start();
   }
 
-  void Start() {}
+  bool HandleConnect(proxy_type *proxy) {
+    proxy->OnAskRun([this, proxy]() { return HandleAskRun(proxy); });
+    proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
+    return true;
+  }
+  bool HandleAskRun(proxy_type *proxy) { return true; }
+  void HandleDisconnect(proxy_type *proxy) {}
+
+  void Start() {
+    auto proxy = proxy_type::Create(ctx_);
+    // proxy->SetIdentity(identity_);
+    proxy->Socket().async_connect(
+        GSCHED_SERVER_PATH, [this, proxy](const asio::error_code &error) {
+          if (error) {
+            LOG(ERROR) << "SchedulerClient connect to server failed, msg: "
+                       << error.message();
+          } else {
+            proxy->OnConnect(
+                [this, proxy = proxy.get()]() { return HandleConnect(proxy); });
+            proxy->SendConnect();
+            proxy->StartRecv();
+          }
+        });
+  }
 
   void Shutdown() {}
 };
