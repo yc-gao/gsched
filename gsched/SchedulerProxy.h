@@ -1,6 +1,8 @@
 #pragma once
-#include <asio.hpp>
 #include <memory>
+
+#include <asio.hpp>
+#include <boost/signals2.hpp>
 
 namespace gsched {
 
@@ -20,11 +22,11 @@ class SchedulerProxy
   asio::streambuf rbuf_;
   asio::streambuf wbuf_;
 
+  boost::signals2::signal<void(const asio::error_code &)> failure_cb_;
+
   SchedulerProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
 
 public:
-  void OnFailure(const asio::error_code &error) {}
-
   void DispatchPacket() {
     auto buf = rbuf_.data();
     const Packet *packet = reinterpret_cast<const Packet *>(buf.data());
@@ -34,7 +36,7 @@ public:
     case Packet::PacketType::DISCONNECT:
       break;
     default:
-      OnFailure(asio::error::fault);
+      failure_cb_(asio::error::fault);
       break;
     }
   }
@@ -46,7 +48,7 @@ public:
         [this, self = this->shared_from_this()](const asio::error_code &error,
                                                 std::size_t bytes_transferred) {
           if (error) {
-            OnFailure(error);
+            failure_cb_(error);
           } else {
             wbuf_.consume(bytes_transferred);
             if (wbuf_.size()) {
@@ -64,7 +66,7 @@ public:
           [this, self = this->shared_from_this()](
               const asio::error_code &error, std::size_t bytes_transferred) {
             if (error) {
-              OnFailure(error);
+              failure_cb_(error);
             } else {
               DispatchPacket();
             }
