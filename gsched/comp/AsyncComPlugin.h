@@ -2,6 +2,7 @@
 #include <chrono>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include <asio.hpp>
@@ -27,6 +28,7 @@ class AsyncComPlugin {
   asio::steady_timer timer_;
 
   ChannelStorage storage_;
+  std::unordered_map<std::string, std::shared_ptr<proxy_type>> endpoint2proxy_;
 
 public:
   AsyncComPlugin(std::string identity, NodeConfig::Entry node_cfg,

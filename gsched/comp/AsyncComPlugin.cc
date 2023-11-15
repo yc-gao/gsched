@@ -18,7 +18,29 @@ void AsyncComPlugin::StartAccept() {
   });
 }
 
-void AsyncComPlugin::StartConnect() {}
+void AsyncComPlugin::StartConnect() {
+  for (auto &&item : conn_cfg_.conns) {
+    auto &&channel = item.first;
+    auto &&entry = item.second;
+    if (entry.src == identity_) {
+      for (auto &&dst : entry.dst) {
+        if (!endpoint2proxy_.count(dst)) {
+          Protocol::socket sock(ctx_);
+          auto proxy = proxy_type::Create(storage_, std::move(sock));
+          proxy->Socket().async_connect(
+              GSCHED_PREFIX "/" + dst + ".sock",
+              [this, proxy](const asio::error_code &error) {
+                if (error) {
+                  LOG(ERROR) << "AsyncComPlugin connect failed, msg: "
+                             << error.message();
+                }
+              });
+          endpoint2proxy_[dst] = proxy;
+        }
+      }
+    }
+  }
+}
 
 void AsyncComPlugin::Start() {
   StartAccept();
