@@ -1,5 +1,6 @@
 #include "AsyncComPlugin.h"
 
+#include "ChannelStorage.h"
 #include "logging.h"
 
 namespace {
@@ -16,14 +17,17 @@ class EndpointProxy
     std::size_t packet_size;
   };
 
+  gsched::ChannelStorage &storage_;
+
   typename Protocol::socket sock_;
 
   std::vector<char> buf_;
 
-  EndpointProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
+  EndpointProxy(gsched::ChannelStorage &storage, typename Protocol::socket sock)
+      : storage_(storage), sock_(std::move(sock)) {}
 
 public:
-  void Commit(std::string channel) {}
+  void Commit(std::string channel) { storage_.Buffer(channel).front(buf_); }
 
   void StartRecv() {
     buf_.resize(sizeof(Packet));
@@ -77,7 +81,7 @@ void AsyncComPlugin::StartAccept() {
     if (error) {
       LOG(ERROR) << "AsyncComPlugin accept failed, msg: " << error.message();
     } else {
-      auto proxy = EndpointProxy<Protocol>::Create(std::move(peer));
+      auto proxy = EndpointProxy<Protocol>::Create(storage_, std::move(peer));
       proxy->StartRecv();
       StartAccept();
     }

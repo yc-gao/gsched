@@ -7,7 +7,8 @@
 #include <gsl/span>
 
 #include "AppConfig.h"
-#include "gsched/common.h"
+#include "ChannelStorage.h"
+#include "common.h"
 
 namespace gsched {
 
@@ -21,6 +22,8 @@ class AsyncComPlugin {
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
 
+  ChannelStorage storage_;
+
 public:
   AsyncComPlugin(std::string identity, NodeConfig::Entry node_cfg,
                  ConnConfig conn_cfg, asio::io_context &ctx)
@@ -32,11 +35,13 @@ public:
   void Start() { StartAccept(); }
   void Shutdown() { acceptor_.cancel(); }
 
-  gsl::span<char> Fetch(const std::string &channel) { return {}; }
-  void Consume(const std::string &channel_name) {}
+  gsl::span<char> Fetch(const std::string &channel) {
+    return storage_.Buffer(channel).front();
+  }
+  void Consume(const std::string &channel) { storage_.Buffer(channel).clear(); }
 
-  gsl::span<char> Prepare(const std::string &channel_name, std::size_t size) {
-    return {};
+  gsl::span<char> Prepare(const std::string &channel, std::size_t size) {
+    return storage_.Buffer(channel).front(size);
   }
   void Commit(const std::string &channel) {}
 };
