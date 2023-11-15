@@ -8,6 +8,7 @@
 #include <gsl/span>
 
 #include "ChannelStorage.h"
+#include "EndpointProxy.h"
 #include "gsched/AppConfig.h"
 #include "gsched/common.h"
 
@@ -15,6 +16,7 @@ namespace gsched {
 
 class AsyncComPlugin {
   using Protocol = asio::local::stream_protocol;
+  using proxy_type = EndpointProxy<Protocol>;
 
   std::string identity_;
   NodeConfig::Entry node_cfg_;

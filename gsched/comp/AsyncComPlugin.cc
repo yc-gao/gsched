@@ -1,7 +1,6 @@
 #include "AsyncComPlugin.h"
 
 #include "ChannelStorage.h"
-#include "EndpointProxy.h"
 #include "gsched/logging.h"
 
 namespace gsched {
@@ -12,7 +11,7 @@ void AsyncComPlugin::StartAccept() {
     if (error) {
       LOG(ERROR) << "AsyncComPlugin accept failed, msg: " << error.message();
     } else {
-      auto proxy = EndpointProxy<Protocol>::Create(storage_, std::move(peer));
+      auto proxy = proxy_type::Create(storage_, std::move(peer));
       proxy->StartRecv();
       StartAccept();
     }
