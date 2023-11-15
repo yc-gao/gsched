@@ -4,6 +4,8 @@
 #include <asio.hpp>
 #include <boost/signals2.hpp>
 
+#include "logging.h"
+
 namespace gsched {
 
 template <typename Protocol>
