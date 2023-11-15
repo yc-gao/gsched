@@ -88,4 +88,26 @@ void AsyncComPlugin::StartAccept() {
   });
 }
 
+void AsyncComPlugin::StartConnect() {}
+
+void AsyncComPlugin::Start() {
+  StartAccept();
+  timer_.expires_after(std::chrono::seconds(1));
+  timer_.async_wait([this](const asio::error_code &error) {
+    if (error == asio::error::operation_aborted) {
+      return;
+    }
+    if (error) {
+      LOG(ERROR) << "AsyncComPlugin timer failed, msg: " << error.message();
+    } else {
+      StartConnect();
+    }
+  });
+}
+
+void AsyncComPlugin::Shutdown() {
+  timer_.cancel();
+  acceptor_.cancel();
+}
+
 } // namespace gsched

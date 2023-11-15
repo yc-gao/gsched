@@ -1,4 +1,5 @@
 #pragma once
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -21,6 +22,7 @@ class AsyncComPlugin {
 
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
+  asio::steady_timer timer_;
 
   ChannelStorage storage_;
 
@@ -29,11 +31,14 @@ public:
                  ConnConfig conn_cfg, asio::io_context &ctx)
       : identity_(std::move(identity)), node_cfg_(std::move(node_cfg)),
         conn_cfg_(std::move(conn_cfg)), ctx_(ctx),
-        acceptor_(ctx_, GSCHED_PREFIX "/" + identity_ + ".sock") {}
+        acceptor_(ctx_, GSCHED_PREFIX "/" + identity_ + ".sock"), timer_(ctx_) {
+  }
 
   void StartAccept();
-  void Start() { StartAccept(); }
-  void Shutdown() { acceptor_.cancel(); }
+  void StartConnect();
+
+  void Start();
+  void Shutdown();
 
   gsl::span<char> Fetch(const std::string &channel) {
     return storage_.Buffer(channel).front();
