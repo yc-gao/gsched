@@ -52,7 +52,7 @@ public:
   gsl::span<char> Prepare(const std::string &channel, std::size_t size) {
     return storage_.Buffer(channel).front(size);
   }
-  void Commit(const std::string &channel) {}
+  void Commit(const std::string &channel);
 };
 
 } // namespace gsched

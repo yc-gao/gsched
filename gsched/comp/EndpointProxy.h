@@ -31,6 +31,19 @@ class EndpointProxy
 
 public:
   void Commit(std::string channel) { storage_.Buffer(channel).front(buf_); }
+  void Send(const std::string &channel) {
+    auto &&buf = storage_.Buffer(channel);
+    buf.back_ref();
+    asio::async_write(
+        sock_, asio::buffer(buf.back()),
+        [this, &buf, self = this->shared_from_this()](
+            const asio::error_code &error, std::size_t bytes_transferred) {
+          if (error) {
+            LOG(ERROR) << "EndpointProxy send failed, msg: " << error.message();
+          }
+          buf.back_unref();
+        });
+  }
 
   void StartRecv() {
     buf_.resize(sizeof(Packet));

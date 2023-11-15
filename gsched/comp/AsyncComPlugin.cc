@@ -62,4 +62,27 @@ void AsyncComPlugin::Shutdown() {
   acceptor_.cancel();
 }
 
+void AsyncComPlugin::Commit(const std::string &channel) {
+  auto &&buf = storage_.Buffer(channel);
+  if (buf.back_count()) {
+    LOG(ERROR) << "not slot to store packet, skip send";
+    return;
+  }
+  buf.flip();
+  buf.clear();
+  for (auto &&item : conn_cfg_.conns) {
+    if (item.first == channel && item.second.src == identity_) {
+      for (auto &&dst : item.second.dst) {
+        auto iter = endpoint2proxy_.find(dst);
+        if (iter == endpoint2proxy_.end()) {
+          LOG(ERROR) << "AsyncComPlugin connection to " << dst
+                     << " not established";
+        } else {
+          iter->second->Send(channel);
+        }
+      }
+    }
+  }
+}
+
 } // namespace gsched

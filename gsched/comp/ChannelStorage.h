@@ -11,7 +11,13 @@ class ChannelBuffer {
   buffer_type fg_;
   buffer_type bg_;
 
+  std::size_t back_count_{0};
+
 public:
+  void flip() {
+    using std::swap;
+    swap(fg_, bg_);
+  }
   buffer_type &front() { return fg_; }
   buffer_type &front(std::size_t size) {
     fg_.resize(size);
@@ -22,6 +28,11 @@ public:
     swap(buf, fg_);
   }
   void clear() { fg_.resize(0); }
+
+  buffer_type &back() { return bg_; }
+  std::size_t back_count() { return back_count_; }
+  void back_ref() { back_count_++; }
+  void back_unref() { back_count_--; }
 };
 
 class ChannelStorage {
