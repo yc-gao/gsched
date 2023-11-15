@@ -37,9 +37,8 @@ public:
           } else {
             const Packet *packet =
                 reinterpret_cast<const Packet *>(buf_.data());
-            std::string channel(packet->channel, packet->channel_size);
-
             if (packet->packet_size) {
+              std::string channel(packet->channel, packet->channel_size);
               buf_.resize(packet->packet_size);
               asio::async_read(
                   sock_, asio::buffer(buf_),
