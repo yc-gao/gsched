@@ -19,6 +19,7 @@ class SchedulerServer {
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
 
+  // TODO: join auto
   std::vector<Process> clients_;
 
 public:
