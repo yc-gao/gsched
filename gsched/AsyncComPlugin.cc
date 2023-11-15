@@ -71,7 +71,7 @@ public:
 
 namespace gsched {
 
-void AsyncComPlugin::Start() {
+void AsyncComPlugin::StartAccept() {
   acceptor_.async_accept([this](const asio::error_code &error,
                                 Protocol::socket peer) {
     if (error) {
@@ -79,6 +79,7 @@ void AsyncComPlugin::Start() {
     } else {
       auto proxy = EndpointProxy<Protocol>::Create(std::move(peer));
       proxy->StartRecv();
+      StartAccept();
     }
   });
 }

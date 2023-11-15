@@ -28,7 +28,8 @@ public:
         conn_cfg_(std::move(conn_cfg)), ctx_(ctx),
         acceptor_(ctx_, GSCHED_PREFIX "/" + identity_ + ".sock") {}
 
-  void Start();
+  void StartAccept();
+  void Start() { StartAccept(); }
   void Shutdown() { acceptor_.cancel(); }
 
   gsl::span<char> Fetch(const std::string &channel) { return {}; }
