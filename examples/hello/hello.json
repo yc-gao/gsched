@@ -3,41 +3,10 @@
     "nodes": {
         "hello": {
             "library": "libhello.so",
-            "parameters": {}
-        }
-    },
-    "connections": {},
-    "schedule": {
-        "period": 1000,
-        "epochs": {
-            "node0": {
-                "frame": 5,
-                "wcet": 10
-            },
-            "node1": {
-                "frame": 1,
-                "wcet": 100,
-                "deps": [
-                    "node0"
-                ]
+            "parameters": {
+                "role": "hello"
             }
         }
     },
-    "resources": {
-        "cpuset0": [
-            0,
-            1,
-            2,
-            3
-        ],
-        "gpuset0": [
-            0
-        ],
-        "mutex0": {}
-    },
-    "mappings": {
-        "node1": [
-            "cpuset0"
-        ]
-    }
+    "connections": {}
 }

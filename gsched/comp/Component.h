@@ -4,12 +4,15 @@
 
 #include <dlfcn.h>
 
+#include "gsched/AppConfig.h"
+
 namespace gsched {
 
 class SchedulerClient;
 
 class Component {
   std::string identity_;
+  NodeConfig::Entry cfg_;
 
 public:
   virtual ~Component() {}
@@ -19,6 +22,7 @@ public:
   virtual void Shutdown() {}
 
   std::string GetIdentity() { return identity_; }
+  std::string Param(const std::string &key) { return cfg_.parameters[key]; }
 };
 
 template <typename C> class ComponentFactory;
