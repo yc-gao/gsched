@@ -1,7 +1,7 @@
 {
     "name": "num",
     "nodes": {
-        "hello": {
+        "num": {
             "library": "libnum.so",
             "parameters": {}
         }

@@ -1,7 +1,10 @@
 #pragma once
+#include <algorithm>
 #include <asio.hpp>
+#include <vector>
 
 #include "AppConfig.h"
+#include "Process.h"
 #include "SchedulerProxy.h"
 #include "common.h"
 
@@ -15,6 +18,8 @@ class SchedulerServer {
 
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
+
+  std::vector<Process> clients_;
 
 public:
   SchedulerServer(AppConfig cfg, asio::io_context &ctx)
@@ -35,6 +40,22 @@ public:
   }
   void HandleDisconnect(proxy_type *proxy) { proxy->SendDisconnect(); }
 
+  void StartClients() {
+    std::vector<Process> clients;
+    std::transform(cfg_.node_cfg.nodes.begin(), cfg_.node_cfg.nodes.end(),
+                   std::back_inserter(clients), [&](auto &&item) {
+                     auto &&identity = item.first;
+                     auto &&entry = item.second;
+                     std::vector<std::string> args{
+                         "gsched_loader", "--identity",       identity,
+                         "--server",      GSCHED_SERVER_PATH, "--cfg",
+                         entry.Dump()};
+                     return Process::Create(args);
+                   });
+    using std::swap;
+    swap(clients_, clients);
+  }
+
   void Start() {
     acceptor_.async_accept([this](const asio::error_code &error,
                                   typename Protocol::socket peer) {
@@ -50,6 +71,7 @@ public:
         proxy->StartRecv();
       }
     });
+    StartClients();
   }
 
   void Shutdown() { acceptor_.cancel(); }
