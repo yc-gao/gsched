@@ -23,6 +23,8 @@ class EndpointProxy
   EndpointProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
 
 public:
+  void Commit(std::string channel) {}
+
   void StartRecv() {
     buf_.resize(sizeof(Packet));
     asio::async_read(
@@ -41,18 +43,18 @@ public:
               buf_.resize(packet->packet_size);
               asio::async_read(
                   sock_, asio::buffer(buf_),
-                  [this, self = this->shared_from_this()](
+                  [this, channel = std::move(channel),
+                   self = this->shared_from_this()](
                       const asio::error_code &error,
                       std::size_t bytes_transferred) {
                     if (error) {
                       LOG(ERROR) << "EndpointProxy recv body failed, msg: "
                                  << error.message();
                     } else {
-
+                      Commit(std::move(channel));
                       StartRecv();
                     }
                   });
-
             } else {
               StartRecv();
             }
