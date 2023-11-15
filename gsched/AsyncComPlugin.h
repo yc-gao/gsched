@@ -1,26 +1,63 @@
 #pragma once
+#include <memory>
 #include <string>
 
 #include <asio.hpp>
 #include <gsl/span>
 
 #include "AppConfig.h"
+#include "gsched/common.h"
 
 namespace gsched {
 
+template <typename Protocol>
+class EndpointProxy
+    : public std::enable_shared_from_this<EndpointProxy<Protocol>> {
+  using self_type = EndpointProxy<Protocol>;
+  using pointer_type = std::shared_ptr<self_type>;
+
+  typename Protocol::socket sock_;
+
+  EndpointProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
+
+public:
+  void StartRecv() {}
+
+  typename Protocol::socket &Socket() { return sock_; }
+  template <typename... Args> static pointer_type Create(Args &&...args) {
+    return pointer_type(new self_type(std::forward<Args>(args)...));
+  }
+};
+
 class AsyncComPlugin {
-  asio::io_context &ctx_;
+  using Protocol = asio::local::stream_protocol;
+  using proxy_type = EndpointProxy<Protocol>;
+
   std::string identity_;
   NodeConfig::Entry node_cfg_;
   ConnConfig conn_cfg_;
 
-public:
-  AsyncComPlugin(asio::io_context &ctx, std::string identity,
-                 NodeConfig::Entry node_cfg, ConnConfig conn_cfg)
-      : ctx_(ctx), identity_(std::move(identity)),
-        node_cfg_(std::move(node_cfg)), conn_cfg_(std::move(conn_cfg)) {}
+  asio::io_context &ctx_;
+  Protocol::acceptor acceptor_;
 
-  void Start() {}
+public:
+  AsyncComPlugin(std::string identity, NodeConfig::Entry node_cfg,
+                 ConnConfig conn_cfg, asio::io_context &ctx)
+      : identity_(std::move(identity)), node_cfg_(std::move(node_cfg)),
+        conn_cfg_(std::move(conn_cfg)), ctx_(ctx),
+        acceptor_(ctx_, GSCHED_PREFIX "/" + identity_ + ".sock") {}
+
+  void Start() {
+    acceptor_.async_accept([this](const asio::error_code &error,
+                                  Protocol::socket peer) {
+      if (error) {
+        LOG(ERROR) << "AsyncComPlugin accept failed, msg: " << error.message();
+      } else {
+        auto proxy = proxy_type::Create(std::move(peer));
+        proxy->StartRecv();
+      }
+    });
+  }
   void Shutdown() {}
 
   gsl::span<char> Fetch(const std::string &channel) { return {}; }
