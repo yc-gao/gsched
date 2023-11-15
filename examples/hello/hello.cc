@@ -4,7 +4,7 @@
 
 #include "gsched/gsched.h"
 
-class HelloComponent : public gsched::Component {
+class HelloComponent : public gsched::IOComponent {
   int num_{0};
 
 public:
