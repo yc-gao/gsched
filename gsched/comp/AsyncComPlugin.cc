@@ -8,6 +8,9 @@ namespace gsched {
 void AsyncComPlugin::StartAccept() {
   acceptor_.async_accept([this](const asio::error_code &error,
                                 Protocol::socket peer) {
+    if (error == asio::error::operation_aborted) {
+      return;
+    }
     if (error) {
       LOG(ERROR) << "AsyncComPlugin accept failed, msg: " << error.message();
     } else {
