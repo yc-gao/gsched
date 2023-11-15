@@ -1,11 +1,13 @@
 #pragma once
 #include <algorithm>
+#include <unordered_map>
 #include <vector>
 
 #include <asio.hpp>
 
 #include "AppConfig.h"
 #include "Process.h"
+#include "SchedulerPolicy.h"
 #include "SchedulerProxy.h"
 #include "common.h"
 
@@ -16,16 +18,19 @@ class SchedulerServer {
   using proxy_type = SchedulerProxy<Protocol>;
 
   AppConfig cfg_;
+  SchedulerPolicy policy_;
 
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
 
+  std::unordered_map<std::string, std::weak_ptr<proxy_type>> identity2proxy_;
   // TODO: join auto
   std::vector<Process> clients_;
 
 public:
   SchedulerServer(AppConfig cfg, asio::io_context &ctx)
-      : cfg_(std::move(cfg)), ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH) {
+      : cfg_(std::move(cfg)), policy_(cfg_), ctx_(ctx),
+        acceptor_(ctx_, GSCHED_SERVER_PATH) {
     Start();
   }
 
@@ -34,13 +39,28 @@ public:
     proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
 
     proxy->SendConnect();
+
+    identity2proxy_.emplace(proxy->GetIdentity(), proxy->shared_from_this());
     return true;
   }
   bool HandleAskRun(proxy_type *proxy) {
-    proxy->SendAskRun();
+    policy_.EnqueueAskRun(proxy->GetIdentity());
+    while (auto ident = policy_.NextRunnable()) {
+      auto proxy = identity2proxy_[ident.value()].lock();
+      if (proxy) {
+        proxy->SendAskRun();
+      } else {
+        // TODO: warning
+        identity2proxy_.erase(ident->erase());
+      }
+    }
     return true;
   }
-  void HandleDisconnect(proxy_type *proxy) { proxy->SendDisconnect(); }
+  void HandleDisconnect(proxy_type *proxy) {
+    proxy->SendDisconnect();
+
+    identity2proxy_.erase(proxy->GetIdentity());
+  }
 
   void StartAccept() {
     acceptor_.async_accept([this](const asio::error_code &error,
