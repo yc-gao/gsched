@@ -24,17 +24,24 @@
         }
     },
     "schedule": {
-        "period": 1000,
+        "period": 100,
         "epochs": {
-            "node0": {
-                "frame": 5,
+            "producer": {
+                "frame": 1,
                 "wcet": 10
             },
-            "node1": {
+            "consumer1": {
                 "frame": 1,
                 "wcet": 100,
                 "deps": [
-                    "node0"
+                    "producer"
+                ]
+            },
+            "consumer2": {
+                "frame": 1,
+                "wcet": 100,
+                "deps": [
+                    "producer"
                 ]
             }
         }
