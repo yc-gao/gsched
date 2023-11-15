@@ -18,6 +18,7 @@ int main(int argc, char *argv[]) {
       gsched::NodeConfig::Entry::FromString(FLAGS_cfg);
   gsched::ConnConfig conn_cfg = gsched::ConnConfig::FromString(FLAGS_conn);
   LOG(INFO) << "node config: " << std::endl << cfg.Dump(2) << std::endl;
+  LOG(INFO) << "conn config: " << std::endl << conn_cfg.Dump(2) << std::endl;
   gsched::SchedulerClient client(ctx, FLAGS_server, FLAGS_identity,
                                  std::move(cfg), std::move(conn_cfg));
 

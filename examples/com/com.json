@@ -5,7 +5,11 @@
             "library": "libproducer.so",
             "parameters": {}
         },
-        "consumer": {
+        "consumer1": {
+            "library": "libconsumer.so",
+            "parameters": {}
+        },
+        "consumer2": {
             "library": "libconsumer.so",
             "parameters": {}
         }
@@ -14,7 +18,8 @@
         "/num": {
             "src": "producer",
             "dst": [
-                "consumer"
+                "consumer1",
+                "consumer2"
             ]
         }
     },

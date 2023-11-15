@@ -9,12 +9,16 @@ namespace gsched {
 class SchedulerClient;
 
 class Component {
+  std::string identity_;
+
 public:
   virtual ~Component() {}
-  virtual void Init(SchedulerClient *) {}
+  virtual void Init(SchedulerClient *sche);
   virtual void Start() {}
   virtual void RunOnce() = 0;
   virtual void Shutdown() {}
+
+  std::string GetIdentity() { return identity_; }
 };
 
 template <typename C> class ComponentFactory;

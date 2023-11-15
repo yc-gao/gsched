@@ -13,7 +13,7 @@ public:
     *reinterpret_cast<int *>(packet.data()) = num_;
     Commit("/num");
 
-    std::cout << "producer, num: " << num_++ << std::endl;
+    std::cout << GetIdentity() << ", num: " << num_++ << std::endl;
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
 };

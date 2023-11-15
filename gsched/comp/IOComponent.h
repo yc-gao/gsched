@@ -12,6 +12,7 @@ class IOComponent : public Component {
 
 public:
   virtual void Init(SchedulerClient *sche) {
+    Component::Init(sche);
     com_ = std::make_unique<AsyncComPlugin>(
         sche->GetIdentity(), sche->GetNodeConfig(), sche->GetConnConfig(),
         sche->GetCtx());
