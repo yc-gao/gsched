@@ -61,16 +61,17 @@ public:
   }
   void StartClients() {
     std::vector<Process> clients;
-    std::transform(cfg_.node_cfg.nodes.begin(), cfg_.node_cfg.nodes.end(),
-                   std::back_inserter(clients), [&](auto &&item) {
-                     auto &&identity = item.first;
-                     auto &&entry = item.second;
-                     std::vector<std::string> args{
-                         "gsched_loader", "--identity",       identity,
-                         "--server",      GSCHED_SERVER_PATH, "--cfg",
-                         entry.Dump()};
-                     return Process::Create(args);
-                   });
+    std::transform(
+        cfg_.node_cfg.nodes.begin(), cfg_.node_cfg.nodes.end(),
+        std::back_inserter(clients), [&](auto &&item) {
+          auto &&identity = item.first;
+          auto &&entry = item.second;
+          std::vector<std::string> args{
+              "gsched_loader", "--identity",       identity,
+              "--server",      GSCHED_SERVER_PATH, "--cfg",
+              entry.Dump(),    "--conn",           cfg_.conn_cfg.Dump()};
+          return Process::Create(args);
+        });
     using std::swap;
     swap(clients_, clients);
   }
