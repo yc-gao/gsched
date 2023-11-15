@@ -25,6 +25,7 @@ class EndpointProxy
   typename Protocol::socket sock_;
 
   std::vector<char> buf_;
+  Packet packet_;
 
   EndpointProxy(gsched::ChannelStorage &storage, typename Protocol::socket sock)
       : storage_(storage), sock_(std::move(sock)) {}
@@ -34,14 +35,32 @@ public:
   void Send(const std::string &channel) {
     auto &&buf = storage_.Buffer(channel);
     buf.back_ref();
+
+    packet_.channel_size = channel.size();
+    std::memcpy(packet_.channel, channel.data(), channel.size());
+    packet_.packet_size = buf.back().size();
+
     asio::async_write(
-        sock_, asio::buffer(buf.back()),
+        sock_, asio::buffer(&packet_, sizeof(packet_)),
         [this, &buf, self = this->shared_from_this()](
             const asio::error_code &error, std::size_t bytes_transferred) {
           if (error) {
-            LOG(ERROR) << "EndpointProxy send failed, msg: " << error.message();
+            LOG(ERROR) << "EndpointProxy send header failed, msg: "
+                       << error.message();
+            buf.back_unref();
+          } else {
+            asio::async_write(sock_, asio::buffer(buf.back()),
+                              [this, &buf, self = this->shared_from_this()](
+                                  const asio::error_code &error,
+                                  std::size_t bytes_transferred) {
+                                if (error) {
+                                  LOG(ERROR)
+                                      << "EndpointProxy send body failed, msg: "
+                                      << error.message();
+                                }
+                                buf.back_unref();
+                              });
           }
-          buf.back_unref();
         });
   }
 
