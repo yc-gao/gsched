@@ -17,6 +17,12 @@ class EndpointProxy
   using self_type = EndpointProxy<Protocol>;
   using pointer_type = std::shared_ptr<self_type>;
 
+  struct Packet {
+    std::size_t channel_size;
+    char channel[128];
+    std::size_t packet_size;
+  };
+
   typename Protocol::socket sock_;
 
   std::vector<char> buf_;
@@ -25,15 +31,38 @@ class EndpointProxy
 
 public:
   void StartRecv() {
-    buf_.resize(16);
+    buf_.resize(sizeof(Packet));
     asio::async_read(
         sock_, asio::buffer(buf_),
         [this, self = this->shared_from_this()](const asio::error_code &error,
                                                 std::size_t bytes_transferred) {
           if (error) {
-            LOG(ERROR) << "EndpointProxy recv failed, msg: " << error.message();
+            LOG(ERROR) << "EndpointProxy recv header failed, msg: "
+                       << error.message();
           } else {
-            StartRecv();
+            const Packet *packet =
+                reinterpret_cast<const Packet *>(buf_.data());
+            std::string channel(packet->channel, packet->channel_size);
+
+            if (packet->packet_size) {
+              buf_.resize(packet->packet_size);
+              asio::async_read(
+                  sock_, asio::buffer(buf_),
+                  [this, self = this->shared_from_this()](
+                      const asio::error_code &error,
+                      std::size_t bytes_transferred) {
+                    if (error) {
+                      LOG(ERROR) << "EndpointProxy recv body failed, msg: "
+                                 << error.message();
+                    } else {
+
+                      StartRecv();
+                    }
+                  });
+
+            } else {
+              StartRecv();
+            }
           }
         });
   }
