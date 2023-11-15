@@ -1,7 +1,8 @@
 #pragma once
 #include <algorithm>
-#include <asio.hpp>
 #include <vector>
+
+#include <asio.hpp>
 
 #include "AppConfig.h"
 #include "Process.h"
@@ -41,6 +42,23 @@ public:
   }
   void HandleDisconnect(proxy_type *proxy) { proxy->SendDisconnect(); }
 
+  void StartAccept() {
+    acceptor_.async_accept([this](const asio::error_code &error,
+                                  typename Protocol::socket peer) {
+      if (error == asio::error::operation_aborted) {
+        return;
+      }
+      if (error) {
+        LOG(ERROR) << "SchedulerServer accept error, msg: " << error.message();
+      } else {
+        auto proxy = proxy_type::Create(std::move(peer));
+        proxy->OnConnect(
+            [this, proxy = proxy.get()]() { return HandleConnect(proxy); });
+        proxy->StartRecv();
+        StartAccept();
+      }
+    });
+  }
   void StartClients() {
     std::vector<Process> clients;
     std::transform(cfg_.node_cfg.nodes.begin(), cfg_.node_cfg.nodes.end(),
@@ -58,20 +76,7 @@ public:
   }
 
   void Start() {
-    acceptor_.async_accept([this](const asio::error_code &error,
-                                  typename Protocol::socket peer) {
-      if (error == asio::error::operation_aborted) {
-        return;
-      }
-      if (error) {
-        LOG(ERROR) << "SchedulerServer accept error, msg: " << error.message();
-      } else {
-        auto proxy = proxy_type::Create(std::move(peer));
-        proxy->OnConnect(
-            [this, proxy = proxy.get()]() { return HandleConnect(proxy); });
-        proxy->StartRecv();
-      }
-    });
+    StartAccept();
     StartClients();
   }
 
