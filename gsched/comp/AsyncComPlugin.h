@@ -7,9 +7,9 @@
 #include <asio.hpp>
 #include <gsl/span>
 
-#include "AppConfig.h"
 #include "ChannelStorage.h"
-#include "common.h"
+#include "gsched/AppConfig.h"
+#include "gsched/common.h"
 
 namespace gsched {
 

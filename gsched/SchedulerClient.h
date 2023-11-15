@@ -5,9 +5,9 @@
 #include <asio.hpp>
 
 #include "AppConfig.h"
-#include "Component.h"
 #include "SchedulerProxy.h"
 #include "common.h"
+#include "comp/Component.h"
 
 namespace gsched {
 

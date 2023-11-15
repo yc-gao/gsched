@@ -1,7 +1,7 @@
 #include "AsyncComPlugin.h"
 
 #include "ChannelStorage.h"
-#include "logging.h"
+#include "gsched/logging.h"
 
 namespace {
 

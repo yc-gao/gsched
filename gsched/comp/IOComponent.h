@@ -3,7 +3,7 @@
 
 #include "AsyncComPlugin.h"
 #include "Component.h"
-#include "SchedulerClient.h"
+#include "gsched/SchedulerClient.h"
 
 namespace gsched {
 
