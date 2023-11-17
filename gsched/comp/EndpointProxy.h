@@ -70,6 +70,9 @@ public:
         sock_, asio::buffer(buf_),
         [this, self = this->shared_from_this()](const asio::error_code &error,
                                                 std::size_t bytes_transferred) {
+          if (error == asio::error::eof && !bytes_transferred) {
+            return;
+          }
           if (error) {
             LOG(ERROR) << "EndpointProxy recv header failed, msg: "
                        << error.message();
