@@ -21,8 +21,8 @@ struct Algo;
 // info_file->parser->graph->algo->result->printer->running_info
 
 // a list of counts for the number of each kind of resource needed
-using ResNeed = std::array<int, res_K>;  // CPU, GPU, DLA
-using ResMaintain = std::array<int, res_K>; // res is marked an id
+using ResNeed = std::array<int, res_K>;      // CPU, GPU, DLA
+using ResMaintain = std::array<int, res_K>;  // res is marked an id
 
 //
 using Resource = std::vector<std::string>;
@@ -42,6 +42,7 @@ struct Node {
   std::string pass_name;
   std::string process_name;
   TimeType period;
+  std::string hyperepochs = "default";
 };
 struct Graph {
   std::vector<NodePtr> nodes;
@@ -60,7 +61,12 @@ struct Algo {
   SchedResult Parse(Graph const& graph);
 };
 struct SchedResult {
-  using PassInfo = std::tuple<NodePtr, TimeType, ResContainer>;
+  // using PassInfo = std::tuple<NodePtr, TimeType, ResContainer>;
+  struct PassInfo {
+    NodePtr node;
+    TimeType start;
+    ResContainer resource;
+  };
   std::vector<PassInfo> pass_info;
   std::map<TimeType, TimeType> period;
 };
@@ -76,7 +82,8 @@ struct Printer {
 
 class SchedAlgoParser {
  public:
-  static void Trace(std::string filename, int row);
+  static void Trace(std::string filename, std::string out_file, int row);
+  static void LogMakespan(SchedAlgo::SchedResult const& result);
 };
 
 }  // namespace gsched

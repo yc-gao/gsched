@@ -1,5 +1,6 @@
 #include "schedule_parser.h"
 
+#include <iomanip>
 #include <queue>
 #include <set>
 
@@ -74,17 +75,15 @@ Graph Parser::Parse(std::string filename) {
     }
   }
 
-  // 3.pass period
+  // 3.pass hyper epoch
   for (auto& epochs : schedule.hyperepoch_) {
     auto name = epochs.first;
     graph.epoch_period.push_back(
         Graph::EpochPeriod({name, (TimeType)epochs.second.period_}));
-    for (auto& resources : epochs.second.resource_list_) {
-      for (auto node : graph.nodes) {
-        if (node->pass_name == name) {
-          node->period = epochs.second.period_;
-          exit(-1);
-        }
+    for (auto& ep : epochs.second.epochs_ptr_) {
+      for (auto& pass : ep.second->passes_) {
+        auto node = node_map[pass.second.pass_name_];
+        node->hyperepochs = name;
       }
     }
   }
@@ -310,8 +309,8 @@ std::string Printer::Parse(SchedAlgo::SchedResult const& sched_result,
   int n = sched_result.pass_info.size();
   for (int i = 0; i < n; i++) {
     auto info = sched_result.pass_info[i];
-    auto node = std::get<0>(info);
-    Q.push({std::get<1>(info), i});
+    auto node = info.node;
+    Q.push({info.start, i});
     // std::cout << "cur time: " << std::get<1>(info) << ' ' << node->period <<
     // ' '
     //           << node->pass_name << std::endl;
@@ -325,8 +324,8 @@ std::string Printer::Parse(SchedAlgo::SchedResult const& sched_result,
     Q.pop();
     auto info = sched_result.pass_info[u];
     {
-      auto node = std::get<0>(info);
-      auto& resource = std::get<2>(info);
+      auto node = info.node;
+      auto& resource = info.resource;
       for (int j = 0; j < res_K; j++) {
         if (resource[j].empty()) continue;
         result += node->pass_name + "," + std::to_string(cur) + "," +
@@ -342,7 +341,33 @@ std::string Printer::Parse(SchedAlgo::SchedResult const& sched_result,
   return result;
 }
 
-void SchedAlgoParser::Trace(std::string filename, int row) {
+void SchedAlgoParser::LogMakespan(SchedAlgo::SchedResult const& result) {
+  using SchedAlgo::TimeType;
+  std::map<std::string, TimeType> hyper_end;
+  std::map<std::string, TimeType> hyper_start;
+  std::set<std::string> hyper_set;
+  for (auto const& re : result.pass_info) {
+    auto node = re.node;
+    auto start = re.start;
+    auto hyperepoch = node->hyperepochs;
+    hyper_set.insert(hyperepoch);
+    hyper_end[hyperepoch] = std::max(hyper_end[hyperepoch], start + node->time);
+    if (hyper_start.count(hyperepoch) == 0) {
+      hyper_start[hyperepoch] = start;
+    } else {
+      hyper_start[hyperepoch] = std::min(hyper_start[hyperepoch], start);
+    }
+  }
+  std::cout << std::setw(10) << "hyperepoch | max_end(ms)-min_start(ms)"
+            << std::endl;
+  for (auto hyper : hyper_set) {
+    std::cout << std::setw(10) << hyper << "       "
+              << (hyper_end[hyper] - hyper_start[hyper]) / 1e6 << std::endl;
+  }
+}
+
+void SchedAlgoParser::Trace(std::string filename, std::string out_file,
+                            int row) {
   Printer printer;
   SchedAlgo::Parser parser;
   SchedAlgo::Graph graph = parser.Parse(filename);
@@ -366,8 +391,16 @@ void SchedAlgoParser::Trace(std::string filename, int row) {
     SchedAlgo::LineFilling line_filling({graph});
     result = line_filling.Trace();
   }
+  // log for makespan check
+  LogMakespan(result);
   auto str = printer.Parse(result, row);
-  std::cout << str << std::endl;
+  std::ofstream fout(out_file);
+  if (!fout.is_open()) {
+    std::cout << "Can not open " << out_file << std::endl;
+    exit(-1);
+  }
+  fout << str;
+  fout.close();
 }
 
 }  // namespace gsched
