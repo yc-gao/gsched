@@ -56,19 +56,14 @@
     },
     "resources": {
         "cpuset0": [
-            0,
-            1,
-            2,
-            3
+            "0",
+            "1",
+            "2",
+            "3"
         ],
         "gpuset0": [
-            0
+            "0"
         ],
-        "mutex0": {}
-    },
-    "mappings": {
-        "node1": [
-            "cpuset0"
-        ]
+        "mutex0": []
     }
 }

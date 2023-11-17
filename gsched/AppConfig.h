@@ -66,10 +66,21 @@ inline void from_json(const nlohmann::json &j, ConnConfig &cfg) {
   j.get_to(cfg.conns);
 }
 
+struct ResourceConfig : public Config<ResourceConfig> {
+  std::map<std::string, std::vector<std::string>> resources;
+};
+inline void to_json(nlohmann::json &j, const ResourceConfig &cfg) {
+  j = cfg.resources;
+}
+inline void from_json(const nlohmann::json &j, ResourceConfig &cfg) {
+  j.get_to(cfg.resources);
+}
+
 struct AppConfig : public Config<AppConfig> {
   std::string name;
   NodeConfig node_cfg;
   ConnConfig conn_cfg;
+  ResourceConfig res_cfg;
 };
 
 inline void to_json(nlohmann::json &j, const AppConfig &cfg) {
@@ -81,6 +92,7 @@ inline void from_json(const nlohmann::json &j, AppConfig &cfg) {
   j.at("name").get_to(cfg.name);
   j.at("nodes").get_to(cfg.node_cfg.nodes);
   j.at("connections").get_to(cfg.conn_cfg.conns);
+  j.at("resources").get_to(cfg.res_cfg.resources);
 }
 
 } // namespace gsched
