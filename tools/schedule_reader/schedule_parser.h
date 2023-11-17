@@ -42,7 +42,7 @@ struct Node {
   std::string pass_name;
   std::string process_name;
   TimeType period;
-  std::string hyperepochs = "default";
+  std::string hyperepochs = "others";
 };
 struct Graph {
   std::vector<NodePtr> nodes;
