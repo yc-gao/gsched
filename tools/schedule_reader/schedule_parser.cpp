@@ -83,7 +83,7 @@ Graph Parser::Parse(std::string filename) {
     for (auto& ep : epochs.second.epochs_ptr_) {
       for (auto& pass : ep.second->passes_) {
         auto node = node_map[pass.second.pass_name_];
-        node->hyperepochs = name;
+        node->hyperepochs = ep.second->epoch_name_;
       }
     }
   }
@@ -358,11 +358,10 @@ void SchedAlgoParser::LogMakespan(SchedAlgo::SchedResult const& result) {
       hyper_start[hyperepoch] = std::min(hyper_start[hyperepoch], start);
     }
   }
-  std::cout << std::setw(10) << "hyperepoch | max_end(ms)-min_start(ms)"
-            << std::endl;
+  std::cout << "epochs_name: max_end-min_start" << std::endl;
   for (auto hyper : hyper_set) {
-    std::cout << std::setw(10) << hyper << "       "
-              << (hyper_end[hyper] - hyper_start[hyper]) / 1e6 << std::endl;
+    std::cout << hyper << ": " << (hyper_end[hyper] - hyper_start[hyper]) / 1e6
+              << "ms" << std::endl;
   }
 }
 
