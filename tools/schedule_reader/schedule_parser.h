@@ -1,13 +1,16 @@
 #pragma once
 
+#include <array>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <vector>
-#include <map>
-
 namespace gsched {
 
 namespace SchedAlgo {
+
+const static int res_K = 3;
+static const std::string Rstr[] = {"CPU", "GPU", "DLA"};
 
 // A node is a pass describes dependencies, resources and runtime
 struct Node;
@@ -18,10 +21,12 @@ struct Algo;
 // info_file->parser->graph->algo->result->printer->running_info
 
 // a list of counts for the number of each kind of resource needed
-using ResNeed = std::tuple<int>;  // CPU, GPU, DLA
+using ResNeed = std::array<int, res_K>;  // CPU, GPU, DLA
+using ResMaintain = std::array<int, res_K>; // res is marked an id
+
 //
 using Resource = std::vector<std::string>;
-using ResContainer = std::tuple<Resource>;
+using ResContainer = std::array<Resource, res_K>;
 using NodePtr = std::shared_ptr<Node>;
 using TimeType = int64_t;
 struct SchedResult;
@@ -66,7 +71,7 @@ struct Checker {
 };
 }  // namespace SchedAlgo
 struct Printer {
-  std::string Parse(SchedAlgo::SchedResult const& sched_result,int row);
+  std::string Parse(SchedAlgo::SchedResult const& sched_result, int row);
 };
 
 class SchedAlgoParser {

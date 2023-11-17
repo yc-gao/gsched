@@ -105,7 +105,8 @@
                         "process1.top_perceptionNode_pass_1"
                       ],
                       "Resources": [
-                        "GPU"
+                        "GPU",
+                        "CPU"
                       ],
                       "WCET": "40.00 ms"
                     }
@@ -130,7 +131,8 @@
                         "process1.top_perceptionNode_pass_2"
                       ],
                       "Resources": [
-                        "DLA"
+                        "DLA",
+                        "CPU"
                       ],
                       "WCET": "40.00 ms"
                     }
