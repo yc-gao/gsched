@@ -16,7 +16,7 @@ class SchedulerPolicy {
   };
   struct EntryCompare {
     bool operator()(const Entry &lhs, const Entry &rhs) const {
-      return lhs.identity.compare(rhs.identity) < 0;
+      return lhs.next_time < rhs.next_time;
     }
   };
 
