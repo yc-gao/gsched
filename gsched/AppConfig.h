@@ -29,8 +29,6 @@ struct NodeConfig : public Config<NodeConfig> {
     std::map<std::string, std::string> parameters;
     std::vector<std::string> resources;
   };
-  std::map<std::string, Entry> nodes;
-
   friend void to_json(nlohmann::json &j, const Entry &entry) {
     j = nlohmann::json{{"library", entry.library},
                        {"component", entry.component},
@@ -43,6 +41,8 @@ struct NodeConfig : public Config<NodeConfig> {
     j.at("resources").get_to(entry.resources);
     j.at("parameters").get_to(entry.parameters);
   }
+
+  std::map<std::string, Entry> nodes;
 };
 inline void to_json(nlohmann::json &j, const NodeConfig &cfg) { j = cfg.nodes; }
 inline void from_json(const nlohmann::json &j, NodeConfig &cfg) {
@@ -54,8 +54,6 @@ struct ConnConfig : public Config<ConnConfig> {
     std::string src;
     std::set<std::string> dst;
   };
-  std::map<std::string, Entry> conns;
-
   friend void to_json(nlohmann::json &j, const Entry &entry) {
     j = nlohmann::json{{"src", entry.src}, {"dst", entry.dst}};
   }
@@ -63,6 +61,8 @@ struct ConnConfig : public Config<ConnConfig> {
     j.at("src").get_to(entry.src);
     j.at("dst").get_to(entry.dst);
   }
+
+  std::map<std::string, Entry> conns;
 };
 inline void to_json(nlohmann::json &j, const ConnConfig &cfg) { j = cfg.conns; }
 inline void from_json(const nlohmann::json &j, ConnConfig &cfg) {
