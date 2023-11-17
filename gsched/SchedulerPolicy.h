@@ -31,13 +31,18 @@ public:
   }
 
   boost::optional<std::pair<std::string, std::chrono::nanoseconds>>
-  NextRunnable() {
+  NextRunnable(std::chrono::time_point<std::chrono::steady_clock> cur_time) {
     if (runq_.empty()) {
       return {};
     }
-    std::string identity = runq_.top().identity;
-    runq_.pop();
-    return std::make_pair(std::move(identity), std::chrono::nanoseconds(0));
+    auto entry = runq_.top();
+    if (entry.next_time <= cur_time) {
+      runq_.pop();
+      return std::make_pair(entry.identity, std::chrono::nanoseconds(0));
+    } else {
+      return std::make_pair<std::string, std::chrono::nanoseconds>(
+          "", entry.next_time - cur_time);
+    }
   }
 };
 

@@ -46,13 +46,14 @@ public:
     return true;
   }
   void TryAskRun() {
-    while (auto ident = policy_.NextRunnable()) {
+    while (auto ident = policy_.NextRunnable(cur_time_)) {
       auto &&plan = ident.value();
       if (plan.second.count()) {
         timer_.cancel();
         timer_.expires_after(plan.second);
-        timer_.async_wait([this](const asio::error_code &error) {
+        timer_.async_wait([this, plan](const asio::error_code &error) {
           if (!error) {
+            cur_time_ += plan.second;
             TryAskRun();
           }
         });
