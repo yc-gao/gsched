@@ -3,6 +3,7 @@
 #include <queue>
 #include <set>
 
+#include "line_filling.h"
 #include "schedule_reader.h"
 #include "serial_sched.h"
 
@@ -24,11 +25,9 @@ Graph Parser::Parse(std::string filename) {
     for (auto& res : schedule.resources_) {
       graph.res_set_name.push_back(res.first);
       for (auto& type : res.second) {
-        if (type.first == ResourceType::CPU) {
-          for (auto& rec : type.second) {
-            auto& re = graph.resources[SOC_index[res.first]];
-            std::get<0>(re).push_back(rec.name);
-          }
+        for (auto& rec : type.second) {
+          auto& re = graph.resources[SOC_index[res.first]];
+          re[int(type.first)].push_back(rec.name);
         }
       }
     }
@@ -56,9 +55,7 @@ Graph Parser::Parse(std::string filename) {
         // resource
         auto& need = node->need;
         for (auto& re : pass_ptr->resources_) {
-          if (re == ResourceType::CPU) {
-            std::get<0>(need)++;
-          }
+          need[int(re)]++;
         }
       }
     }
@@ -315,7 +312,8 @@ std::string Printer::Parse(SchedAlgo::SchedResult const& sched_result,
     auto info = sched_result.pass_info[i];
     auto node = std::get<0>(info);
     Q.push({std::get<1>(info), i});
-    // std::cout << "cur time: " << std::get<1>(info) << ' ' << node->period << ' '
+    // std::cout << "cur time: " << std::get<1>(info) << ' ' << node->period <<
+    // ' '
     //           << node->pass_name << std::endl;
   }
 
@@ -329,10 +327,12 @@ std::string Printer::Parse(SchedAlgo::SchedResult const& sched_result,
     {
       auto node = std::get<0>(info);
       auto& resource = std::get<2>(info);
-      auto& cpu = std::get<0>(resource);
-      result += node->pass_name + "," + std::to_string(cur) + "," +
-                std::to_string(node->time) + "," + ReplaceFormat(cpu[0]);
-      result += "\n";
+      for (int j = 0; j < res_K; j++) {
+        if (resource[j].empty()) continue;
+        result += node->pass_name + "," + std::to_string(cur) + "," +
+                  std::to_string(node->time) + "," +
+                  ReplaceFormat(resource[j][0]) + "\n";
+      }
       // cur += sched_result.period.at(node->period);
       cur += node->period;
     }
@@ -352,12 +352,20 @@ void SchedAlgoParser::Trace(std::string filename, int row) {
     exit(-1);
   }
 
-  SchedAlgo::SplitBlock split_block;
-  auto blocks = split_block.CommonSplit(graph);
-  SchedAlgo::TopoSort topo_sort;
-  blocks = topo_sort.Sort(blocks);
-  SchedAlgo::ArrangePass arrange_pass;
-  auto result = arrange_pass.CommonArrange(blocks, graph);
+  SchedAlgo::SchedResult result;
+
+  if (false) {
+    SchedAlgo::SplitBlock split_block;
+    auto blocks = split_block.CommonSplit(graph);
+    SchedAlgo::TopoSort topo_sort;
+    blocks = topo_sort.Sort(blocks);
+    SchedAlgo::ArrangePass arrange_pass;
+    result = arrange_pass.CommonArrange(blocks, graph);
+  }
+  if (true) {
+    SchedAlgo::LineFilling line_filling({graph});
+    result = line_filling.Trace();
+  }
   auto str = printer.Parse(result, row);
   std::cout << str << std::endl;
 }
