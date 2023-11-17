@@ -69,6 +69,16 @@ inline void from_json(const nlohmann::json &j, ConnConfig &cfg) {
   j.get_to(cfg.conns);
 }
 
+struct SchedulerConfig : public Config<SchedulerConfig> {
+  std::uint64_t period;
+};
+inline void to_json(nlohmann::json &j, const SchedulerConfig &cfg) {
+  j = nlohmann::json{{"period", cfg.period}};
+}
+inline void from_json(const nlohmann::json &j, SchedulerConfig &cfg) {
+  j.at("period").get_to(cfg.period);
+}
+
 struct ResourceConfig : public Config<ResourceConfig> {
   std::map<std::string, std::vector<std::string>> resources;
 };
@@ -83,18 +93,22 @@ struct AppConfig : public Config<AppConfig> {
   std::string name;
   NodeConfig node_cfg;
   ConnConfig conn_cfg;
+  SchedulerConfig sche_cfg;
   ResourceConfig res_cfg;
 };
 
 inline void to_json(nlohmann::json &j, const AppConfig &cfg) {
   j = nlohmann::json{{"name", cfg.name},
                      {"nodes", cfg.node_cfg.nodes},
-                     {"connections", cfg.conn_cfg.conns}};
+                     {"connections", cfg.conn_cfg.conns},
+                     {"schedule", cfg.sche_cfg},
+                     {"resources", cfg.res_cfg.resources}};
 }
 inline void from_json(const nlohmann::json &j, AppConfig &cfg) {
   j.at("name").get_to(cfg.name);
   j.at("nodes").get_to(cfg.node_cfg.nodes);
   j.at("connections").get_to(cfg.conn_cfg.conns);
+  j.at("schedule").get_to(cfg.sche_cfg);
   j.at("resources").get_to(cfg.res_cfg.resources);
 }
 
