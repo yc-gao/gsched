@@ -26,7 +26,7 @@ class SchedulerPolicy {
 public:
   SchedulerPolicy(const AppConfig &cfg) : cfg_(cfg) {}
 
-  void EnqueueAskRun(std::string identity) {
+  void EmitAskRun(std::string identity) {
     runq_.emplace(Entry{std::move(identity)});
   }
 

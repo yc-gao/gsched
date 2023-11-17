@@ -66,7 +66,7 @@ public:
   }
 
   bool HandleAskRun(proxy_type *proxy) {
-    policy_.EnqueueAskRun(proxy->GetIdentity());
+    policy_.EmitAskRun(proxy->GetIdentity());
     TryAskRun();
     return true;
   }
