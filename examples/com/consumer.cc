@@ -21,5 +21,4 @@ public:
   }
 };
 
-DEFINE_COMPONENT("consumer1", ConsumerComponent)
-DEFINE_COMPONENT("consumer2", ConsumerComponent)
+DEFINE_COMPONENT("consumer", ConsumerComponent)

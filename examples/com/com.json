@@ -3,14 +3,22 @@
     "nodes": {
         "producer": {
             "library": "libproducer.so",
+            "component": "producer",
             "parameters": {}
         },
         "consumer1": {
             "library": "libconsumer.so",
+            "component": "consumer",
             "parameters": {}
         },
         "consumer2": {
             "library": "libconsumer.so",
+            "component": "consumer",
+            "parameters": {}
+        },
+        "consumer3": {
+            "library": "libconsumer.so",
+            "component": "consumer",
             "parameters": {}
         }
     },

@@ -32,7 +32,7 @@ public:
       : ctx_(ctx), server_(server), identity_(identity), cfg_(std::move(cfg)),
         conn_cfg_(std::move(conn_cfg)),
         comp_(ComponentRegistry::Instance().LoadComponent(cfg_.library,
-                                                          identity_)) {
+                                                          cfg_.component)) {
     CHECK(comp_) << "SchedulerClient LoadComponent failed";
     comp_->Init(this);
     Start();
