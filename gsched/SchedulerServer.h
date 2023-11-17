@@ -22,6 +22,8 @@ class SchedulerServer {
 
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
+  asio::steady_timer timer_;
+  std::chrono::time_point<std::chrono::steady_clock> cur_time_;
 
   std::unordered_map<std::string, std::weak_ptr<proxy_type>> identity2proxy_;
   // TODO: join auto
@@ -30,7 +32,7 @@ class SchedulerServer {
 public:
   SchedulerServer(AppConfig cfg, asio::io_context &ctx)
       : cfg_(std::move(cfg)), policy_(cfg_), ctx_(ctx),
-        acceptor_(ctx_, GSCHED_SERVER_PATH) {
+        acceptor_(ctx_, GSCHED_SERVER_PATH), timer_(ctx_) {
     Start();
   }
 
@@ -43,17 +45,28 @@ public:
     identity2proxy_.emplace(proxy->GetIdentity(), proxy->shared_from_this());
     return true;
   }
-  bool HandleAskRun(proxy_type *proxy) {
-    policy_.EnqueueAskRun(proxy->GetIdentity());
+  void TryAskRun() {
     while (auto ident = policy_.NextRunnable()) {
-      auto proxy = identity2proxy_[ident.value()].lock();
-      if (proxy) {
-        proxy->SendAskRun();
+      auto &&plan = ident.value();
+      if (plan.second.count()) {
+        timer_.cancel();
+        timer_.expires_after(plan.second);
+        timer_.async_wait([this](const asio::error_code &error) {
+          if (!error) {
+            TryAskRun();
+          }
+        });
+        break;
       } else {
-        // TODO: warning
-        identity2proxy_.erase(ident->erase());
+        auto proxy = identity2proxy_[plan.first].lock();
+        proxy->SendAskRun();
       }
     }
+  }
+
+  bool HandleAskRun(proxy_type *proxy) {
+    policy_.EnqueueAskRun(proxy->GetIdentity());
+    TryAskRun();
     return true;
   }
   void HandleDisconnect(proxy_type *proxy) {

@@ -18,13 +18,14 @@ public:
     runq_.emplace(std::move(identity));
   }
 
-  boost::optional<std::string> NextRunnable() {
+  boost::optional<std::pair<std::string, std::chrono::nanoseconds>>
+  NextRunnable() {
     if (runq_.empty()) {
       return {};
     }
     std::string identity = runq_.front();
     runq_.pop();
-    return identity;
+    return std::make_pair(std::move(identity), std::chrono::nanoseconds(0));
   }
 };
 
