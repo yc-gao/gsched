@@ -70,13 +70,30 @@ inline void from_json(const nlohmann::json &j, ConnConfig &cfg) {
 }
 
 struct SchedulerConfig : public Config<SchedulerConfig> {
+  struct Epoch : public Config<Epoch> {
+    std::uint64_t frame;
+    std::uint64_t wcet;
+    std::vector<std::string> deps;
+  };
+  friend void to_json(nlohmann::json &j, const Epoch &entry) {
+    j = nlohmann::json{
+        {"frame", entry.frame}, {"wcet", entry.wcet}, {"deps", entry.deps}};
+  }
+  friend void from_json(const nlohmann::json &j, Epoch &entry) {
+    j.at("frame").get_to(entry.frame);
+    j.at("wcet").get_to(entry.wcet);
+    j.at("deps").get_to(entry.deps);
+  }
+
   std::uint64_t period;
+  std::map<std::string, Epoch> epochs;
 };
 inline void to_json(nlohmann::json &j, const SchedulerConfig &cfg) {
-  j = nlohmann::json{{"period", cfg.period}};
+  j = nlohmann::json{{"period", cfg.period}, {"epochs", cfg.epochs}};
 }
 inline void from_json(const nlohmann::json &j, SchedulerConfig &cfg) {
   j.at("period").get_to(cfg.period);
+  j.at("epochs").get_to(cfg.epochs);
 }
 
 struct ResourceConfig : public Config<ResourceConfig> {

@@ -49,7 +49,8 @@
         "epochs": {
             "producer": {
                 "frame": 1,
-                "wcet": 10
+                "wcet": 10,
+                "deps": []
             },
             "consumer1": {
                 "frame": 1,
