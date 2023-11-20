@@ -57,9 +57,6 @@ struct Graph {
 struct Parser {
   Graph Parse(std::string filename);
 };
-struct Algo {
-  SchedResult Parse(Graph const& graph);
-};
 struct SchedResult {
   // using PassInfo = std::tuple<NodePtr, TimeType, ResContainer>;
   struct PassInfo {
