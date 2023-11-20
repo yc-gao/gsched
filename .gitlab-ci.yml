@@ -17,6 +17,8 @@ include:
 
 build:
   image: ubuntu:20.04
+  variables:
+    DEBIAN_FRONTEND: noninteractive
   before_script:
     - apt update
     - apt install -y build-essential cmake git
