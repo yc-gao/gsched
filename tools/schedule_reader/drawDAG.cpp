@@ -6,7 +6,6 @@ using namespace gsched;
 
 int main(int argc, char** argv) {
   Printer printer;
-  SchedAlgo::Algo algo;
   SchedAlgo::Parser parser;
   if (argc <= 1) {
     std::cout << "a json file is needed";

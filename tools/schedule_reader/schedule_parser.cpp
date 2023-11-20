@@ -6,7 +6,6 @@
 
 #include "line_filling.h"
 #include "schedule_reader.h"
-#include "serial_sched.h"
 
 namespace gsched {
 namespace SchedAlgo {
@@ -90,170 +89,6 @@ Graph Parser::Parse(std::string filename) {
   return graph;
 }
 
-SchedResult Algo::Parse(Graph const& graph) {
-  using Vi = std::vector<int>;
-  using Vii = std::vector<Vi>;
-  using QNode = std::pair<TimeType, int>;
-  using SmallHeap =
-      std::priority_queue<QNode, std::vector<QNode>, std::greater<QNode>>;
-  int n = graph.nodes.size();
-  Vii g(n);
-  Vi deg(n, 0);
-
-  std::unordered_map<NodePtr, int> node_index;
-  for (int i = 0; i < n; i++) {
-    node_index[graph.nodes[i]] = i;
-  }
-  for (int i = 0; i < n; i++) {
-    auto u = graph.nodes[i];
-    for (auto v : u->successor) {
-      // std::cout << u->pass_name << " ---> " << v->pass_name << ' ' <<
-      // u->period
-      //           << ':' << v->period << std::endl;
-      deg[node_index[v]]++;
-      g[i].push_back(node_index[v]);
-    }
-  }
-
-  SchedResult result;
-  SmallHeap finish_queue;
-  SmallHeap ready_queue;
-  auto EvaluateFunc = [&](NodePtr node) {
-    float eval = 0;
-    auto need = node->need;
-    eval += node->time / std::get<(int)ResourceType::CPU>(need);
-    return eval;
-  };
-
-  for (int i = 0; i < n; i++) {
-    if (deg[i] != 0) continue;
-    ready_queue.push(QNode(EvaluateFunc(graph.nodes[i]), i));
-  }
-
-  auto all_res = graph.resources;
-  auto cpu = std::get<0>(all_res[1]);
-
-  Resource cpu_history[2];
-  int max_cpu[2] = {0};
-  auto GetCpuSetId = [](TimeType period) {
-    if (period == 1e8) return 0;
-    return 1;
-  };
-
-  auto GetResource = [&](NodePtr node, int SOC) {
-    ResNeed need = node->need;
-    ResContainer get_res;
-    // std::cout << "need: " << std::get<0>(need) << ' ' << SOC << std::endl;
-    auto& resource = all_res[SOC];
-    int need_cpu = std::get<0>(need);
-    auto& res_cpu = std::get<0>(resource);
-    auto& self_cpu = cpu_history[GetCpuSetId(node->period)];
-    while (need_cpu && !self_cpu.empty()) {
-      std::get<0>(get_res).push_back(self_cpu.back());
-      self_cpu.pop_back();
-      need_cpu--;
-    }
-    while (need_cpu) {
-      if (res_cpu.empty()) {
-        std::cout << "resource error" << std::endl;
-        exit(-1);
-      }
-      std::get<0>(get_res).push_back(res_cpu.back());
-      res_cpu.pop_back();
-      need_cpu--;
-    }
-    return get_res;
-  };
-
-  auto EnoughResource = [&](NodePtr node, int SOC) {
-    ResNeed need = node->need;
-    auto& resource = all_res[SOC];
-    int need_cpu = std::get<0>(need);
-    auto& self_cpu = cpu_history[GetCpuSetId(node->period)];
-
-    // std::cout << "EnoughResource: " << need_cpu << ' '
-    //           << std::get<0>(resource).size() << std::endl;
-    return need_cpu <= std::get<0>(resource).size() + self_cpu.size();
-  };
-
-  std::function<void(NodePtr, ResContainer, int)> ReleaseResource =
-      [&](NodePtr node, ResContainer res, int SOC) -> void {
-    auto& res_cpu = std::get<0>(res);
-    int cpu_id = GetCpuSetId(node->period);
-    auto& self_cpu = cpu_history[cpu_id];
-    for (auto& x : res_cpu) {
-      self_cpu.emplace_back(x);
-    }
-    max_cpu[cpu_id] = std::max(max_cpu[cpu_id], (int)self_cpu.size());
-  };
-  TimeType cur_time = 0;
-  std::vector<ResContainer> res_list(n);
-
-  std::set<std::string> cpu_set;
-
-  while (!ready_queue.empty() || !finish_queue.empty()) {
-    // release source
-    while (!finish_queue.empty() &&
-           (finish_queue.top().first <= cur_time || ready_queue.empty())) {
-      int u = finish_queue.top().second;
-      cur_time = std::max(cur_time, finish_queue.top().first);
-      auto res = res_list[u];
-      finish_queue.pop();
-      // std::cout << "pop a finish queue" << std::endl;
-      auto node = graph.nodes[u];
-      ReleaseResource(node, res, node->SOC);
-      for (auto v : g[u]) {
-        deg[v]--;
-        if (deg[v] == 0) {
-          // std::cout << "ready queue push1: " << graph.nodes[v]->pass_name
-          //           << std::endl;
-          ready_queue.push({EvaluateFunc(graph.nodes[v]), v});
-        }
-      }
-    }
-    if (ready_queue.empty()) continue;
-    int u = ready_queue.top().second;
-    ready_queue.pop();
-    // std::cout << "ready queue size: " << ready_queue.size() << std::endl;
-    auto node = graph.nodes[u];
-    while (!finish_queue.empty() && !EnoughResource(node, node->SOC)) {
-      int v = finish_queue.top().second;
-      cur_time = std::max(cur_time, finish_queue.top().first);
-      auto res = res_list[v];
-      finish_queue.pop();
-      auto node = graph.nodes[v];
-      ReleaseResource(node, res, graph.nodes[v]->SOC);
-      for (auto w : g[v]) {
-        deg[w]--;
-        if (deg[w] == 0) {
-          // std::cout << "ready queue push2: " << graph.nodes[w]->pass_name
-          //           << std::endl;
-          ready_queue.push({EvaluateFunc(graph.nodes[w]), w});
-        }
-      }
-    }
-    if (!EnoughResource(node, node->SOC)) {
-      std::cout << "not enough resource" << std::endl;
-      exit(-1);
-    }
-    auto res = GetResource(node, node->SOC);
-    res_list[u] = res;
-    // std::cout << "node period: " << node->period << std::endl;
-    if (node->period == 2e7) {
-      auto cpu_res = std::get<0>(res);
-      for (auto x : cpu_res) cpu_set.insert(x);
-    }
-    // std::cout << "add a pass info: " << node->pass_name << std::endl;
-    finish_queue.push({cur_time + node->time, u});
-    result.pass_info.push_back({node, cur_time, res});
-    auto& period = result.period[node->period];
-    period = std::max(period, cur_time);
-  }
-  // std::cout << "cpu num for 100ms period: " << cpu_set.size() << std::endl;
-  // std::cout << "max: " << max_cpu[0] << ' ' << max_cpu[1] << std::endl;
-  return result;
-}
-
 bool Checker::CheckCycle(Graph const& graph) {
   std::unordered_map<NodePtr, int> node_index;
   int n = graph.nodes.size();
@@ -302,8 +137,6 @@ std::string Printer::Parse(SchedAlgo::SchedResult const& sched_result,
   std::function<std::string(std::string)> ReplaceFormat =
       [](std::string s) -> std::string {
     return s;
-    // s = std::string(s.begin() + 3, s.end());
-    // return "core-" + s;
   };
 
   int n = sched_result.pass_info.size();
@@ -332,7 +165,6 @@ std::string Printer::Parse(SchedAlgo::SchedResult const& sched_result,
                   std::to_string(node->time) + "," +
                   ReplaceFormat(resource[j][0]) + "\n";
       }
-      // cur += sched_result.period.at(node->period);
       cur += node->period;
     }
     Q.push(QNode{cur, u});
@@ -378,18 +210,9 @@ void SchedAlgoParser::Trace(std::string filename, std::string out_file,
 
   SchedAlgo::SchedResult result;
 
-  if (false) {
-    SchedAlgo::SplitBlock split_block;
-    auto blocks = split_block.CommonSplit(graph);
-    SchedAlgo::TopoSort topo_sort;
-    blocks = topo_sort.Sort(blocks);
-    SchedAlgo::ArrangePass arrange_pass;
-    result = arrange_pass.CommonArrange(blocks, graph);
-  }
-  if (true) {
-    SchedAlgo::LineFilling line_filling({graph});
-    result = line_filling.Trace();
-  }
+  SchedAlgo::LineFilling line_filling({graph});
+  result = line_filling.Trace();
+
   // log for makespan check
   LogMakespan(result);
   auto str = printer.Parse(result, row);
