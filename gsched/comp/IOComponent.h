@@ -11,14 +11,14 @@ class IOComponent : public Component {
   std::unique_ptr<AsyncComPlugin> com_;
 
 public:
-  virtual void Init(SchedulerClient *sche) {
+  void Init(SchedulerClient *sche) override {
     Component::Init(sche);
     com_ = std::make_unique<AsyncComPlugin>(
         sche->GetIdentity(), sche->GetNodeConfig(), sche->GetConnConfig(),
         sche->GetCtx());
   }
-  void Start() { com_->Start(); }
-  void Shutdown() { com_->Shutdown(); }
+  void Start() override { com_->Start(); }
+  void Shutdown() override { com_->Shutdown(); }
 
   gsl::span<char> Fetch(const std::string &channel) {
     return com_->Fetch(channel);
