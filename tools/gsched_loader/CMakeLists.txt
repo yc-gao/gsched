@@ -5,4 +5,3 @@ target_link_libraries(gsched_loader gflags gsched)
 
 install(TARGETS gsched_loader)
 
-

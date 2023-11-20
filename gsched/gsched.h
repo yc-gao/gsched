@@ -1,12 +1,14 @@
 #pragma once
-#include "utils.h"
-#include "Scheduler.h"
+
 #include "AppConfig.h"
+#include "SchedulerClient.h"
+#include "SchedulerServer.h"
+#include "comp/Component.h"
+#include "comp/IOComponent.h"
 #include "logging.h"
-#include "Component.h"
 
 namespace gsched {
 
-inline bool Init(const char *comm) { return InitLogging(comm); }
+inline void Init(int argc, char *argv[]) { google::InitGoogleLogging(argv[0]); }
 
 } // namespace gsched

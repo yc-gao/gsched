@@ -1,13 +1,11 @@
 #pragma once
-#include <signal.h>
+#include <algorithm>
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include <cstddef>
 #include <string>
 #include <utility>
-
-#include "logging.h"
+#include <vector>
 
 namespace gsched {
 
@@ -15,57 +13,36 @@ class Process {
   pid_t pid_;
 
 public:
-  Process(const Process &) = delete;
-  Process &operator=(const Process &) = delete;
-
   Process(Process &&other) : pid_(std::exchange(other.pid_, -1)) {}
-  Process &operator=(Process &&other) {
+  Process(const Process &) = delete;
+  Process &operator=(Process other) {
     pid_ = std::exchange(other.pid_, -1);
     return *this;
   }
 
-  Process() : pid_(-1) {}
-
-  Process(const char *name, const char *args[]) {
+  Process(const char *file, char *const argv[]) {
     pid_ = fork();
     if (pid_ == 0) {
-      execvp(args[0], const_cast<char *const *>(args));
-      CHECK(0) << "execvp " << name << "failed";
+      execvp(file, argv);
+      LOG(FATAL) << "Process execvp failed";
     }
+  };
+
+  void join() { waitpid(pid_, nullptr, 0); }
+  bool good() const { return pid_ != -1; }
+
+  static Process Create(const std::string &file,
+                        const std::vector<std::string> &args) {
+    std::vector<const char *> c_args;
+    std::transform(args.begin(), args.end(), std::back_inserter(c_args),
+                   [](auto &&arg) { return arg.c_str(); });
+    c_args.push_back(nullptr);
+    return Process(file.c_str(), (char *const *)(c_args.data()));
   }
 
-  int Kill() { return kill(pid_, SIGKILL); }
-  int Term() { return kill(pid_, SIGTERM); }
-  void Wait() { waitpid(pid_, nullptr, 0); }
-
-  bool Good() const { return pid_ != -1; }
-
-  template <typename... Args> static Process Create(Args &&...args);
+  static Process Create(const std::vector<std::string> &args) {
+    return Create(args[0], args);
+  }
 };
-
-namespace {
-
-inline void SetupArg(const char *args[], const char *arg) { args[0] = arg; }
-
-inline void SetupArg(const char *args[], const std::string &arg) {
-  SetupArg(args, arg.data());
-}
-
-inline void SetupArgs(const char *args[]) { SetupArg(args, nullptr); }
-
-template <typename T, typename... Args>
-void SetupArgs(const char *args[], T &&arg, Args &&...extra) {
-  SetupArg(args, std::forward<T>(arg));
-  SetupArgs(args + 1, std::forward<Args>(extra)...);
-}
-
-} // namespace
-
-template <typename... Args> Process Process::Create(Args &&...args) {
-  static_assert(sizeof...(args) > 0, "please set cmd");
-  const char *buf[sizeof...(args) + 1];
-  SetupArgs(buf, std::forward<Args>(args)...);
-  return Process(buf[0], buf);
-}
 
 } // namespace gsched

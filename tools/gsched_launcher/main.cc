@@ -1,36 +1,30 @@
-#include <csignal>
-#include <functional>
-#include <iostream>
-
+#include <asio.hpp>
 #include <gflags/gflags.h>
-#include <gsched/gsched.h>
 
-DEFINE_string(app, "", "app entry config");
+#include "gsched/gsched.h"
 
-namespace {
-
-std::function<void(int)> g_shandler;
-void signal_handler(int signal) { g_shandler(signal); }
-void InitSignal() {
-  std::signal(SIGINT, signal_handler);
-  std::signal(SIGTERM, signal_handler);
-}
-
-} // namespace
+DEFINE_string(cfg, "app.json", "app config path");
 
 int main(int argc, char *argv[]) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
-  gsched::Init(argv[0]);
+  gsched::Init(argc, argv);
 
-  InitSignal();
+  asio::io_context ctx;
 
-  CHECK(!FLAGS_app.empty()) << "undefined config file";
-  gsched::AppConfig cfg = gsched::AppConfig::FromJson(FLAGS_app);
-  CHECK(cfg.CheckValid()) << "invalid app cfg";
-  LOG(INFO) << "config: " << std::endl << cfg << std::endl;
+  gsched::AppConfig cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
+  LOG(INFO) << "app config: " << std::endl << cfg.Dump(2) << std::endl;
+  gsched::SchedulerServer server(std::move(cfg), ctx);
 
-  gsched::SchedulerServer s(cfg);
-  g_shandler = [&](int) { s.Shutdown(); };
-  s.Run();
+  asio::signal_set signals(ctx, SIGINT, SIGTERM);
+  signals.async_wait([&](const asio::error_code &error, int sig) {
+    if (error) {
+      LOG(ERROR) << "wait signal failed, msg: " << error.message();
+    } else {
+      LOG(INFO) << "recv signal " << sig << ", prepare to shutdown...";
+      server.Shutdown();
+    }
+  });
+
+  ctx.run();
   return 0;
 }

@@ -1,36 +1,37 @@
-#include <csignal>
-#include <functional>
-#include <iostream>
-
+#include <asio.hpp>
 #include <gflags/gflags.h>
-#include <gsched/gsched.h>
 
-DEFINE_string(name, "", "name to run");
-DEFINE_string(library, "", "name to run");
-DEFINE_string(scheduler, "", "name to run");
+#include "gsched/gsched.h"
 
-namespace {
-
-std::function<void(int)> g_shandler;
-void signal_handler(int signal) { g_shandler(signal); }
-void InitSignal() {
-  std::signal(SIGINT, signal_handler);
-  std::signal(SIGTERM, signal_handler);
-}
-
-} // namespace
+DEFINE_string(identity, "hello", "identity of component");
+DEFINE_string(server, "", "server addr");
+DEFINE_string(cfg, "{}", "node config");
+DEFINE_string(conn, "{}", "connection config");
 
 int main(int argc, char *argv[]) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
+  gsched::Init(argc, argv);
 
-  gsched::Init(argv[0]);
-  InitSignal();
+  asio::io_context ctx;
 
-  CHECK(!FLAGS_library.empty()) << "empty library";
-  gsched::ComponentFactory::Instance().LoadModule(FLAGS_library);
+  gsched::NodeConfig::Entry cfg =
+      gsched::NodeConfig::Entry::FromString(FLAGS_cfg);
+  gsched::ConnConfig conn_cfg = gsched::ConnConfig::FromString(FLAGS_conn);
+  LOG(INFO) << "node config: " << std::endl << cfg.Dump(2) << std::endl;
+  LOG(INFO) << "conn config: " << std::endl << conn_cfg.Dump(2) << std::endl;
+  gsched::SchedulerClient client(ctx, FLAGS_server, FLAGS_identity,
+                                 std::move(cfg), std::move(conn_cfg));
 
-  gsched::SchedulerClient client(FLAGS_scheduler, FLAGS_name);
-  g_shandler = [&](int) { client.Shutdown(); };
-  client.Run();
+  asio::signal_set signals(ctx, SIGINT, SIGTERM);
+  signals.async_wait([&](const asio::error_code &error, int sig) {
+    if (error) {
+      LOG(ERROR) << "wait signal failed, msg: " << error.message();
+    } else {
+      LOG(INFO) << "recv signal " << sig << ", prepare to shutdown...";
+      client.Shutdown();
+    }
+  });
+
+  ctx.run();
   return 0;
 }

@@ -1,0 +1,10 @@
+{
+    "name": "num",
+    "nodes": {
+        "num": {
+            "library": "libnum.so",
+            "parameters": {}
+        }
+    },
+    "connections": {}
+}

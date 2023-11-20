@@ -1,0 +1,83 @@
+{
+    "name": "com",
+    "nodes": {
+        "producer": {
+            "library": "libproducer.so",
+            "component": "producer",
+            "parameters": {},
+            "resources": [
+                "cpu0",
+                "gpu0"
+            ]
+        },
+        "consumer1": {
+            "library": "libconsumer.so",
+            "component": "consumer",
+            "parameters": {},
+            "resources": [
+                "cpu0"
+            ]
+        },
+        "consumer2": {
+            "library": "libconsumer.so",
+            "component": "consumer",
+            "parameters": {},
+            "resources": [
+                "cpu0"
+            ]
+        },
+        "consumer3": {
+            "library": "libconsumer.so",
+            "component": "consumer",
+            "parameters": {},
+            "resources": [
+                "cpu0"
+            ]
+        }
+    },
+    "connections": {
+        "/num": {
+            "src": "producer",
+            "dst": [
+                "consumer1",
+                "consumer2"
+            ]
+        }
+    },
+    "schedule": {
+        "period": 100,
+        "epochs": {
+            "producer": {
+                "frame": 1,
+                "wcet": 10,
+                "deps": []
+            },
+            "consumer1": {
+                "frame": 1,
+                "wcet": 100,
+                "deps": [
+                    "producer"
+                ]
+            },
+            "consumer2": {
+                "frame": 1,
+                "wcet": 100,
+                "deps": [
+                    "producer"
+                ]
+            }
+        }
+    },
+    "resources": {
+        "cpu0": [
+            "0",
+            "1",
+            "2",
+            "3"
+        ],
+        "gpu0": [
+            "0"
+        ],
+        "mutex0": []
+    }
+}

@@ -1,0 +1,12 @@
+{
+    "name": "hello",
+    "nodes": {
+        "hello": {
+            "library": "libhello.so",
+            "parameters": {
+                "role": "hello"
+            }
+        }
+    },
+    "connections": {}
+}
