@@ -31,40 +31,5 @@
             ]
         }
     },
-    "schedule": {
-        "period": 100,
-        "epochs": {
-            "producer": {
-                "frame": 1,
-                "wcet": 10,
-                "deps": []
-            },
-            "consumer1": {
-                "frame": 1,
-                "wcet": 100,
-                "deps": [
-                    "producer"
-                ]
-            },
-            "consumer2": {
-                "frame": 1,
-                "wcet": 100,
-                "deps": [
-                    "producer"
-                ]
-            }
-        }
-    },
-    "resources": {
-        "cpu0": [
-            "0",
-            "1",
-            "2",
-            "3"
-        ],
-        "gpu0": [
-            "0"
-        ],
-        "mutex0": []
-    }
+    "schedule": {}
 }
