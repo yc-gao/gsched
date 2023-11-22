@@ -4,35 +4,22 @@
         "producer": {
             "library": "libproducer.so",
             "component": "producer",
-            "parameters": {},
-            "resources": [
-                "cpu0",
-                "gpu0"
-            ]
+            "parameters": {}
         },
         "consumer1": {
             "library": "libconsumer.so",
             "component": "consumer",
-            "parameters": {},
-            "resources": [
-                "cpu0"
-            ]
+            "parameters": {}
         },
         "consumer2": {
             "library": "libconsumer.so",
             "component": "consumer",
-            "parameters": {},
-            "resources": [
-                "cpu0"
-            ]
+            "parameters": {}
         },
         "consumer3": {
             "library": "libconsumer.so",
             "component": "consumer",
-            "parameters": {},
-            "resources": [
-                "cpu0"
-            ]
+            "parameters": {}
         }
     },
     "connections": {

@@ -27,18 +27,15 @@ struct NodeConfig : public Config<NodeConfig> {
     std::string library;
     std::string component;
     std::map<std::string, std::string> parameters;
-    std::vector<std::string> resources;
   };
   friend void to_json(nlohmann::json &j, const Entry &entry) {
     j = nlohmann::json{{"library", entry.library},
                        {"component", entry.component},
-                       {"resources", entry.resources},
                        {"parameters", entry.parameters}};
   }
   friend void from_json(const nlohmann::json &j, Entry &entry) {
     j.at("library").get_to(entry.library);
     j.at("component").get_to(entry.component);
-    j.at("resources").get_to(entry.resources);
     j.at("parameters").get_to(entry.parameters);
   }
 
