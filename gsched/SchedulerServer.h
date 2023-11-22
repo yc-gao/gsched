@@ -9,6 +9,7 @@
 #include "Process.h"
 #include "SchedulerPolicy.h"
 #include "SchedulerProxy.h"
+#include "StringUtils.h"
 #include "common.h"
 
 namespace gsched {
@@ -100,10 +101,17 @@ public:
         std::back_inserter(clients), [&](auto &&item) {
           auto &&identity = item.first;
           auto &&entry = item.second;
-          std::vector<std::string> args{
-              "gsched_loader", "--identity",       identity,
-              "--server",      GSCHED_SERVER_PATH, "--cfg",
-              entry.Dump(),    "--conn",           cfg_.conn_cfg.Dump()};
+          std::vector<std::string> args;
+          {
+            auto tmp = StringUtils::Join(cfg_.sche_cfg.bind[identity].cpu, ",");
+            if (!tmp.empty()) {
+              args.insert(args.end(), {"taskset", "-c", tmp});
+            }
+          }
+          args.insert(args.end(),
+                      {"gsched_loader", "--identity", identity, "--server",
+                       GSCHED_SERVER_PATH, "--cfg", entry.Dump(), "--conn",
+                       cfg_.conn_cfg.Dump()});
           return Process::Create(args);
         });
     using std::swap;
