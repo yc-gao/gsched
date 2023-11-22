@@ -31,5 +31,28 @@
             ]
         }
     },
-    "schedule": {}
+    "schedule": {
+        "binding": {
+            "producer": {
+                "cpu": [
+                    "0"
+                ]
+            },
+            "consumer1": {
+                "cpu": [
+                    "1"
+                ]
+            },
+            "consumer2": {
+                "cpu": [
+                    "2"
+                ]
+            },
+            "consumer3": {
+                "cpu": [
+                    "3"
+                ]
+            }
+        }
+    }
 }
