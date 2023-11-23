@@ -60,6 +60,27 @@
                 "epochs": [
                     {
                         "identity": "producer",
+                        "node": "producer",
+                        "wcet": 12
+                    },
+                    {
+                        "identity": "consumer1",
+                        "node": "consumer1",
+                        "wcet": 12
+                    },
+                    {
+                        "identity": "consumer11",
+                        "node": "consumer1",
+                        "wcet": 12
+                    },
+                    {
+                        "identity": "consumer2",
+                        "node": "consumer2",
+                        "wcet": 12
+                    },
+                    {
+                        "identity": "consumer3",
+                        "node": "consumer3",
                         "wcet": 12
                     }
                 ]
