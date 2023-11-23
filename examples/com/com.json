@@ -53,6 +53,17 @@
                     "3"
                 ]
             }
+        },
+        "pipelines": {
+            "main": {
+                "period": 100,
+                "epochs": [
+                    {
+                        "identity": "producer",
+                        "wcet": 12
+                    }
+                ]
+            }
         }
     }
 }
