@@ -4,7 +4,7 @@
 
 #include <boost/optional.hpp>
 
-#include "AppConfig.h"
+#include "config/config.h"
 
 namespace gsched {
 

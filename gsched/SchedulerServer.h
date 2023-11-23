@@ -5,12 +5,12 @@
 
 #include <asio.hpp>
 
-#include "AppConfig.h"
 #include "Process.h"
 #include "SchedulerPolicy.h"
 #include "SchedulerProxy.h"
 #include "StringUtils.h"
 #include "common.h"
+#include "config/config.h"
 
 namespace gsched {
 

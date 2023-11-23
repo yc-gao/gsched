@@ -10,7 +10,7 @@
 
 #include "ChannelStorage.h"
 #include "EndpointProxy.h"
-#include "gsched/AppConfig.h"
+#include "gsched/config/config.h"
 #include "gsched/common.h"
 
 namespace gsched {

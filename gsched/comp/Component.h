@@ -4,7 +4,7 @@
 
 #include <dlfcn.h>
 
-#include "gsched/AppConfig.h"
+#include "gsched/config/config.h"
 
 namespace gsched {
 
