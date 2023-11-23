@@ -10,7 +10,7 @@ namespace gsched {
 
 class SchedulerPolicy {
   struct Entry {
-    std::string identity;
+    std::string node;
     std::chrono::time_point<std::chrono::steady_clock> next_time;
     std::chrono::nanoseconds period;
   };
@@ -26,9 +26,7 @@ class SchedulerPolicy {
 public:
   SchedulerPolicy(const AppConfig &cfg) : cfg_(cfg) {}
 
-  void EmitAskRun(std::string identity) {
-    runq_.emplace(Entry{std::move(identity)});
-  }
+  void EmitAskRun(std::string node) { runq_.emplace(Entry{std::move(node)}); }
 
   boost::optional<std::pair<std::string, std::chrono::nanoseconds>>
   NextRunnable(std::chrono::time_point<std::chrono::steady_clock> cur_time) {
@@ -38,7 +36,7 @@ public:
     auto entry = runq_.top();
     if (entry.next_time <= cur_time) {
       runq_.pop();
-      return std::make_pair(entry.identity, std::chrono::nanoseconds(0));
+      return std::make_pair(entry.node, std::chrono::nanoseconds(0));
     } else {
       return std::make_pair<std::string, std::chrono::nanoseconds>(
           "", entry.next_time - cur_time);
