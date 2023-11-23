@@ -21,17 +21,16 @@ struct SchedulerConfig : public Config<SchedulerConfig> {
 
   struct PipelineEntry : public Config<PipelineEntry> {
     struct EpochEntry : public Config<EpochEntry> {
-      std::string identity;
+      std::string epoch;
       std::string node;
       std::size_t wcet;
     };
     friend void to_json(nlohmann::json &j, const EpochEntry &entry) {
-      j = nlohmann::json{{"identity", entry.identity},
-                         {"node", entry.node},
-                         {"wcet", entry.wcet}};
+      j = nlohmann::json{
+          {"epoch", entry.epoch}, {"node", entry.node}, {"wcet", entry.wcet}};
     }
     friend void from_json(const nlohmann::json &j, EpochEntry &entry) {
-      j.at("identity").get_to(entry.identity);
+      j.at("epoch").get_to(entry.epoch);
       j.at("node").get_to(entry.node);
       j.at("wcet").get_to(entry.wcet);
     }

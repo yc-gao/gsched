@@ -59,27 +59,27 @@
                 "period": 100,
                 "epochs": [
                     {
-                        "identity": "producer",
+                        "epoch": "producer",
                         "node": "producer",
                         "wcet": 12
                     },
                     {
-                        "identity": "consumer1",
+                        "epoch": "consumer1",
                         "node": "consumer1",
                         "wcet": 12
                     },
                     {
-                        "identity": "consumer11",
+                        "epoch": "consumer11",
                         "node": "consumer1",
                         "wcet": 12
                     },
                     {
-                        "identity": "consumer2",
+                        "epoch": "consumer2",
                         "node": "consumer2",
                         "wcet": 12
                     },
                     {
-                        "identity": "consumer3",
+                        "epoch": "consumer3",
                         "node": "consumer3",
                         "wcet": 12
                     }
