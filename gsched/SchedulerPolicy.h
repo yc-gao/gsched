@@ -94,7 +94,7 @@ struct PipelineDesc {
     auto iter = std::find_if(s1.begin(), s1.end(), [&](auto &desc) {
       return !desc->degree && cached_askrun.count(desc->node);
     });
-    CHECK(iter != s1.end()) << "";
+    CHECK(iter != s1.end()) << "pop non exist runnable";
 
     EpochDesc *desc = *iter;
     s1.erase(iter);
