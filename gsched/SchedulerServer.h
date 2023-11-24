@@ -46,13 +46,12 @@ public:
     return true;
   }
   void TryAskRun() {
+    timer_.cancel();
     while (true) {
       auto runnable = policy_.NextRunnable();
       if (runnable.first.empty()) {
         break;
-      }
-      if (runnable.second.count()) {
-        timer_.cancel();
+      } else if (runnable.second.count()) {
         timer_.expires_after(runnable.second);
         timer_.async_wait([this, runnable](const asio::error_code &error) {
           if (!error) {
