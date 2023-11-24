@@ -32,9 +32,9 @@ struct PipelineDesc {
   PipelineDesc(std::string name, std::size_t period,
                std::vector<SchedulerConfig::PipelineEntry::EpochEntry> epochs)
       : name(std::move(name)), period(period), epochs(std::move(epochs)) {
-    // setup edescs
-    std::transform(epochs.begin(), epochs.end(), std::back_inserter(descs),
-                   [](auto &epoch) {
+    // setup descs
+    std::transform(this->epochs.begin(), this->epochs.end(),
+                   std::back_inserter(descs), [](auto &epoch) {
                      return EpochDesc{epoch.epoch, epoch.node, epoch.wcet,
                                       epoch.deps, epoch.deps.size()};
                    });
