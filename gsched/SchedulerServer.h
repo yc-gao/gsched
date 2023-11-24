@@ -46,19 +46,22 @@ public:
     return true;
   }
   void TryAskRun() {
-    while (auto ident = policy_.NextRunnable()) {
-      auto &&plan = ident.value();
-      if (plan.second.count()) {
+    while (true) {
+      auto runnable = policy_.NextRunnable();
+      if (runnable.first.empty() && !runnable.second.count()) {
+        break;
+      }
+      if (runnable.second.count()) {
         timer_.cancel();
-        timer_.expires_after(plan.second);
-        timer_.async_wait([this, plan](const asio::error_code &error) {
+        timer_.expires_after(runnable.second);
+        timer_.async_wait([this, runnable](const asio::error_code &error) {
           if (!error) {
             TryAskRun();
           }
         });
         break;
       } else {
-        auto proxy = identity2proxy_[plan.first].lock();
+        auto proxy = identity2proxy_[runnable.first].lock();
         proxy->SendAskRun();
       }
     }

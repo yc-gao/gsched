@@ -2,8 +2,6 @@
 #include <chrono>
 #include <queue>
 
-#include <boost/optional.hpp>
-
 #include "config/config.h"
 
 namespace gsched {
@@ -28,11 +26,11 @@ public:
 
   void EmitAskRun(std::string node) { runq_.emplace(Entry{std::move(node)}); }
 
-  boost::optional<std::pair<std::string, std::chrono::nanoseconds>>
-  NextRunnable() {
+  // {"", 0} for nan
+  std::pair<std::string, std::chrono::nanoseconds> NextRunnable() {
     auto cur_time = std::chrono::steady_clock::now();
     if (runq_.empty()) {
-      return {};
+      return {"", std::chrono::nanoseconds(0)};
     }
     auto entry = runq_.top();
     if (entry.next_time <= cur_time) {
