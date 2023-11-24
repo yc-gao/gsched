@@ -8,33 +8,99 @@
 namespace gsched {
 
 struct PipelineDesc {
+  struct EpochDesc {
+    std::string epoch;
+    std::string node;
+    std::size_t wcet;
+    std::vector<std::string> deps;
+
+    std::size_t degree;
+  };
   const std::string name;
   const std::chrono::nanoseconds period;
   const std::vector<SchedulerConfig::PipelineEntry::EpochEntry> epochs;
 
+  std::vector<EpochDesc> descs;
+  std::unordered_map<std::string, EpochDesc *> name2epoch;
+  std::unordered_map<EpochDesc *, std::set<EpochDesc *>> rdeps;
+
+  std::set<EpochDesc *> s1;
+  std::set<EpochDesc *> s2;
   std::set<std::string> cached_askrun;
   std::chrono::nanoseconds off{0};
 
   PipelineDesc(std::string name, std::size_t period,
                std::vector<SchedulerConfig::PipelineEntry::EpochEntry> epochs)
-      : name(std::move(name)), period(period), epochs(std::move(epochs)) {}
+      : name(std::move(name)), period(period), epochs(std::move(epochs)) {
+    // setup edescs
+    std::transform(epochs.begin(), epochs.end(), std::back_inserter(descs),
+                   [](auto &epoch) {
+                     return EpochDesc{epoch.epoch, epoch.node, epoch.wcet,
+                                      epoch.deps, epoch.deps.size()};
+                   });
 
-  void EmitAskRun(std::string node) { cached_askrun.emplace(std::move(node)); }
+    // setup name2epoch
+    std::transform(
+        descs.begin(), descs.end(), std::inserter(name2epoch, name2epoch.end()),
+        [](auto &desc) { return std::make_pair(desc.epoch, &desc); });
+
+    // setup rdeps
+    for (auto &desc : descs) {
+      for (auto &&dep : desc.deps) {
+        rdeps[name2epoch[dep]].emplace(&desc);
+      }
+    }
+    Reset();
+  }
+
+  void Reset() {
+    // reset all stats
+    s1.clear();
+    s2.clear();
+    cached_askrun.clear();
+    off = std::chrono::nanoseconds(0);
+
+    std::transform(descs.begin(), descs.end(), std::inserter(s1, s1.end()),
+                   [](auto &desc) { return &desc; });
+  }
+
+  void EmitAskRun(std::string node) {
+    auto iter = std::find_if(s2.begin(), s2.end(),
+                             [&](auto &desc) { return desc->node == node; });
+    if (iter != s2.end()) {
+      EpochDesc *desc = *iter;
+      s2.erase(iter);
+      desc->degree = desc->deps.size();
+      s1.emplace(desc);
+      return;
+    }
+
+    cached_askrun.emplace(std::move(node));
+  }
 
   // {"", ...} for nop
   std::pair<std::string, std::chrono::nanoseconds>
   NextRunnable(std::chrono::time_point<std::chrono::steady_clock> tm) {
-    if (cached_askrun.empty()) {
-      return {"", std::chrono::nanoseconds(0)};
-    } else {
-      auto iter = cached_askrun.begin();
-      auto node = *iter;
-      cached_askrun.erase(iter);
-      return {node, std::chrono::nanoseconds(0)};
+    auto iter = std::find_if(s1.begin(), s1.end(), [&](auto &desc) {
+      return !desc->degree && cached_askrun.count(desc->node);
+    });
+    if (iter != s1.end()) {
+      EpochDesc *desc = *iter;
+      return {desc->node, std::chrono::nanoseconds(0)};
     }
+    return {"", std::chrono::nanoseconds(0)};
   }
-  void PopRunnable(
-      const std::pair<std::string, std::chrono::nanoseconds> &runnable) {}
+  void PopRunnable() {
+    auto iter = std::find_if(s1.begin(), s1.end(), [&](auto &desc) {
+      return !desc->degree && cached_askrun.count(desc->node);
+    });
+    CHECK(iter != s1.end()) << "";
+
+    EpochDesc *desc = *iter;
+    s1.erase(iter);
+    cached_askrun.erase(desc->node);
+    s2.emplace(desc);
+  }
 };
 
 class SchedulerPolicy {
@@ -78,7 +144,7 @@ public:
         continue;
       }
       if (!ret.second.count()) {
-        pipeline.PopRunnable(runnable);
+        pipeline.PopRunnable();
         return runnable;
       } else {
         if (ret.first.empty() || ret.second > runnable.second) {
