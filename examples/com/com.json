@@ -56,37 +56,29 @@
         },
         "pipelines": {
             "main": {
-                "period": 100,
+                "period": 100000000,
                 "epochs": [
                     {
-                        "epoch": "producer",
                         "node": "producer",
-                        "wcet": 12
+                        "wcet": 10000000
                     },
                     {
                         "node": "consumer1",
-                        "wcet": 12,
-                        "deps": [
-                            "producer"
-                        ]
-                    },
-                    {
-                        "node": "consumer1",
-                        "wcet": 12,
+                        "wcet": 10000000,
                         "deps": [
                             "producer"
                         ]
                     },
                     {
                         "node": "consumer2",
-                        "wcet": 12,
+                        "wcet": 10000000,
                         "deps": [
                             "producer"
                         ]
                     },
                     {
                         "node": "consumer3",
-                        "wcet": 12,
+                        "wcet": 10000000,
                         "deps": [
                             "producer"
                         ]

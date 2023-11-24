@@ -48,7 +48,7 @@ public:
   void TryAskRun() {
     while (true) {
       auto runnable = policy_.NextRunnable();
-      if (runnable.first.empty() && !runnable.second.count()) {
+      if (runnable.first.empty()) {
         break;
       }
       if (runnable.second.count()) {
