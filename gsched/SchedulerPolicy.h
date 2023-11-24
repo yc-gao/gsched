@@ -8,37 +8,16 @@
 namespace gsched {
 
 struct PipelineDesc {
-  struct EpochDesc {
-    std::string epoch;
-    std::string node;
-    std::size_t wcet;
-    std::vector<std::string> deps;
-
-    int degree;
-
-    EpochDesc(const SchedulerConfig::PipelineEntry::EpochEntry &entry)
-        : epoch(entry.epoch), node(entry.node), wcet(entry.wcet),
-          deps(entry.deps) {}
-  };
-
-  std::string name;
-  std::chrono::nanoseconds period;
-  std::vector<EpochDesc> epoch_desc;
-
-  std::unordered_map<std::string, EpochDesc *> epoch2desc;
-  std::unordered_map<EpochDesc *, std::set<EpochDesc *>> rdeps;
-
-  std::set<EpochDesc *> waiting_set;
-  std::set<EpochDesc *> running_set;
+  const std::string name;
+  const std::chrono::nanoseconds period;
+  const std::vector<SchedulerConfig::PipelineEntry::EpochEntry> epochs;
 
   std::set<std::string> cached_askrun;
-
   std::chrono::nanoseconds off{0};
 
-  PipelineDesc(
-      std::string name, std::size_t period,
-      const std::vector<SchedulerConfig::PipelineEntry::EpochEntry> &epochs)
-      : name(std::move(name)), period(period) {}
+  PipelineDesc(std::string name, std::size_t period,
+               std::vector<SchedulerConfig::PipelineEntry::EpochEntry> epochs)
+      : name(std::move(name)), period(period), epochs(std::move(epochs)) {}
 
   void EmitAskRun(std::string node) { cached_askrun.emplace(std::move(node)); }
 
@@ -59,15 +38,13 @@ struct PipelineDesc {
 };
 
 class SchedulerPolicy {
-
-  SchedulerConfig cfg_;
   std::vector<PipelineDesc> pipelines_;
 
   std::unordered_map<std::string, std::size_t> node2pipeline_;
 
 public:
-  SchedulerPolicy(const AppConfig &cfg) : cfg_(cfg.sche_cfg) {
-    std::transform(cfg_.pipelines.begin(), cfg_.pipelines.end(),
+  SchedulerPolicy(const AppConfig &cfg) {
+    std::transform(cfg.sche_cfg.pipelines.begin(), cfg.sche_cfg.pipelines.end(),
                    std::back_inserter(pipelines_), [this](auto &&item) {
                      for (auto &&epoch : item.second.epochs) {
                        node2pipeline_[epoch.node] = pipelines_.size();

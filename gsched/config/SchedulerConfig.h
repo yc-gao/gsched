@@ -33,8 +33,8 @@ struct SchedulerConfig : public Config<SchedulerConfig> {
                          {"deps", entry.deps}};
     }
     friend void from_json(const nlohmann::json &j, EpochEntry &entry) {
+      entry.epoch = EpochEntry::Get<std::string>(j, "epoch");
       entry.node = EpochEntry::Get<std::string>(j, "node");
-      entry.epoch = EpochEntry::Get(j, "epoch", entry.node);
       entry.wcet = EpochEntry::Get<std::size_t>(j, "wcet");
       entry.deps = EpochEntry::Get(j, "deps", std::vector<std::string>());
     }
