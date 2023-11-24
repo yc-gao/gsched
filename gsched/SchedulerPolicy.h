@@ -29,7 +29,8 @@ public:
   void EmitAskRun(std::string node) { runq_.emplace(Entry{std::move(node)}); }
 
   boost::optional<std::pair<std::string, std::chrono::nanoseconds>>
-  NextRunnable(std::chrono::time_point<std::chrono::steady_clock> cur_time) {
+  NextRunnable() {
+    auto cur_time = std::chrono::steady_clock::now();
     if (runq_.empty()) {
       return {};
     }

@@ -24,7 +24,6 @@ class SchedulerServer {
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
   asio::steady_timer timer_;
-  std::chrono::time_point<std::chrono::steady_clock> cur_time_;
 
   std::unordered_map<std::string, std::weak_ptr<proxy_type>> identity2proxy_;
   // TODO: join auto
@@ -47,14 +46,13 @@ public:
     return true;
   }
   void TryAskRun() {
-    while (auto ident = policy_.NextRunnable(cur_time_)) {
+    while (auto ident = policy_.NextRunnable()) {
       auto &&plan = ident.value();
       if (plan.second.count()) {
         timer_.cancel();
         timer_.expires_after(plan.second);
         timer_.async_wait([this, plan](const asio::error_code &error) {
           if (!error) {
-            cur_time_ += plan.second;
             TryAskRun();
           }
         });
