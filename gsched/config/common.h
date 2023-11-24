@@ -7,6 +7,19 @@
 namespace gsched {
 
 template <typename C> struct Config {
+  template <typename T>
+  static auto Get(const nlohmann::json &j, const std::string &key, T &&val) {
+    if (j.contains(key)) {
+      return Get<std::remove_cv_t<std::remove_reference_t<T>>>(j, key);
+    } else {
+      return val;
+    }
+  }
+  template <typename T>
+  static T Get(const nlohmann::json j, const std::string &key) {
+    return j.at(key).template get<T>();
+  }
+
   static C FromString(const std::string &str) {
     return nlohmann::json::parse(str);
   }

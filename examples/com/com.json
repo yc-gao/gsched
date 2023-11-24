@@ -64,24 +64,32 @@
                         "wcet": 12
                     },
                     {
-                        "epoch": "consumer1",
                         "node": "consumer1",
-                        "wcet": 12
+                        "wcet": 12,
+                        "deps": [
+                            "producer"
+                        ]
                     },
                     {
-                        "epoch": "consumer11",
                         "node": "consumer1",
-                        "wcet": 12
+                        "wcet": 12,
+                        "deps": [
+                            "producer"
+                        ]
                     },
                     {
-                        "epoch": "consumer2",
                         "node": "consumer2",
-                        "wcet": 12
+                        "wcet": 12,
+                        "deps": [
+                            "producer"
+                        ]
                     },
                     {
-                        "epoch": "consumer3",
                         "node": "consumer3",
-                        "wcet": 12
+                        "wcet": 12,
+                        "deps": [
+                            "producer"
+                        ]
                     }
                 ]
             }

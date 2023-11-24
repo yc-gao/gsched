@@ -24,15 +24,19 @@ struct SchedulerConfig : public Config<SchedulerConfig> {
       std::string epoch;
       std::string node;
       std::size_t wcet;
+      std::vector<std::string> deps;
     };
     friend void to_json(nlohmann::json &j, const EpochEntry &entry) {
-      j = nlohmann::json{
-          {"epoch", entry.epoch}, {"node", entry.node}, {"wcet", entry.wcet}};
+      j = nlohmann::json{{"epoch", entry.epoch},
+                         {"node", entry.node},
+                         {"wcet", entry.wcet},
+                         {"deps", entry.deps}};
     }
     friend void from_json(const nlohmann::json &j, EpochEntry &entry) {
-      j.at("epoch").get_to(entry.epoch);
-      j.at("node").get_to(entry.node);
-      j.at("wcet").get_to(entry.wcet);
+      entry.node = EpochEntry::Get<std::string>(j, "node");
+      entry.epoch = EpochEntry::Get(j, "epoch", entry.node);
+      entry.wcet = EpochEntry::Get<std::size_t>(j, "wcet");
+      entry.deps = EpochEntry::Get(j, "deps", std::vector<std::string>());
     }
 
     std::size_t period;
@@ -42,8 +46,9 @@ struct SchedulerConfig : public Config<SchedulerConfig> {
     j = nlohmann::json{{"period", entry.period}, {"epochs", entry.epochs}};
   }
   friend void from_json(const nlohmann::json &j, PipelineEntry &entry) {
-    j.at("period").get_to(entry.period);
-    j.at("epochs").get_to(entry.epochs);
+    entry.period = PipelineEntry::Get<std::size_t>(j, "period");
+    entry.epochs = PipelineEntry::Get(j, "epochs",
+                                      std::vector<PipelineEntry::EpochEntry>());
   }
 
   std::map<std::string, BindingEntry> bind;
