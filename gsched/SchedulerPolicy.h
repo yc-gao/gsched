@@ -50,16 +50,6 @@ struct PipelineDesc {
         rdeps[name2epoch[dep]].emplace(&desc);
       }
     }
-    Reset();
-  }
-
-  void Reset() {
-    // reset all stats
-    s1.clear();
-    s2.clear();
-    cached_askrun.clear();
-    off = std::chrono::nanoseconds(0);
-
     std::transform(descs.begin(), descs.end(), std::inserter(s1, s1.end()),
                    [](auto &desc) { return &desc; });
   }
@@ -70,11 +60,18 @@ struct PipelineDesc {
     if (iter != s2.end()) {
       EpochDesc *desc = *iter;
       s2.erase(iter);
-      desc->degree = desc->deps.size();
-      s1.emplace(desc);
-      return;
+      if (s1.empty() && s2.empty()) {
+        std::transform(descs.begin(), descs.end(), std::inserter(s1, s1.end()),
+                       [](auto &desc) {
+                         desc.degree = desc.deps.size();
+                         return &desc;
+                       });
+      } else {
+        for (EpochDesc *dep : rdeps[desc]) {
+          dep->degree--;
+        }
+      }
     }
-
     cached_askrun.emplace(std::move(node));
   }
 
