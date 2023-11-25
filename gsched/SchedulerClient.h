@@ -22,6 +22,7 @@ class SchedulerClient {
   ConnConfig conn_cfg_;
 
   std::unique_ptr<Component> comp_;
+  std::shared_ptr<proxy_type> proxy_;
 
   bool shutdown_{false};
 
@@ -46,38 +47,48 @@ public:
   }
   bool HandleAskRun(proxy_type *proxy) {
     comp_->RunOnce();
-
-    if (shutdown_) {
-      proxy->SendDisconnect();
-    } else {
+    if (!shutdown_) {
       proxy->SendAskRun();
     }
     return true;
   }
   void HandleDisconnect(proxy_type *proxy) {}
 
-  void Start() {
-    comp_->Start();
-    auto proxy = proxy_type::Create(ctx_);
-    proxy->Socket().async_connect(
-        server_, [this, proxy](const asio::error_code &error) {
+  void ComStart() { comp_->Start(); }
+  void ComShutdown() { comp_->Shutdown(); }
+  void ProxyStart() {
+    proxy_ = proxy_type::Create(ctx_);
+    proxy_->Socket().async_connect(
+        server_, [this](const asio::error_code &error) {
           if (error) {
             LOG(ERROR) << "SchedulerClient connect to server failed, msg: "
                        << error.message();
           } else {
-            proxy->OnConnect(
-                [this, proxy = proxy.get()]() { return HandleConnect(proxy); });
-            proxy->SetIdentity(identity_);
-            proxy->SendIdentity();
-            proxy->SendConnect();
-            proxy->StartRecv();
+            proxy_->OnConnect([this, proxy = proxy_.get()]() {
+              return HandleConnect(proxy);
+            });
+            proxy_->SetIdentity(identity_);
+            proxy_->SendIdentity();
+            proxy_->SendConnect();
+            proxy_->StartRecv();
           }
         });
+  }
+  void ProxyShutdown() {
+    if (proxy_) {
+      proxy_->SendDisconnect();
+    }
+  }
+
+  void Start() {
+    ComStart();
+    ProxyStart();
   }
 
   void Shutdown() {
     shutdown_ = true;
-    comp_->Shutdown();
+    ProxyShutdown();
+    ComShutdown();
   }
 
   asio::io_context &GetCtx() { return ctx_; }
