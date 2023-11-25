@@ -61,7 +61,9 @@ public:
         break;
       } else {
         auto proxy = identity2proxy_[runnable.first].lock();
-        proxy->SendAskRun();
+        if (proxy) {
+          proxy->SendAskRun();
+        }
       }
     }
   }
