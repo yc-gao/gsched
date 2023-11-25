@@ -56,7 +56,7 @@
         },
         "pipelines": {
             "main": {
-                "period": 100000000,
+                "period": 1000000000,
                 "epochs": [
                     {
                         "epoch": "producer",

@@ -50,8 +50,6 @@ struct PipelineDesc {
         rdeps[name2epoch[dep]].emplace(&desc);
       }
     }
-    std::transform(descs.begin(), descs.end(), std::inserter(s1, s1.end()),
-                   [](auto &desc) { return &desc; });
   }
 
   void EmitAskRun(std::string node) {
@@ -60,16 +58,8 @@ struct PipelineDesc {
     if (iter != s2.end()) {
       EpochDesc *desc = *iter;
       s2.erase(iter);
-      if (s1.empty() && s2.empty()) {
-        std::transform(descs.begin(), descs.end(), std::inserter(s1, s1.end()),
-                       [](auto &desc) {
-                         desc.degree = desc.deps.size();
-                         return &desc;
-                       });
-      } else {
-        for (EpochDesc *dep : rdeps[desc]) {
-          dep->degree--;
-        }
+      for (EpochDesc *dep : rdeps[desc]) {
+        dep->degree--;
       }
     }
     cached_askrun.emplace(std::move(node));
@@ -78,6 +68,20 @@ struct PipelineDesc {
   // {"", ...} for nop
   std::pair<std::string, std::chrono::nanoseconds>
   NextRunnable(std::chrono::time_point<std::chrono::steady_clock> tm) {
+    if (s1.empty() && s2.empty()) {
+      tm -= off;
+      if (tm.time_since_epoch() > period) {
+        LOG(INFO) << "time sync...";
+        off += tm.time_since_epoch();
+        std::transform(descs.begin(), descs.end(), std::inserter(s1, s1.end()),
+                       [](auto &desc) {
+                         desc.degree = desc.deps.size();
+                         return &desc;
+                       });
+      } else {
+        return {"delay", period - tm.time_since_epoch()};
+      }
+    }
     auto iter = std::find_if(s1.begin(), s1.end(), [&](auto &desc) {
       return !desc->degree && cached_askrun.count(desc->node);
     });
@@ -140,7 +144,7 @@ public:
       if (runnable.first.empty()) {
         continue;
       }
-      if (!ret.second.count()) {
+      if (!runnable.second.count()) {
         pipeline.PopRunnable();
         return runnable;
       } else {
