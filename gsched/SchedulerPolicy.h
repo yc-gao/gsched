@@ -71,7 +71,6 @@ struct PipelineDesc {
     if (s1.empty() && s2.empty()) {
       tm -= off;
       if (tm.time_since_epoch() > period) {
-        LOG(INFO) << "time sync...";
         off += tm.time_since_epoch();
         std::transform(descs.begin(), descs.end(), std::inserter(s1, s1.end()),
                        [](auto &desc) {
