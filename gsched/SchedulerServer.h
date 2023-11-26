@@ -60,9 +60,7 @@ public:
         break;
       } else {
         auto proxy = node2proxy_[runnable.first];
-        if (proxy) {
-          proxy->SendAskRun();
-        }
+        proxy->SendAskRun();
       }
     }
   }
@@ -72,11 +70,7 @@ public:
     TrySchedule();
     return true;
   }
-  void HandleDisconnect(proxy_type *proxy) {
-    proxy->Close();
-
-    node2proxy_.erase(proxy->GetNode());
-  }
+  void HandleDisconnect(proxy_type *proxy) { proxy->Close(); }
 
   void StartAccept() {
     acceptor_.async_accept(
