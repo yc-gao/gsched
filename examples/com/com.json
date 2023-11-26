@@ -22,15 +22,17 @@
             "parameters": {}
         }
     },
-    "connections": {
-        "/num": {
+    "connections": [
+        {
+            "channel": "/num",
             "src": "producer",
             "dst": [
                 "consumer1",
-                "consumer2"
+                "consumer2",
+                "consumer3"
             ]
         }
-    },
+    ],
     "schedule": {
         "binding": {
             "producer": {
@@ -65,6 +67,7 @@
                     },
                     {
                         "node": "consumer1",
+                        "frame": 2,
                         "wcet": 10000000,
                         "deps": [
                             "producer"

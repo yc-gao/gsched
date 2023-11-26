@@ -22,9 +22,7 @@ void AsyncComPlugin::StartAccept() {
 }
 
 void AsyncComPlugin::StartConnect() {
-  for (auto &&item : conn_cfg_.conns) {
-    auto &&channel = item.first;
-    auto &&entry = item.second;
+  for (auto &&entry : conn_cfg_.conns) {
     if (entry.src == node_) {
       for (auto &&dst : entry.dst) {
         if (!endpoint2proxy_.count(dst)) {
@@ -74,8 +72,8 @@ void AsyncComPlugin::Commit(const std::string &channel) {
   buf.flip();
   buf.clear();
   for (auto &&item : conn_cfg_.conns) {
-    if (item.first == channel && item.second.src == node_) {
-      for (auto &&dst : item.second.dst) {
+    if (item.channel == channel && item.src == node_) {
+      for (auto &&dst : item.dst) {
         auto iter = endpoint2proxy_.find(dst);
         if (iter == endpoint2proxy_.end()) {
           LOG(ERROR) << "AsyncComPlugin connection to " << dst
