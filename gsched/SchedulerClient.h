@@ -65,7 +65,7 @@ public:
             proxy_->OnConnect([this, proxy = proxy_.get()]() {
               return HandleConnect(proxy);
             });
-            proxy_->SetIdentity(identity_);
+            proxy_->SetNode(identity_);
             proxy_->SendIdentity();
             proxy_->SendConnect();
             proxy_->StartRecv();

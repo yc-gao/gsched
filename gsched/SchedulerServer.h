@@ -42,7 +42,7 @@ public:
 
     proxy->SendConnect();
 
-    identity2proxy_.emplace(proxy->GetIdentity(), proxy->shared_from_this());
+    identity2proxy_.emplace(proxy->GetNode(), proxy->shared_from_this());
     return true;
   }
   void TryAskRun() {
@@ -69,14 +69,14 @@ public:
   }
 
   bool HandleAskRun(proxy_type *proxy) {
-    policy_.EmitAskRun(proxy->GetIdentity());
+    policy_.EmitAskRun(proxy->GetNode());
     TryAskRun();
     return true;
   }
   void HandleDisconnect(proxy_type *proxy) {
     proxy->Close();
 
-    identity2proxy_.erase(proxy->GetIdentity());
+    identity2proxy_.erase(proxy->GetNode());
   }
 
   void StartAccept() {
