@@ -44,7 +44,7 @@ public:
     proxy->SendConnect();
     return true;
   }
-  void TryAskRun() {
+  void TrySchedule() {
     timer_.cancel();
     while (true) {
       auto runnable = policy_.NextRunnable();
@@ -54,7 +54,7 @@ public:
         timer_.expires_after(runnable.second);
         timer_.async_wait([this, runnable](const asio::error_code &error) {
           if (!error) {
-            TryAskRun();
+            TrySchedule();
           }
         });
         break;
@@ -69,7 +69,7 @@ public:
 
   bool HandleAskRun(proxy_type *proxy) {
     policy_.EmitAskRun(proxy->GetNode());
-    TryAskRun();
+    TrySchedule();
     return true;
   }
   void HandleDisconnect(proxy_type *proxy) {
