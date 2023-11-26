@@ -81,10 +81,10 @@ struct PipelineDesc {
     if (iter != s2.end()) {
       EpochDesc *desc = *iter;
       s2.erase(iter);
-      LOG(INFO) << "Exit " << desc->node;
       for (EpochDesc *dep : rdeps[desc]) {
         dep->degree--;
       }
+      LOG(INFO) << "Exit " << desc->node;
     }
     cached_askrun.emplace(std::move(node));
   }
