@@ -17,7 +17,7 @@ class SchedulerClient {
 
   asio::io_context &ctx_;
   std::string server_;
-  std::string identity_;
+  std::string node_;
   NodeConfig::Entry cfg_;
   ConnConfig conn_cfg_;
 
@@ -28,9 +28,9 @@ class SchedulerClient {
 
 public:
   SchedulerClient(asio::io_context &ctx, const std::string &server,
-                  const std::string &identity, NodeConfig::Entry cfg,
+                  const std::string &node, NodeConfig::Entry cfg,
                   ConnConfig conn_cfg)
-      : ctx_(ctx), server_(server), identity_(identity), cfg_(std::move(cfg)),
+      : ctx_(ctx), server_(server), node_(node), cfg_(std::move(cfg)),
         conn_cfg_(std::move(conn_cfg)),
         comp_(ComponentRegistry::Instance().LoadComponent(cfg_.library,
                                                           cfg_.component)) {
@@ -65,7 +65,7 @@ public:
             proxy_->OnConnect([this, proxy = proxy_.get()]() {
               return HandleConnect(proxy);
             });
-            proxy_->SetNode(identity_);
+            proxy_->SetNode(node_);
             proxy_->SendIdentity();
             proxy_->SendConnect();
             proxy_->StartRecv();
@@ -90,7 +90,7 @@ public:
   }
 
   asio::io_context &GetCtx() { return ctx_; }
-  std::string GetIdentity() { return identity_; }
+  std::string GetIdentity() { return node_; }
   auto GetNodeConfig() { return cfg_; }
   auto GetConnConfig() { return conn_cfg_; }
 };
