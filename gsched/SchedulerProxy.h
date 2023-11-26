@@ -24,7 +24,7 @@ class SchedulerProxy
       COUNT
     };
     PacketType type;
-    char identity[64]; // terminated by zero
+    char node[64]; // terminated by zero
   };
 
   struct andop {
@@ -56,7 +56,7 @@ class SchedulerProxy
   boost::signals2::signal<bool(), andop> askrun_cb_;
   boost::signals2::signal<void()> disconnect_cb_;
 
-  std::string identity_;
+  std::string node_;
 
   SchedulerProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
   SchedulerProxy(asio::io_context &ctx) : sock_(ctx) {}
@@ -75,7 +75,7 @@ public:
       flag = askrun_cb_();
       break;
     case Packet::PacketType::IDENTITY:
-      identity_ = std::string(packet->identity);
+      node_ = std::string(packet->node);
       flag = true;
       break;
     case Packet::PacketType::DISCONNECT:
@@ -166,12 +166,11 @@ public:
     SendRaw(&p, sizeof(p));
   }
   void SendIdentity() {
-    CHECK(identity_.size() <= sizeof(Packet::identity) - 1)
-        << "identity size overflow";
-    auto size = identity_.size();
+    CHECK(node_.size() <= sizeof(Packet::node) - 1) << "node size overflow";
+    auto size = node_.size();
     Packet p{Packet::PacketType::IDENTITY};
-    std::memcpy(p.identity, identity_.data(), size);
-    p.identity[size] = '\0';
+    std::memcpy(p.node, node_.data(), size);
+    p.node[size] = '\0';
     SendRaw(&p, sizeof(p));
   }
   void SendDisconnect() {
@@ -181,8 +180,8 @@ public:
   }
   void Close() { SendDisconnect(); }
 
-  void SetIdentity(std::string identity) { identity_ = std::move(identity); }
-  std::string GetIdentity() { return identity_; }
+  void SetIdentity(std::string identity) { node_ = std::move(identity); }
+  std::string GetIdentity() { return node_; }
 
   typename Protocol::socket &Socket() { return sock_; }
 
