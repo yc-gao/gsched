@@ -81,6 +81,7 @@ struct PipelineDesc {
     if (iter != s2.end()) {
       EpochDesc *desc = *iter;
       s2.erase(iter);
+      LOG(INFO) << "Exit " << desc->node;
       for (EpochDesc *dep : rdeps[desc]) {
         dep->degree--;
       }
@@ -123,6 +124,7 @@ struct PipelineDesc {
     s1.erase(iter);
     cached_askrun.erase(desc->node);
     s2.emplace(desc);
+    LOG(INFO) << "Enter " << desc->node << " ...";
   }
 };
 
