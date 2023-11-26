@@ -15,14 +15,7 @@ class SchedulerProxy
   using pointer_type = std::shared_ptr<self_type>;
 
   struct Packet {
-    enum class PacketType {
-      NONE,
-      CONNECT,
-      ASKRUN,
-      IDENTITY,
-      DISCONNECT,
-      COUNT
-    };
+    enum class PacketType { NONE, CONNECT, ASKRUN, NODE, DISCONNECT, COUNT };
     PacketType type;
     char node[64]; // terminated by zero
   };
@@ -74,7 +67,7 @@ public:
     case Packet::PacketType::ASKRUN:
       flag = askrun_cb_();
       break;
-    case Packet::PacketType::IDENTITY:
+    case Packet::PacketType::NODE:
       node_ = std::string(packet->node);
       flag = true;
       break;
@@ -165,10 +158,10 @@ public:
     Packet p{Packet::PacketType::ASKRUN};
     SendRaw(&p, sizeof(p));
   }
-  void SendIdentity() {
+  void SendNode() {
     CHECK(node_.size() <= sizeof(Packet::node) - 1) << "node size overflow";
     auto size = node_.size();
-    Packet p{Packet::PacketType::IDENTITY};
+    Packet p{Packet::PacketType::NODE};
     std::memcpy(p.node, node_.data(), size);
     p.node[size] = '\0';
     SendRaw(&p, sizeof(p));

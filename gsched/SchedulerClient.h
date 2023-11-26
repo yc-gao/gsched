@@ -66,7 +66,7 @@ public:
               return HandleConnect(proxy);
             });
             proxy_->SetNode(node_);
-            proxy_->SendIdentity();
+            proxy_->SendNode();
             proxy_->SendConnect();
             proxy_->StartRecv();
           }
