@@ -25,20 +25,19 @@ void AsyncComPlugin::StartConnect() {
   for (auto &&item : conn_cfg_.conns) {
     auto &&channel = item.first;
     auto &&entry = item.second;
-    if (entry.src == identity_) {
+    if (entry.src == node_) {
       for (auto &&dst : entry.dst) {
         if (!endpoint2proxy_.count(dst)) {
-          Protocol::socket sock(ctx_);
-          auto proxy = proxy_type::Create(storage_, std::move(sock));
+          auto proxy = proxy_type::Create(storage_, Protocol::socket(ctx_));
+          endpoint2proxy_[dst] = proxy;
           proxy->Socket().async_connect(
               GSCHED_PREFIX "/" + dst + ".sock",
               [this, proxy](const asio::error_code &error) {
                 if (error) {
-                  LOG(ERROR) << "AsyncComPlugin connect failed, msg: "
-                             << error.message();
+                  LOG(ERROR)
+                      << "connect failed, waiting for server to startup...";
                 }
               });
-          endpoint2proxy_[dst] = proxy;
         }
       }
     }
@@ -74,7 +73,7 @@ void AsyncComPlugin::Commit(const std::string &channel) {
   buf.flip();
   buf.clear();
   for (auto &&item : conn_cfg_.conns) {
-    if (item.first == channel && item.second.src == identity_) {
+    if (item.first == channel && item.second.src == node_) {
       for (auto &&dst : item.second.dst) {
         auto iter = endpoint2proxy_.find(dst);
         if (iter == endpoint2proxy_.end()) {

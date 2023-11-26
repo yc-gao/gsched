@@ -10,8 +10,8 @@
 
 #include "ChannelStorage.h"
 #include "EndpointProxy.h"
-#include "gsched/config/config.h"
 #include "gsched/common.h"
+#include "gsched/config/config.h"
 
 namespace gsched {
 
@@ -19,7 +19,7 @@ class AsyncComPlugin {
   using Protocol = asio::local::stream_protocol;
   using proxy_type = EndpointProxy<Protocol>;
 
-  std::string identity_;
+  std::string node_;
   NodeConfig::Entry node_cfg_;
   ConnConfig conn_cfg_;
 
@@ -31,12 +31,11 @@ class AsyncComPlugin {
   std::unordered_map<std::string, std::shared_ptr<proxy_type>> endpoint2proxy_;
 
 public:
-  AsyncComPlugin(std::string identity, NodeConfig::Entry node_cfg,
+  AsyncComPlugin(std::string node, NodeConfig::Entry node_cfg,
                  ConnConfig conn_cfg, asio::io_context &ctx)
-      : identity_(std::move(identity)), node_cfg_(std::move(node_cfg)),
+      : node_(std::move(node)), node_cfg_(std::move(node_cfg)),
         conn_cfg_(std::move(conn_cfg)), ctx_(ctx),
-        acceptor_(ctx_, GSCHED_PREFIX "/" + identity_ + ".sock"), timer_(ctx_) {
-  }
+        acceptor_(ctx_, GSCHED_PREFIX "/" + node_ + ".sock"), timer_(ctx_) {}
 
   void StartAccept();
   void StartConnect();

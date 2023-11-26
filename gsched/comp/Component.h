@@ -18,8 +18,9 @@ public:
   virtual ~Component() {}
   virtual void Init(SchedulerClient *sche);
   virtual void Start() {}
-  virtual void RunOnce() = 0;
   virtual void Shutdown() {}
+
+  virtual void RunOnce() = 0;
 
   std::string GetNode() { return node_; }
   std::string Param(const std::string &key) { return cfg_.parameters[key]; }
