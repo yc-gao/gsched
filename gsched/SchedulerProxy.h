@@ -32,10 +32,11 @@ class SchedulerProxy
     using result_type = bool;
     template <typename InputIterator>
     bool operator()(InputIterator first, InputIterator last) const {
+      bool ret = true;
       if (first == last) {
-        return true;
+        return ret;
       }
-      bool ret = *first++;
+      ret = ret && *first++;
       while (first != last) {
         ret = ret && *first;
         ++first;
