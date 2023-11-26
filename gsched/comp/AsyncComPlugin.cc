@@ -35,7 +35,7 @@ void AsyncComPlugin::StartConnect() {
               [this, proxy](const asio::error_code &error) {
                 if (error) {
                   LOG(ERROR)
-                      << "connect failed, waiting for server to startup...";
+                      << "connect failed, waiting for node to startup...";
                 }
               });
         }
