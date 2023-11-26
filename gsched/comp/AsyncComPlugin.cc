@@ -46,6 +46,7 @@ void AsyncComPlugin::StartConnect() {
 
 void AsyncComPlugin::Start() {
   StartAccept();
+  // TODO: speed up
   timer_.expires_after(std::chrono::seconds(1));
   timer_.async_wait([this](const asio::error_code &error) {
     if (error == asio::error::operation_aborted) {
