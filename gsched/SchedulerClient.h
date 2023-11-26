@@ -41,7 +41,6 @@ public:
 
   bool HandleConnect(proxy_type *proxy) {
     proxy->OnAskRun([this, proxy]() { return HandleAskRun(proxy); });
-    proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
     proxy->SendAskRun();
     return true;
   }
@@ -50,7 +49,6 @@ public:
     proxy->SendAskRun();
     return true;
   }
-  void HandleDisconnect(proxy_type *proxy) {}
 
   void ComStart() { comp_->Start(); }
   void ComShutdown() { comp_->Shutdown(); }
@@ -59,15 +57,15 @@ public:
     proxy_->Socket().async_connect(
         server_, [this](const asio::error_code &error) {
           if (error) {
-            LOG(ERROR) << "SchedulerClient connect to server failed, msg: "
-                       << error.message();
+            LOG(ERROR) << "connect to server failed, msg: " << error.message();
           } else {
-            proxy_->OnConnect([this, proxy = proxy_.get()]() {
-              return HandleConnect(proxy);
-            });
             proxy_->SetNode(node_);
             proxy_->SendNode();
             proxy_->SendConnect();
+
+            proxy_->OnConnect([this, proxy = proxy_.get()]() {
+              return HandleConnect(proxy);
+            });
             proxy_->StartRecv();
           }
         });
