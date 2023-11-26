@@ -25,7 +25,7 @@ class SchedulerServer {
   Protocol::acceptor acceptor_;
   asio::steady_timer timer_;
 
-  std::unordered_map<std::string, std::weak_ptr<proxy_type>> identity2proxy_;
+  std::unordered_map<std::string, std::shared_ptr<proxy_type>> node2proxy_;
   // TODO: join auto
   std::vector<Process> clients_;
 
@@ -42,7 +42,7 @@ public:
 
     proxy->SendConnect();
 
-    identity2proxy_.emplace(proxy->GetNode(), proxy->shared_from_this());
+    node2proxy_.emplace(proxy->GetNode(), proxy->shared_from_this());
     return true;
   }
   void TryAskRun() {
@@ -60,7 +60,7 @@ public:
         });
         break;
       } else {
-        auto proxy = identity2proxy_[runnable.first].lock();
+        auto proxy = node2proxy_[runnable.first];
         if (proxy) {
           proxy->SendAskRun();
         }
@@ -76,7 +76,7 @@ public:
   void HandleDisconnect(proxy_type *proxy) {
     proxy->Close();
 
-    identity2proxy_.erase(proxy->GetNode());
+    node2proxy_.erase(proxy->GetNode());
   }
 
   void StartAccept() {
