@@ -74,7 +74,7 @@ public:
     return true;
   }
   void HandleDisconnect(proxy_type *proxy) {
-    proxy->SendDisconnect();
+    proxy->Close();
 
     identity2proxy_.erase(proxy->GetIdentity());
   }

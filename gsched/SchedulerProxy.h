@@ -46,6 +46,8 @@ class SchedulerProxy
 
   typename Protocol::socket sock_;
 
+  bool closed_{false};
+
   asio::streambuf rbuf_;
   asio::streambuf wbuf_;
 
@@ -144,12 +146,14 @@ public:
   }
 
   void SendRaw(const void *addr, std::size_t size) {
-    auto buf = wbuf_.prepare(size);
-    std::memcpy(buf.data(), addr, size);
-    wbuf_.commit(size);
+    if (!closed_) {
+      auto buf = wbuf_.prepare(size);
+      std::memcpy(buf.data(), addr, size);
+      wbuf_.commit(size);
 
-    if (wbuf_.size() <= size) {
-      StartSend();
+      if (wbuf_.size() <= size) {
+        StartSend();
+      }
     }
   }
 
@@ -171,7 +175,9 @@ public:
   void SendDisconnect() {
     Packet p{Packet::PacketType::DISCONNECT};
     SendRaw(&p, sizeof(p));
+    closed_ = true;
   }
+  void Close() { SendDisconnect(); }
 
   void SetIdentity(std::string identity) { identity_ = std::move(identity); }
   std::string GetIdentity() { return identity_; }

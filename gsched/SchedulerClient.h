@@ -47,9 +47,7 @@ public:
   }
   bool HandleAskRun(proxy_type *proxy) {
     comp_->RunOnce();
-    if (!shutdown_) {
-      proxy->SendAskRun();
-    }
+    proxy->SendAskRun();
     return true;
   }
   void HandleDisconnect(proxy_type *proxy) {}
@@ -76,7 +74,7 @@ public:
   }
   void ProxyShutdown() {
     if (proxy_) {
-      proxy_->SendDisconnect();
+      proxy_->Close();
     }
   }
 
