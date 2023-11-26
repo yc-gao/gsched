@@ -13,7 +13,7 @@ public:
     *reinterpret_cast<int *>(packet.data()) = num_;
     Commit("/num");
 
-    std::cout << GetIdentity() << ", num: " << num_++ << std::endl;
+    std::cout << GetNode() << ", num: " << num_++ << std::endl;
   }
 };
 

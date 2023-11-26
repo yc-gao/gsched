@@ -14,7 +14,7 @@ public:
   void Init(SchedulerClient *sche) override {
     Component::Init(sche);
     com_ = std::make_unique<AsyncComPlugin>(
-        sche->GetIdentity(), sche->GetNodeConfig(), sche->GetConnConfig(),
+        sche->GetNode(), sche->GetNodeConfig(), sche->GetConnConfig(),
         sche->GetCtx());
   }
   void Start() override { com_->Start(); }

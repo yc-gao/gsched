@@ -11,7 +11,7 @@ namespace gsched {
 class SchedulerClient;
 
 class Component {
-  std::string identity_;
+  std::string node_;
   NodeConfig::Entry cfg_;
 
 public:
@@ -21,7 +21,7 @@ public:
   virtual void RunOnce() = 0;
   virtual void Shutdown() {}
 
-  std::string GetIdentity() { return identity_; }
+  std::string GetNode() { return node_; }
   std::string Param(const std::string &key) { return cfg_.parameters[key]; }
 };
 

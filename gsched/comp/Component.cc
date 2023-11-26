@@ -5,7 +5,7 @@
 namespace gsched {
 
 void Component::Init(SchedulerClient *sche) {
-  identity_ = sche->GetIdentity();
+  node_ = sche->GetNode();
   cfg_ = sche->GetNodeConfig();
 }
 

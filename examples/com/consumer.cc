@@ -10,12 +10,12 @@ public:
   void RunOnce() override {
     auto packet = Fetch("/num");
     if (packet.size() >= sizeof(int)) {
-      std::cout << GetIdentity()
+      std::cout << GetNode()
                 << ", num: " << *reinterpret_cast<const int *>(packet.data())
                 << std::endl;
       Consume("/num");
     } else {
-      std::cout << GetIdentity() << ", empty packet" << std::endl;
+      std::cout << GetNode() << ", empty packet" << std::endl;
     }
   }
 };

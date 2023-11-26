@@ -90,7 +90,7 @@ public:
   }
 
   asio::io_context &GetCtx() { return ctx_; }
-  std::string GetIdentity() { return node_; }
+  std::string GetNode() { return node_; }
   auto GetNodeConfig() { return cfg_; }
   auto GetConnConfig() { return conn_cfg_; }
 };
