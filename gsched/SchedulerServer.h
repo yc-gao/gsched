@@ -101,19 +101,18 @@ public:
     std::transform(
         cfg_.node_cfg.nodes.begin(), cfg_.node_cfg.nodes.end(),
         std::back_inserter(clients), [&](auto &&item) {
-          auto &&identity = item.first;
+          auto &&node = item.first;
           auto &&entry = item.second;
           std::vector<std::string> args;
           {
-            auto tmp = StringUtils::Join(cfg_.sche_cfg.bind[identity].cpu, ",");
+            auto tmp = StringUtils::Join(cfg_.sche_cfg.bind[node].cpu, ",");
             if (!tmp.empty()) {
               args.insert(args.end(), {"taskset", "-c", tmp});
             }
           }
-          args.insert(args.end(),
-                      {"gsched_loader", "--node", identity, "--server",
-                       GSCHED_SERVER_PATH, "--cfg", entry.Dump(), "--conn",
-                       cfg_.conn_cfg.Dump()});
+          args.insert(args.end(), {"gsched_loader", "--node", node, "--server",
+                                   GSCHED_SERVER_PATH, "--cfg", entry.Dump(),
+                                   "--conn", cfg_.conn_cfg.Dump()});
           return Process::Create(args);
         });
     using std::swap;
