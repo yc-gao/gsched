@@ -21,22 +21,25 @@ struct SchedulerConfig : public Config<SchedulerConfig> {
 
   struct PipelineEntry : public Config<PipelineEntry> {
     struct EpochEntry : public Config<EpochEntry> {
-      std::string epoch;
       std::string node;
+      std::size_t frame;
       std::size_t wcet;
       std::vector<std::string> deps;
+      std::vector<std::string> sdeps;
     };
     friend void to_json(nlohmann::json &j, const EpochEntry &entry) {
-      j = nlohmann::json{{"epoch", entry.epoch},
-                         {"node", entry.node},
+      j = nlohmann::json{{"node", entry.node},
+                         {"frame", entry.frame},
                          {"wcet", entry.wcet},
-                         {"deps", entry.deps}};
+                         {"deps", entry.deps},
+                         {"sdeps", entry.sdeps}};
     }
     friend void from_json(const nlohmann::json &j, EpochEntry &entry) {
-      entry.epoch = EpochEntry::Get<std::string>(j, "epoch");
       entry.node = EpochEntry::Get<std::string>(j, "node");
+      entry.frame = EpochEntry::Get(j, "frame", 1);
       entry.wcet = EpochEntry::Get<std::size_t>(j, "wcet");
       entry.deps = EpochEntry::Get(j, "deps", std::vector<std::string>());
+      entry.sdeps = EpochEntry::Get(j, "sdeps", std::vector<std::string>());
     }
 
     std::size_t period;

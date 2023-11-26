@@ -59,12 +59,11 @@
                 "period": 1000000000,
                 "epochs": [
                     {
-                        "epoch": "producer",
                         "node": "producer",
+                        "frame": 1,
                         "wcet": 10000000
                     },
                     {
-                        "epoch": "consumer1",
                         "node": "consumer1",
                         "wcet": 10000000,
                         "deps": [
@@ -72,8 +71,8 @@
                         ]
                     },
                     {
-                        "epoch": "consumer2",
                         "node": "consumer2",
+                        "frame": 5,
                         "wcet": 10000000,
                         "deps": [
                             "producer",
@@ -81,10 +80,9 @@
                         ]
                     },
                     {
-                        "epoch": "consumer3",
                         "node": "consumer3",
                         "wcet": 10000000,
-                        "deps": [
+                        "sdeps": [
                             "producer",
                             "consumer2"
                         ]

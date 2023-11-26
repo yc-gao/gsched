@@ -13,7 +13,7 @@ public:
       std::cout << GetNode()
                 << ", num: " << *reinterpret_cast<const int *>(packet.data())
                 << std::endl;
-      Consume("/num");
+      // Consume("/num");
     } else {
       std::cout << GetNode() << ", empty packet" << std::endl;
     }

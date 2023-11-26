@@ -9,11 +9,12 @@ namespace gsched {
 
 struct PipelineDesc {
   struct EpochDesc {
-    std::string epoch;
     std::string node;
+    std::size_t frame;
     std::size_t wcet;
-    std::vector<std::string> deps;
 
+    std::size_t fidx;
+    std::vector<EpochDesc *> deps;
     std::size_t degree;
   };
   const std::string name;
@@ -21,7 +22,6 @@ struct PipelineDesc {
   const std::vector<SchedulerConfig::PipelineEntry::EpochEntry> epochs;
 
   std::vector<EpochDesc> descs;
-  std::unordered_map<std::string, EpochDesc *> name2epoch;
   std::unordered_map<EpochDesc *, std::set<EpochDesc *>> rdeps;
 
   std::set<EpochDesc *> s1;
@@ -33,21 +33,44 @@ struct PipelineDesc {
                std::vector<SchedulerConfig::PipelineEntry::EpochEntry> epochs)
       : name(std::move(name)), period(period), epochs(std::move(epochs)) {
     // setup descs
-    std::transform(this->epochs.begin(), this->epochs.end(),
-                   std::back_inserter(descs), [](auto &epoch) {
-                     return EpochDesc{epoch.epoch, epoch.node, epoch.wcet,
-                                      epoch.deps, epoch.deps.size()};
-                   });
-
-    // setup name2epoch
-    std::transform(
-        descs.begin(), descs.end(), std::inserter(name2epoch, name2epoch.end()),
-        [](auto &desc) { return std::make_pair(desc.epoch, &desc); });
+    for (auto &&epoch : this->epochs) {
+      for (std::size_t i = 0; i < epoch.frame; i++) {
+        descs.emplace_back(EpochDesc{epoch.node, epoch.frame, epoch.wcet, i});
+      }
+    }
+    {
+      std::size_t index = 0;
+      for (auto &&epoch : this->epochs) {
+        for (std::size_t i = 1; i < epoch.frame; i++) {
+          EpochDesc *prev_desc = &descs[index + i - 1];
+          EpochDesc *desc = &descs[index + i];
+          desc->deps.emplace_back(prev_desc);
+        }
+        EpochDesc *desc = &descs[index];
+        for (auto &&dep : epoch.sdeps) {
+          auto iter =
+              std::find_if(descs.rbegin(), descs.rend(),
+                           [&](auto &&epoch) { return epoch.node == dep; });
+          if (iter != descs.rend()) {
+            desc->deps.emplace_back(&*iter);
+          }
+        }
+        for (auto &&dep : epoch.deps) {
+          auto iter =
+              std::find_if(descs.begin(), descs.end(),
+                           [&](auto &&epoch) { return epoch.node == dep; });
+          if (iter != descs.end()) {
+            desc->deps.emplace_back(&*iter);
+          }
+        }
+        index += epoch.frame;
+      }
+    }
 
     // setup rdeps
-    for (auto &desc : descs) {
-      for (auto &&dep : desc.deps) {
-        rdeps[name2epoch[dep]].emplace(&desc);
+    for (auto &&desc : descs) {
+      for (auto dep : desc.deps) {
+        rdeps[dep].emplace(&desc);
       }
     }
   }
