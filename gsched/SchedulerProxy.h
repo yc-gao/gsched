@@ -180,7 +180,7 @@ public:
   }
   void Close() { SendDisconnect(); }
 
-  void SetIdentity(std::string identity) { node_ = std::move(identity); }
+  void SetIdentity(std::string node) { node_ = std::move(node); }
   std::string GetIdentity() { return node_; }
 
   typename Protocol::socket &Socket() { return sock_; }
