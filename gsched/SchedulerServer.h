@@ -111,7 +111,7 @@ public:
             }
           }
           args.insert(args.end(),
-                      {"gsched_loader", "--identity", identity, "--server",
+                      {"gsched_loader", "--node", identity, "--server",
                        GSCHED_SERVER_PATH, "--cfg", entry.Dump(), "--conn",
                        cfg_.conn_cfg.Dump()});
           return Process::Create(args);
