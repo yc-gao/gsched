@@ -40,9 +40,8 @@ public:
     proxy->OnAskRun([this, proxy]() { return HandleAskRun(proxy); });
     proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
 
-    proxy->SendConnect();
-
     node2proxy_.emplace(proxy->GetNode(), proxy->shared_from_this());
+    proxy->SendConnect();
     return true;
   }
   void TryAskRun() {
