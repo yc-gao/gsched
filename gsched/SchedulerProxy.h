@@ -24,8 +24,7 @@ class SchedulerProxy
       COUNT
     };
     PacketType type;
-    std::size_t identity_size;
-    char identity[64];
+    char identity[64]; // terminated by zero
   };
 
   struct andop {
@@ -76,7 +75,7 @@ public:
       flag = askrun_cb_();
       break;
     case Packet::PacketType::IDENTITY:
-      identity_ = std::string(packet->identity, packet->identity_size);
+      identity_ = std::string(packet->identity);
       flag = true;
       break;
     case Packet::PacketType::DISCONNECT:
@@ -167,10 +166,12 @@ public:
     SendRaw(&p, sizeof(p));
   }
   void SendIdentity() {
-    std::size_t identity_size =
-        std::min(identity_.size(), sizeof(Packet::identity));
-    Packet p{Packet::PacketType::IDENTITY, identity_size};
-    std::memcpy(p.identity, identity_.data(), identity_size);
+    CHECK(identity_.size() <= sizeof(Packet::identity) - 1)
+        << "identity size overflow";
+    auto size = identity_.size();
+    Packet p{Packet::PacketType::IDENTITY};
+    std::memcpy(p.identity, identity_.data(), size);
+    p.identity[size] = '\0';
     SendRaw(&p, sizeof(p));
   }
   void SendDisconnect() {
