@@ -16,6 +16,7 @@ class SchedulerClient {
   using proxy_type = SchedulerProxy<Protocol>;
 
   asio::io_context &ctx_;
+  asio::steady_timer timer_;
   std::string server_;
   std::string node_;
   NodeConfig::Entry cfg_;
@@ -30,8 +31,8 @@ public:
   SchedulerClient(asio::io_context &ctx, const std::string &server,
                   const std::string &node, NodeConfig::Entry cfg,
                   ConnConfig conn_cfg)
-      : ctx_(ctx), server_(server), node_(node), cfg_(std::move(cfg)),
-        conn_cfg_(std::move(conn_cfg)),
+      : ctx_(ctx), timer_(ctx_), server_(server), node_(node),
+        cfg_(std::move(cfg)), conn_cfg_(std::move(conn_cfg)),
         comp_(ComponentRegistry::Instance().LoadComponent(cfg_.library,
                                                           cfg_.component)) {
     CHECK(comp_) << "SchedulerClient LoadComponent failed";
@@ -57,7 +58,14 @@ public:
     proxy_->Socket().async_connect(
         server_, [this](const asio::error_code &error) {
           if (error) {
-            LOG(ERROR) << "connect to server failed, msg: " << error.message();
+            LOG(ERROR) << "connect to SchedulerServer failed, waiting for "
+                          "server to startup...";
+            timer_.expires_after(std::chrono::milliseconds(100));
+            timer_.async_wait([this](const asio::error_code &error) {
+              if (!error) {
+                ProxyStart();
+              }
+            });
           } else {
             proxy_->SetNode(node_);
             proxy_->SendNode();
@@ -71,6 +79,7 @@ public:
         });
   }
   void ProxyShutdown() {
+    timer_.cancel();
     if (proxy_) {
       proxy_->Close();
     }
