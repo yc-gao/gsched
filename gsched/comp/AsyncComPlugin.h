@@ -95,7 +95,24 @@ public:
   gsl::span<char> Prepare(const std::string &channel, std::size_t size) {
     return storage_.Buffer(channel).front(size);
   }
-  void Commit(const std::string &channel);
+  void Commit(const std::string &channel) {
+    auto &&buf = storage_.Buffer(channel);
+    if (buf.back_count()) {
+      LOG(ERROR) << "not slot to store packet, skip send";
+      return;
+    }
+    buf.flip();
+    buf.clear();
+    for (auto &&dst : onodes_) {
+      auto iter = node2proxy_.find(dst);
+      if (iter == node2proxy_.end()) {
+        LOG(ERROR) << "AsyncComPlugin connection to " << dst
+                   << " not established";
+      } else {
+        iter->second->StartSend(channel);
+      }
+    }
+  }
 };
 
 } // namespace gsched
