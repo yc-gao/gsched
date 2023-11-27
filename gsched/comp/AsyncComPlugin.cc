@@ -42,7 +42,7 @@ void AsyncComPlugin::StartConnect() {
   }
 }
 
-void AsyncComPlugin::Start() {
+void AsyncComPlugin::Start(std::function<void(std::error_code)> cb) {
   StartAccept();
   // TODO: speed up
   timer_.expires_after(std::chrono::seconds(1));
@@ -56,9 +56,10 @@ void AsyncComPlugin::Start() {
       StartConnect();
     }
   });
+  cb(std::error_code());
 }
 
-void AsyncComPlugin::Shutdown() {
+void AsyncComPlugin::Shutdown(std::function<void(std::error_code)> cb) {
   timer_.cancel();
   acceptor_.cancel();
 }

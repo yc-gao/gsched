@@ -1,5 +1,7 @@
 #pragma once
+#include <functional>
 #include <memory>
+#include <system_error>
 #include <unordered_map>
 
 #include <dlfcn.h>
@@ -17,11 +19,17 @@ class Component {
 public:
   virtual ~Component() {}
   virtual void Init(SchedulerClient *sche);
-  virtual void Start() {}
-  virtual void Shutdown() {}
+  virtual void Start(std::function<void(std::error_code)> cb) {}
+  virtual void Shutdown(std::function<void(std::error_code)> cb) {}
 
   virtual void RunOnce() = 0;
 
+  void Start() {
+    Start([](std::error_code) {});
+  }
+  void Shutdown() {
+    Shutdown([](std::error_code) {});
+  }
   std::string GetNode() { return node_; }
   std::string Param(const std::string &key) { return cfg_.parameters[key]; }
 };

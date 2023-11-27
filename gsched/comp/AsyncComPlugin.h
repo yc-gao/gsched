@@ -1,7 +1,9 @@
 #pragma once
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <unordered_map>
 #include <vector>
 
@@ -40,8 +42,8 @@ public:
   void StartAccept();
   void StartConnect();
 
-  void Start();
-  void Shutdown();
+  void Start(std::function<void(std::error_code)> cb);
+  void Shutdown(std::function<void(std::error_code)> cb);
 
   gsl::span<char> Fetch(const std::string &channel) {
     return storage_.Buffer(channel).front();

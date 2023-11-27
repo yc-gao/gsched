@@ -3,6 +3,7 @@
 #include <string>
 
 #include <asio.hpp>
+#include <system_error>
 
 #include "SchedulerProxy.h"
 #include "common.h"
@@ -24,8 +25,6 @@ class SchedulerClient {
 
   std::unique_ptr<Component> comp_;
   std::shared_ptr<proxy_type> proxy_;
-
-  bool shutdown_{false};
 
 public:
   SchedulerClient(asio::io_context &ctx, const std::string &server,
@@ -51,32 +50,33 @@ public:
     return true;
   }
 
-  void ComStart() { comp_->Start(); }
-  void ComShutdown() { comp_->Shutdown(); }
-  void ProxyStart() {
+  void ProxyStart(int retry, std::function<void(std::error_code)> cb) {
     proxy_ = proxy_type::Create(ctx_);
-    proxy_->Socket().async_connect(
-        server_, [this](const asio::error_code &error) {
-          if (error) {
-            LOG(ERROR) << "connect to SchedulerServer failed, waiting for "
-                          "server to startup...";
-            timer_.expires_after(std::chrono::milliseconds(100));
-            timer_.async_wait([this](const asio::error_code &error) {
-              if (!error) {
-                ProxyStart();
-              }
-            });
-          } else {
-            proxy_->SetNode(node_);
-            proxy_->SendNode();
-            proxy_->SendConnect();
+    proxy_->Socket().async_connect(server_, [this, retry, cb](
+                                                const asio::error_code &error) {
+      if (error) {
+        if (retry) {
+          timer_.expires_after(std::chrono::milliseconds(100));
+          timer_.async_wait([this, retry, cb](const asio::error_code &error) {
+            if (!error) {
+              ProxyStart(retry - 1, cb);
+            } else {
+              cb(error);
+            }
+          });
+        } else {
+          cb(error);
+        }
+      } else {
+        proxy_->SetNode(node_);
+        proxy_->SendNode();
+        proxy_->SendConnect();
 
-            proxy_->OnConnect([this, proxy = proxy_.get()]() {
-              return HandleConnect(proxy);
-            });
-            proxy_->StartRecv();
-          }
-        });
+        proxy_->OnConnect(
+            [this, proxy = proxy_.get()]() { return HandleConnect(proxy); });
+        proxy_->StartRecv();
+      }
+    });
   }
   void ProxyShutdown() {
     timer_.cancel();
@@ -86,14 +86,27 @@ public:
   }
 
   void Start() {
-    ComStart();
-    ProxyStart();
+    comp_->Start([this](std::error_code ec) {
+      if (ec) {
+        LOG(ERROR) << "start component failed, msg: " << ec.message();
+        return;
+      }
+      ProxyStart(10, [this](std::error_code ec) {
+        LOG(ERROR) << "connect scheduler server failed, msg: " << ec.message();
+        proxy_.reset();
+        Shutdown();
+      });
+    });
   }
 
   void Shutdown() {
-    shutdown_ = true;
-    ProxyShutdown();
-    ComShutdown();
+    timer_.cancel();
+    if (proxy_) {
+      proxy_->OnDisconnect([this]() { comp_->Shutdown(); });
+      proxy_->Close();
+    } else {
+      comp_->Shutdown();
+    }
   }
 
   asio::io_context &GetCtx() { return ctx_; }
