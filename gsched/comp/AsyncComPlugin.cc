@@ -25,9 +25,9 @@ void AsyncComPlugin::StartConnect() {
   for (auto &&entry : conn_cfg_.conns) {
     if (entry.src == node_) {
       for (auto &&dst : entry.dst) {
-        if (!endpoint2proxy_.count(dst)) {
+        if (!node2proxy_.count(dst)) {
           auto proxy = proxy_type::Create(storage_, Protocol::socket(ctx_));
-          endpoint2proxy_[dst] = proxy;
+          node2proxy_[dst] = proxy;
           proxy->Socket().async_connect(
               GSCHED_PREFIX "/" + dst + ".sock",
               [this, proxy](const asio::error_code &error) {
@@ -75,8 +75,8 @@ void AsyncComPlugin::Commit(const std::string &channel) {
   for (auto &&item : conn_cfg_.conns) {
     if (item.channel == channel && item.src == node_) {
       for (auto &&dst : item.dst) {
-        auto iter = endpoint2proxy_.find(dst);
-        if (iter == endpoint2proxy_.end()) {
+        auto iter = node2proxy_.find(dst);
+        if (iter == node2proxy_.end()) {
           LOG(ERROR) << "AsyncComPlugin connection to " << dst
                      << " not established";
         } else {

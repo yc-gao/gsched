@@ -30,7 +30,7 @@ class AsyncComPlugin {
   asio::steady_timer timer_;
 
   ChannelStorage storage_;
-  std::unordered_map<std::string, std::shared_ptr<proxy_type>> endpoint2proxy_;
+  std::unordered_map<std::string, std::shared_ptr<proxy_type>> node2proxy_;
 
 public:
   AsyncComPlugin(std::string node, NodeConfig::Entry node_cfg,
