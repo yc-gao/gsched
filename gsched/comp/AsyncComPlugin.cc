@@ -21,42 +21,40 @@ void AsyncComPlugin::StartAccept() {
   });
 }
 
-void AsyncComPlugin::StartConnect() {
-  for (auto &&entry : conn_cfg_.conns) {
-    if (entry.src == node_) {
-      for (auto &&dst : entry.dst) {
-        if (!node2proxy_.count(dst)) {
-          auto proxy = proxy_type::Create(storage_, Protocol::socket(ctx_));
-          node2proxy_[dst] = proxy;
-          proxy->Socket().async_connect(
-              GSCHED_PREFIX "/" + dst + ".sock",
-              [this, proxy](const asio::error_code &error) {
-                if (error) {
-                  LOG(ERROR)
-                      << "connect failed, waiting for node to startup...";
-                }
-              });
-        }
-      }
-    }
+void AsyncComPlugin::StartConnect(std::function<void(std::error_code)> cb,
+                                  int cur, int retry) {
+  if (cur == onodes_.size()) {
+    cb(std::error_code());
+    return;
   }
+  auto proxy = proxy_type::Create(storage_, Protocol::socket(ctx_));
+  proxy->Socket().async_connect(
+      GSCHED_PREFIX "/" + onodes_[cur] + ".sock",
+      [this, cb, cur, retry, proxy](const asio::error_code &error) {
+        if (error) {
+          if (retry) {
+            timer_.expires_after(std::chrono::milliseconds(100));
+            timer_.async_wait(
+                [this, cb, cur, retry](const asio::error_code &ec) {
+                  if (ec) {
+                    cb(ec);
+                  } else {
+                    StartConnect(std::move(cb), cur, retry - 1);
+                  }
+                });
+          } else {
+            cb(error);
+          }
+        } else {
+          node2proxy_[onodes_[cur]] = proxy;
+          StartConnect(std::move(cb), cur + 1);
+        }
+      });
 }
 
 void AsyncComPlugin::Start(std::function<void(std::error_code)> cb) {
   StartAccept();
-  // TODO: speed up
-  timer_.expires_after(std::chrono::seconds(1));
-  timer_.async_wait([this](const asio::error_code &error) {
-    if (error == asio::error::operation_aborted) {
-      return;
-    }
-    if (error) {
-      LOG(ERROR) << "AsyncComPlugin timer failed, msg: " << error.message();
-    } else {
-      StartConnect();
-    }
-  });
-  cb(std::error_code());
+  StartConnect(std::move(cb));
 }
 
 void AsyncComPlugin::Shutdown(std::function<void(std::error_code)> cb) {
@@ -80,7 +78,7 @@ void AsyncComPlugin::Commit(const std::string &channel) {
           LOG(ERROR) << "AsyncComPlugin connection to " << dst
                      << " not established";
         } else {
-          iter->second->Send(channel);
+          iter->second->StartSend(channel);
         }
       }
     }

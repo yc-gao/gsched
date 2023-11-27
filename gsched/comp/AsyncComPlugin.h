@@ -5,6 +5,7 @@
 #include <string>
 #include <system_error>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include <asio.hpp>
@@ -21,9 +22,14 @@ class AsyncComPlugin {
   using Protocol = asio::local::stream_protocol;
   using proxy_type = EndpointProxy<Protocol>;
 
-  std::string node_;
-  NodeConfig::Entry node_cfg_;
-  ConnConfig conn_cfg_;
+  const std::string node_;
+  const NodeConfig::Entry node_cfg_;
+  const ConnConfig conn_cfg_;
+
+  const std::vector<std::string> inodes_;
+  const std::vector<std::string> onodes_;
+  const std::unordered_map<std::string, std::string>
+      channel2node_; // for output only
 
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
@@ -32,15 +38,51 @@ class AsyncComPlugin {
   ChannelStorage storage_;
   std::unordered_map<std::string, std::shared_ptr<proxy_type>> node2proxy_;
 
+  auto GetInputNode() {
+    std::unordered_set<std::string> tmp;
+    for (auto &&entry : conn_cfg_.conns) {
+      if (entry.dst.count(node_)) {
+        tmp.insert(entry.src);
+      }
+    }
+
+    std::vector<std::string> nodes(tmp.begin(), tmp.end());
+    return nodes;
+  }
+  auto GetOutputNode() {
+    std::unordered_set<std::string> tmp;
+    for (auto &&entry : conn_cfg_.conns) {
+      if (entry.src == node_) {
+        tmp.insert(entry.dst.begin(), entry.dst.end());
+      }
+    }
+    std::vector<std::string> nodes(tmp.begin(), tmp.end());
+    return nodes;
+  }
+  // for output channel only
+  std::unordered_map<std::string, std::string> GetChannel2Node() {
+    std::unordered_map<std::string, std::string> tmp;
+    for (auto &&entry : conn_cfg_.conns) {
+      if (entry.src == node_) {
+        for (auto &&dst : entry.dst) {
+          tmp.emplace(entry.channel, dst);
+        }
+      }
+    }
+    return tmp;
+  }
+
 public:
   AsyncComPlugin(std::string node, NodeConfig::Entry node_cfg,
                  ConnConfig conn_cfg, asio::io_context &ctx)
       : node_(std::move(node)), node_cfg_(std::move(node_cfg)),
-        conn_cfg_(std::move(conn_cfg)), ctx_(ctx),
+        conn_cfg_(std::move(conn_cfg)), inodes_(GetInputNode()),
+        onodes_(GetOutputNode()), channel2node_(GetChannel2Node()), ctx_(ctx),
         acceptor_(ctx_, GSCHED_PREFIX "/" + node_ + ".sock"), timer_(ctx_) {}
 
   void StartAccept();
-  void StartConnect();
+  void StartConnect(std::function<void(std::error_code)> cb, int cur = 0,
+                    int retry = 10);
 
   void Start(std::function<void(std::error_code)> cb);
   void Shutdown(std::function<void(std::error_code)> cb);

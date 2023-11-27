@@ -50,16 +50,16 @@ public:
     return true;
   }
 
-  void ProxyStart(int retry, std::function<void(std::error_code)> cb) {
-    proxy_ = proxy_type::Create(ctx_);
-    proxy_->Socket().async_connect(server_, [this, retry, cb](
-                                                const asio::error_code &error) {
+  void ConnectServer(std::function<void(std::error_code)> cb, int retry = 10) {
+    auto proxy = proxy_type::Create(ctx_);
+    proxy->Socket().async_connect(server_, [this, cb, retry, proxy](
+                                               const asio::error_code &error) {
       if (error) {
         if (retry) {
           timer_.expires_after(std::chrono::milliseconds(100));
-          timer_.async_wait([this, retry, cb](const asio::error_code &error) {
+          timer_.async_wait([this, cb, retry](const asio::error_code &error) {
             if (!error) {
-              ProxyStart(retry - 1, cb);
+              ConnectServer(cb, retry - 1);
             } else {
               cb(error);
             }
@@ -68,34 +68,32 @@ public:
           cb(error);
         }
       } else {
-        proxy_->SetNode(node_);
-        proxy_->SendNode();
-        proxy_->SendConnect();
+        proxy->SetNode(node_);
+        proxy->SendNode();
+        proxy->SendConnect();
 
-        proxy_->OnConnect(
-            [this, proxy = proxy_.get()]() { return HandleConnect(proxy); });
-        proxy_->StartRecv();
+        proxy->OnConnect(
+            [this, proxy = proxy.get()]() { return HandleConnect(proxy); });
+        proxy->StartRecv();
+
+        this->proxy_ = proxy;
       }
     });
-  }
-  void ProxyShutdown() {
-    timer_.cancel();
-    if (proxy_) {
-      proxy_->Close();
-    }
   }
 
   void Start() {
     comp_->Start([this](std::error_code ec) {
       if (ec) {
         LOG(ERROR) << "start component failed, msg: " << ec.message();
-        return;
+      } else {
+        ConnectServer([this](std::error_code ec) {
+          if (ec) {
+            LOG(ERROR) << "connect scheduler server failed, msg: "
+                       << ec.message();
+            Shutdown();
+          }
+        });
       }
-      ProxyStart(10, [this](std::error_code ec) {
-        LOG(ERROR) << "connect scheduler server failed, msg: " << ec.message();
-        proxy_.reset();
-        Shutdown();
-      });
     });
   }
 

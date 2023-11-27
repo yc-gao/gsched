@@ -15,7 +15,6 @@ class EndpointProxy
   using pointer_type = std::shared_ptr<self_type>;
 
   struct Packet {
-    std::size_t channel_size;
     char channel[128];
     std::size_t packet_size;
   };
@@ -31,13 +30,14 @@ class EndpointProxy
       : storage_(storage), sock_(std::move(sock)) {}
 
 public:
-  void Commit(std::string channel) { storage_.Buffer(channel).front(buf_); }
-  void Send(const std::string &channel) {
+  void StartSend(const std::string &channel) {
     auto &&buf = storage_.Buffer(channel);
     buf.back_ref();
 
-    packet_.channel_size = channel.size();
+    CHECK(channel.size() <= sizeof(Packet::channel) - 1)
+        << "channel size overflow";
     std::memcpy(packet_.channel, channel.data(), channel.size());
+    packet_.channel[channel.size()] = '\0';
     packet_.packet_size = buf.back().size();
 
     asio::async_write(
@@ -80,7 +80,7 @@ public:
             const Packet *packet =
                 reinterpret_cast<const Packet *>(buf_.data());
             if (packet->packet_size) {
-              std::string channel(packet->channel, packet->channel_size);
+              std::string channel(packet->channel);
               buf_.resize(packet->packet_size);
               asio::async_read(
                   sock_, asio::buffer(buf_),
@@ -92,7 +92,7 @@ public:
                       LOG(ERROR) << "EndpointProxy recv body failed, msg: "
                                  << error.message();
                     } else {
-                      Commit(std::move(channel));
+                      storage_.Buffer(channel).front(buf_);
                       StartRecv();
                     }
                   });
