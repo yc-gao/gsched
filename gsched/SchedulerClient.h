@@ -1,4 +1,5 @@
 #pragma once
+#include <iostream>
 #include <memory>
 #include <string>
 
@@ -50,7 +51,8 @@ public:
     return true;
   }
 
-  void ConnectServer(std::function<void(std::error_code)> cb, int retry = 10) {
+  void ConnectServer(std::function<void(const std::error_code &)> cb,
+                     int retry = 10) {
     auto proxy = proxy_type::Create(ctx_);
     proxy->Socket().async_connect(server_, [this, cb, retry, proxy](
                                                const asio::error_code &error) {
@@ -82,15 +84,13 @@ public:
   }
 
   void Start() {
-    comp_->Start([this](std::error_code ec) {
-      if (ec) {
-        LOG(ERROR) << "start component failed, msg: " << ec.message();
-      } else {
-        ConnectServer([this](std::error_code ec) {
+    comp_->Start([this](const std::error_code &ec) {
+      if (!ec) {
+        ConnectServer([this](const std::error_code &ec) {
           if (ec) {
             LOG(ERROR) << "connect scheduler server failed, msg: "
                        << ec.message();
-            Shutdown();
+            comp_->Shutdown();
           }
         });
       }
@@ -99,12 +99,8 @@ public:
 
   void Shutdown() {
     timer_.cancel();
-    if (proxy_) {
-      proxy_->OnDisconnect([this]() { comp_->Shutdown(); });
-      proxy_->Close();
-    } else {
-      comp_->Shutdown();
-    }
+    proxy_->OnDisconnect([this]() { comp_->Shutdown(); });
+    proxy_->Close();
   }
 
   asio::io_context &GetCtx() { return ctx_; }

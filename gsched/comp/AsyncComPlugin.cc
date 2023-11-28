@@ -21,8 +21,8 @@ void AsyncComPlugin::StartAccept() {
   });
 }
 
-void AsyncComPlugin::StartConnect(std::function<void(std::error_code)> cb,
-                                  int cur, int retry) {
+void AsyncComPlugin::StartConnect(
+    std::function<void(const std::error_code &)> cb, int cur, int retry) {
   if (cur == onodes_.size()) {
     cb(std::error_code());
     return;
@@ -33,16 +33,26 @@ void AsyncComPlugin::StartConnect(std::function<void(std::error_code)> cb,
       [this, cb, cur, retry, proxy](const asio::error_code &error) {
         if (error) {
           if (retry) {
+            LOG(INFO) << "connection from " << node_ << " to " << onodes_[cur]
+                      << " on " << GSCHED_PREFIX "/" + onodes_[cur] + ".sock"
+                      << " failed, retry...";
             timer_.expires_after(std::chrono::milliseconds(100));
             timer_.async_wait(
                 [this, cb, cur, retry](const asio::error_code &ec) {
                   if (ec) {
+                    LOG(ERROR)
+                        << "conection from " << node_ << " to " << onodes_[cur]
+                        << " on " << GSCHED_PREFIX "/" + onodes_[cur] + ".sock"
+                        << " failed, msg: " << ec.message();
                     cb(ec);
                   } else {
                     StartConnect(std::move(cb), cur, retry - 1);
                   }
                 });
           } else {
+            LOG(ERROR) << "conection from " << node_ << " to " << onodes_[cur]
+                       << " on " << GSCHED_PREFIX "/" + onodes_[cur] + ".sock"
+                       << " failed, msg: " << error.message();
             cb(error);
           }
         } else {
@@ -52,12 +62,12 @@ void AsyncComPlugin::StartConnect(std::function<void(std::error_code)> cb,
       });
 }
 
-void AsyncComPlugin::Start(std::function<void(std::error_code)> cb) {
+void AsyncComPlugin::Start(std::function<void(const std::error_code &)> cb) {
   StartAccept();
   StartConnect(std::move(cb));
 }
 
-void AsyncComPlugin::Shutdown(std::function<void(std::error_code)> cb) {
+void AsyncComPlugin::Shutdown(std::function<void(const std::error_code &)> cb) {
   timer_.cancel();
   acceptor_.cancel();
   node2proxy_.clear();

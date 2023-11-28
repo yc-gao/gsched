@@ -79,11 +79,12 @@ public:
         acceptor_(ctx_, GSCHED_PREFIX "/" + node_ + ".sock"), timer_(ctx_) {}
 
   void StartAccept();
-  void StartConnect(std::function<void(std::error_code)> cb, int cur = 0,
-                    int retry = 10);
+  // TODO: fix retry
+  void StartConnect(std::function<void(const std::error_code &)> cb,
+                    int cur = 0, int retry = 100);
 
-  void Start(std::function<void(std::error_code)> cb);
-  void Shutdown(std::function<void(std::error_code)> cb);
+  void Start(std::function<void(const std::error_code &)> cb);
+  void Shutdown(std::function<void(const std::error_code &)> cb);
 
   gsl::span<char> Fetch(const std::string &channel) {
     return storage_.Buffer(channel).front();
@@ -108,9 +109,9 @@ public:
                    << " not established";
       } else {
         buf.back_ref();
-        iter->second->Send(channel, buf.back(), [&buf](const std::error_code &ec) {
-          buf.back_unref();
-        });
+        iter->second->Send(
+            channel, buf.back(),
+            [&buf](const std::error_code &ec) { buf.back_unref(); });
       }
     }
   }

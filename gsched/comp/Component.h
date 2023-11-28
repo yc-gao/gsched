@@ -17,10 +17,9 @@ class Component {
   NodeConfig::Entry cfg_;
 
 public:
-  virtual ~Component() {}
   virtual void Init(SchedulerClient *sche);
-  virtual void Start(std::function<void(std::error_code)> cb) {}
-  virtual void Shutdown(std::function<void(std::error_code)> cb) {}
+  virtual void Start(std::function<void(const std::error_code&)> cb) {}
+  virtual void Shutdown(std::function<void(const std::error_code&)> cb) {}
 
   virtual void RunOnce() = 0;
 
