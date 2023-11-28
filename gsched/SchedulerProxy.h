@@ -75,7 +75,7 @@ public:
       disconnect_cb_();
       break;
     default:
-      LOG(ERROR)
+      GSCHED_LOG(ERROR)
           << "SchedulerProxy DispatchPacket failed, unknown packet type: "
           << static_cast<int>(packet->type);
       failure_cb_(asio::error::fault);
@@ -95,8 +95,8 @@ public:
         [this, self = this->shared_from_this()](const asio::error_code &error,
                                                 std::size_t bytes_transferred) {
           if (error) {
-            LOG(ERROR) << "SchedulerProxy Send failed, msg: "
-                       << error.message();
+            GSCHED_LOG(ERROR)
+                << "SchedulerProxy Send failed, msg: " << error.message();
             failure_cb_(error);
           } else {
             wbuf_.consume(bytes_transferred);
@@ -115,8 +115,8 @@ public:
           [this, self = this->shared_from_this()](
               const asio::error_code &error, std::size_t bytes_transferred) {
             if (error) {
-              LOG(ERROR) << "SchedulerProxy Recv failed, msg: "
-                         << error.message();
+              GSCHED_LOG(ERROR)
+                  << "SchedulerProxy Recv failed, msg: " << error.message();
               failure_cb_(error);
             } else {
               DispatchPacket();

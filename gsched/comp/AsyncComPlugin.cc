@@ -6,19 +6,20 @@
 namespace gsched {
 
 void AsyncComPlugin::StartAccept() {
-  acceptor_.async_accept([this](const asio::error_code &error,
-                                Protocol::socket peer) {
-    if (error == asio::error::operation_aborted) {
-      return;
-    }
-    if (error) {
-      LOG(ERROR) << "AsyncComPlugin accept failed, msg: " << error.message();
-    } else {
-      auto proxy = proxy_type::Create(storage_, std::move(peer));
-      proxy->StartRecv();
-      StartAccept();
-    }
-  });
+  acceptor_.async_accept(
+      [this](const asio::error_code &error, Protocol::socket peer) {
+        if (error == asio::error::operation_aborted) {
+          return;
+        }
+        if (error) {
+          GSCHED_LOG(ERROR)
+              << "AsyncComPlugin accept failed, msg: " << error.message();
+        } else {
+          auto proxy = proxy_type::Create(storage_, std::move(peer));
+          proxy->StartRecv();
+          StartAccept();
+        }
+      });
 }
 
 void AsyncComPlugin::StartConnect(
@@ -33,14 +34,15 @@ void AsyncComPlugin::StartConnect(
       [this, cb, cur, retry, proxy](const asio::error_code &error) {
         if (error) {
           if (retry) {
-            LOG(INFO) << "connection from " << node_ << " to " << onodes_[cur]
-                      << " on " << GSCHED_PREFIX "/" + onodes_[cur] + ".sock"
-                      << " failed, retry...";
+            GSCHED_LOG(INFO)
+                << "connection from " << node_ << " to " << onodes_[cur]
+                << " on " << GSCHED_PREFIX "/" + onodes_[cur] + ".sock"
+                << " failed, retry...";
             timer_.expires_after(std::chrono::milliseconds(100));
             timer_.async_wait(
                 [this, cb, cur, retry](const asio::error_code &ec) {
                   if (ec) {
-                    LOG(ERROR)
+                    GSCHED_LOG(ERROR)
                         << "conection from " << node_ << " to " << onodes_[cur]
                         << " on " << GSCHED_PREFIX "/" + onodes_[cur] + ".sock"
                         << " failed, msg: " << ec.message();
@@ -50,9 +52,10 @@ void AsyncComPlugin::StartConnect(
                   }
                 });
           } else {
-            LOG(ERROR) << "conection from " << node_ << " to " << onodes_[cur]
-                       << " on " << GSCHED_PREFIX "/" + onodes_[cur] + ".sock"
-                       << " failed, msg: " << error.message();
+            GSCHED_LOG(ERROR)
+                << "conection from " << node_ << " to " << onodes_[cur]
+                << " on " << GSCHED_PREFIX "/" + onodes_[cur] + ".sock"
+                << " failed, msg: " << error.message();
             cb(error);
           }
         } else {

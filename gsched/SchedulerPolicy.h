@@ -1,6 +1,6 @@
 #pragma once
-#include <iostream>
 #include <chrono>
+#include <iostream>
 #include <unordered_map>
 
 #include "config/config.h"
@@ -55,7 +55,7 @@ struct PipelineDesc {
           if (iter != descs.rend()) {
             desc->deps.emplace_back(&*iter);
           } else {
-            LOG(FATAL) << "cannot find sdep " << dep;
+            GSCHED_LOG(FATAL) << "cannot find sdep " << dep;
           }
         }
         for (auto &&dep : epoch.deps) {
@@ -65,7 +65,7 @@ struct PipelineDesc {
           if (iter != descs.end()) {
             desc->deps.emplace_back(&*iter);
           } else {
-            LOG(FATAL) << "cannot find dep " << dep;
+            GSCHED_LOG(FATAL) << "cannot find dep " << dep;
           }
         }
         index += epoch.frame;
@@ -151,7 +151,7 @@ public:
   void EmitAskRun(std::string node) {
     auto iter = node2pipeline_.find(node);
     if (iter == node2pipeline_.end()) {
-      LOG(ERROR)
+      GSCHED_LOG(ERROR)
           << "SchedulerPolicy emit askrun failed, no pipeline contain node "
           << node;
       return;

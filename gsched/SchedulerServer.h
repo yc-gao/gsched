@@ -79,7 +79,7 @@ public:
             return;
           }
           if (error) {
-            LOG(ERROR) << "accept error, msg: " << error.message();
+            GSCHED_LOG(ERROR) << "accept error, msg: " << error.message();
           } else {
             auto proxy = proxy_type::Create(std::move(peer));
             proxy->OnConnect(

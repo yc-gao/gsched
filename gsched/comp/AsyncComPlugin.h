@@ -97,7 +97,7 @@ public:
   void Commit(const std::string &channel) {
     auto &&buf = storage_.Buffer(channel);
     if (buf.back_count()) {
-      LOG(ERROR) << "not slot to store packet, skip send";
+      GSCHED_LOG(ERROR) << "not slot to store packet, skip send";
       return;
     }
     buf.flip();
@@ -105,8 +105,8 @@ public:
     for (auto &&dst : onodes_) {
       auto iter = node2proxy_.find(dst);
       if (iter == node2proxy_.end()) {
-        LOG(ERROR) << "AsyncComPlugin connection to " << dst
-                   << " not established";
+        GSCHED_LOG(ERROR) << "AsyncComPlugin connection to " << dst
+                          << " not established";
       } else {
         buf.back_ref();
         iter->second->Send(

@@ -88,8 +88,8 @@ public:
       if (!ec) {
         ConnectServer([this](const std::error_code &ec) {
           if (ec) {
-            LOG(ERROR) << "connect scheduler server failed, msg: "
-                       << ec.message();
+            GSCHED_LOG(ERROR)
+                << "connect scheduler server failed, msg: " << ec.message();
             comp_->Shutdown();
           }
         });

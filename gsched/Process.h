@@ -7,6 +7,8 @@
 #include <utility>
 #include <vector>
 
+#include "logging.h"
+
 namespace gsched {
 
 class Process {
@@ -24,7 +26,7 @@ public:
     pid_ = fork();
     if (pid_ == 0) {
       execvp(file, argv);
-      LOG(FATAL) << "Process execvp failed";
+      GSCHED_LOG(FATAL) << "Process execvp failed";
     }
   };
 

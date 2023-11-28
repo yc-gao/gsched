@@ -12,15 +12,15 @@ int main(int argc, char *argv[]) {
   asio::io_context ctx;
 
   gsched::AppConfig cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
-  LOG(INFO) << "app config: " << std::endl << cfg.Dump(2) << std::endl;
+  GSCHED_LOG(INFO) << "app config: " << std::endl << cfg.Dump(2) << std::endl;
   gsched::SchedulerServer server(std::move(cfg), ctx);
 
   asio::signal_set signals(ctx, SIGINT, SIGTERM);
   signals.async_wait([&](const asio::error_code &error, int sig) {
     if (error) {
-      LOG(ERROR) << "wait signal failed, msg: " << error.message();
+      GSCHED_LOG(ERROR) << "wait signal failed, msg: " << error.message();
     } else {
-      LOG(INFO) << "recv signal " << sig << ", prepare to shutdown...";
+      GSCHED_LOG(INFO) << "recv signal " << sig << ", prepare to shutdown...";
       server.Shutdown();
     }
   });

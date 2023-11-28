@@ -89,8 +89,8 @@ public:
             return;
           }
           if (error) {
-            LOG(ERROR) << "EndpointProxy recv header failed, msg: "
-                       << error.message();
+            GSCHED_LOG(ERROR)
+                << "EndpointProxy recv header failed, msg: " << error.message();
           } else {
             const Packet *packet =
                 reinterpret_cast<const Packet *>(buf_.data());
@@ -104,8 +104,9 @@ public:
                       const asio::error_code &error,
                       std::size_t bytes_transferred) {
                     if (error) {
-                      LOG(ERROR) << "EndpointProxy recv body failed, msg: "
-                                 << error.message();
+                      GSCHED_LOG(ERROR)
+                          << "EndpointProxy recv body failed, msg: "
+                          << error.message();
                     } else {
                       storage_.Buffer(channel).front(buf_);
                       StartRecv();
