@@ -28,8 +28,8 @@ class AsyncComPlugin {
 
   const std::vector<std::string> inodes_;
   const std::vector<std::string> onodes_;
-  const std::unordered_map<std::string, std::string>
-      channel2node_; // for output only
+  const std::unordered_map<std::string, std::set<std::string>>
+      channel2nodes_; // for output only
 
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
@@ -60,13 +60,11 @@ class AsyncComPlugin {
     return nodes;
   }
   // for output channel only
-  std::unordered_map<std::string, std::string> GetChannel2Node() {
-    std::unordered_map<std::string, std::string> tmp;
+  auto GetChannel2Nodes() {
+    std::unordered_map<std::string, std::set<std::string>> tmp;
     for (auto &&entry : conn_cfg_.conns) {
       if (entry.src == node_) {
-        for (auto &&dst : entry.dst) {
-          tmp.emplace(entry.channel, dst);
-        }
+        tmp[entry.channel].insert(entry.dst.begin(), entry.dst.end());
       }
     }
     return tmp;
@@ -77,7 +75,7 @@ public:
                  ConnConfig conn_cfg, asio::io_context &ctx)
       : node_(std::move(node)), node_cfg_(std::move(node_cfg)),
         conn_cfg_(std::move(conn_cfg)), inodes_(GetInputNode()),
-        onodes_(GetOutputNode()), channel2node_(GetChannel2Node()), ctx_(ctx),
+        onodes_(GetOutputNode()), channel2nodes_(GetChannel2Nodes()), ctx_(ctx),
         acceptor_(ctx_, GSCHED_PREFIX "/" + node_ + ".sock"), timer_(ctx_) {}
 
   void StartAccept();
@@ -109,7 +107,10 @@ public:
         LOG(ERROR) << "AsyncComPlugin connection to " << dst
                    << " not established";
       } else {
-        iter->second->StartSend(channel);
+        buf.back_ref();
+        iter->second->Send(channel, buf.back(), [&buf](const std::error_code &ec) {
+          buf.back_unref();
+        });
       }
     }
   }
