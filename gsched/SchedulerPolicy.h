@@ -53,6 +53,8 @@ struct PipelineDesc {
                            [&](auto &&epoch) { return epoch.node == dep; });
           if (iter != descs.rend()) {
             desc->deps.emplace_back(&*iter);
+          } else {
+            LOG(FATAL) << "cannot find sdep " << dep;
           }
         }
         for (auto &&dep : epoch.deps) {
@@ -61,6 +63,8 @@ struct PipelineDesc {
                            [&](auto &&epoch) { return epoch.node == dep; });
           if (iter != descs.end()) {
             desc->deps.emplace_back(&*iter);
+          } else {
+            LOG(FATAL) << "cannot find dep " << dep;
           }
         }
         index += epoch.frame;
