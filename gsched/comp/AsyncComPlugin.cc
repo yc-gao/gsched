@@ -60,6 +60,8 @@ void AsyncComPlugin::Start(std::function<void(std::error_code)> cb) {
 void AsyncComPlugin::Shutdown(std::function<void(std::error_code)> cb) {
   timer_.cancel();
   acceptor_.cancel();
+  node2proxy_.clear();
+  cb(std::error_code());
 }
 
 } // namespace gsched
