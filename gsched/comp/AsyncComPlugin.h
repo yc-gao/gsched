@@ -97,7 +97,8 @@ public:
   void Commit(const std::string &channel) {
     auto &&buf = storage_.Buffer(channel);
     if (buf.back_count()) {
-      GSCHED_LOG(ERROR) << "not slot to store packet, skip send";
+      GSCHED_LOG(ERROR) << "commit " << channel << " failed, msg: "
+                        << "no slot to store packet";
       return;
     }
     buf.flip();
