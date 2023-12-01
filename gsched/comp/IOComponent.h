@@ -5,7 +5,7 @@
 
 #include "AsyncComPlugin.h"
 #include "Component.h"
-#include "gsched/SchedulerClient.h"
+#include "gsched/scheduler/scheduler.h"
 
 namespace gsched {
 
@@ -19,10 +19,10 @@ public:
         std::make_unique<AsyncComPlugin>(sche->GetNode(), sche->GetNodeConfig(),
                                          sche->GetConnConfig(), sche->GetCtx());
   }
-  void Start(std::function<void(const std::error_code&)> cb) override {
+  void Start(std::function<void(const std::error_code &)> cb) override {
     com_->Start(std::move(cb));
   }
-  void Shutdown(std::function<void(const std::error_code&)> cb) override {
+  void Shutdown(std::function<void(const std::error_code &)> cb) override {
     com_->Shutdown(std::move(cb));
   }
 

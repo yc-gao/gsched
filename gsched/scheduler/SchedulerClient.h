@@ -7,9 +7,9 @@
 #include <system_error>
 
 #include "SchedulerProxy.h"
-#include "common.h"
-#include "comp/Component.h"
-#include "config/config.h"
+#include "gsched/common.h"
+#include "gsched/comp/Component.h"
+#include "gsched/config/config.h"
 
 namespace gsched {
 

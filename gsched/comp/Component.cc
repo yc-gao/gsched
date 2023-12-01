@@ -1,6 +1,6 @@
 #include "Component.h"
 
-#include "gsched/SchedulerClient.h"
+#include "gsched/scheduler/scheduler.h"
 
 namespace gsched {
 

@@ -3,8 +3,8 @@
 #include <iostream>
 #include <unordered_map>
 
-#include "config/config.h"
-#include "logging.h"
+#include "gsched/config/config.h"
+#include "gsched/support/logging.h"
 
 namespace gsched {
 

@@ -1,11 +1,10 @@
 #pragma once
 
-#include "SchedulerClient.h"
-#include "SchedulerServer.h"
 #include "comp/Component.h"
 #include "comp/IOComponent.h"
 #include "config/config.h"
-#include "logging.h"
+#include "scheduler/scheduler.h"
+#include "support/logging.h"
 
 namespace gsched {
 

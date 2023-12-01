@@ -7,7 +7,7 @@
 #include <gsl/span>
 
 #include "ChannelStorage.h"
-#include "gsched/logging.h"
+#include "gsched/support/logging.h"
 
 namespace gsched {
 
