@@ -22,6 +22,7 @@ int main(int argc, char *argv[]) {
                    << conn_cfg.Dump(2) << std::endl;
   gsched::SchedulerClient client(ctx, FLAGS_server, FLAGS_node, std::move(cfg),
                                  std::move(conn_cfg));
+  client.Start();
 
   asio::signal_set signals(ctx, SIGINT, SIGTERM);
   signals.async_wait([&](const asio::error_code &error, int sig) {

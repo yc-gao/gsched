@@ -2,9 +2,9 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <system_error>
 
 #include <asio.hpp>
-#include <system_error>
 
 #include "SchedulerProxy.h"
 #include "gsched/common.h"
@@ -18,28 +18,30 @@ class SchedulerClient {
   using proxy_type = SchedulerProxy<Protocol>;
 
   asio::io_context &ctx_;
-  asio::steady_timer timer_;
+
   std::string server_;
   std::string node_;
+
   NodeConfig::Entry cfg_;
   ConnConfig conn_cfg_;
 
   std::unique_ptr<Component> comp_;
+
   std::shared_ptr<proxy_type> proxy_;
 
 public:
   SchedulerClient(asio::io_context &ctx, const std::string &server,
                   const std::string &node, NodeConfig::Entry cfg,
                   ConnConfig conn_cfg)
-      : ctx_(ctx), timer_(ctx_), server_(server), node_(node),
-        cfg_(std::move(cfg)), conn_cfg_(std::move(conn_cfg)),
+      : ctx_(ctx), server_(server), node_(node), cfg_(std::move(cfg)),
+        conn_cfg_(std::move(conn_cfg)),
         comp_(ComponentRegistry::Instance().LoadComponent(cfg_.library,
                                                           cfg_.component)) {
-    CHECK(comp_) << "SchedulerClient LoadComponent failed";
+    CHECK(comp_) << "load component failed";
     comp_->Init(this);
-    Start();
   }
 
+  void HandleFailure(proxy_type *proxy, const std::error_code &ec) {}
   bool HandleConnect(proxy_type *proxy) {
     proxy->OnAskRun([this, proxy]() { return HandleAskRun(proxy); });
     proxy->SendAskRun();
@@ -51,34 +53,26 @@ public:
     return true;
   }
 
-  void ConnectServer(std::function<void(const std::error_code &)> cb,
-                     int retry = 10) {
+  void ConnectServer(std::function<void(const std::error_code &)> cb) {
     auto proxy = proxy_type::Create(ctx_);
-    proxy->Socket().async_connect(server_, [this, cb, retry, proxy](
+    proxy->Socket().async_connect(server_, [this, cb = std::move(cb), proxy](
                                                const asio::error_code &error) {
-      if (error) {
-        if (retry) {
-          timer_.expires_after(std::chrono::milliseconds(100));
-          timer_.async_wait([this, cb, retry](const asio::error_code &error) {
-            if (!error) {
-              ConnectServer(cb, retry - 1);
-            } else {
-              cb(error);
-            }
-          });
-        } else {
-          cb(error);
-        }
-      } else {
+      if (!error) {
         proxy->SetNode(node_);
         proxy->SendNode();
         proxy->SendConnect();
 
+        proxy->OnFailure(
+            [this, proxy = proxy.get()](const std::error_code &ec) {
+              HandleFailure(proxy, ec);
+            });
         proxy->OnConnect(
             [this, proxy = proxy.get()]() { return HandleConnect(proxy); });
-        proxy->StartRecv();
+        proxy->StartRecvLoop();
 
         this->proxy_ = proxy;
+      } else {
+        cb(error);
       }
     });
   }
@@ -98,7 +92,6 @@ public:
   }
 
   void Shutdown() {
-    timer_.cancel();
     proxy_->OnDisconnect([this]() { comp_->Shutdown(); });
     proxy_->Close();
   }

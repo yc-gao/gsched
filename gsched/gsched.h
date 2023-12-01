@@ -8,6 +8,6 @@
 
 namespace gsched {
 
-inline void Init(int argc, char *argv[]) { google::InitGoogleLogging(argv[0]); }
+void Init(int argc, char *argv[]);
 
 } // namespace gsched

@@ -18,74 +18,58 @@ class SchedulerServer {
   using Protocol = asio::local::stream_protocol;
   using proxy_type = SchedulerProxy<Protocol>;
 
-  AppConfig cfg_;
-  SchedulerPolicy policy_;
-
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
   asio::steady_timer timer_;
+
+  AppConfig cfg_;
+  SchedulerPolicy policy_;
 
   std::unordered_map<std::string, std::shared_ptr<proxy_type>> node2proxy_;
   // TODO: join auto
   std::vector<Process> clients_;
 
 public:
-  SchedulerServer(AppConfig cfg, asio::io_context &ctx)
-      : cfg_(std::move(cfg)), policy_(cfg_), ctx_(ctx),
-        acceptor_(ctx_, GSCHED_SERVER_PATH), timer_(ctx_) {
-    Start();
-  }
+  SchedulerServer(asio::io_context &ctx, AppConfig cfg)
+      : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), timer_(ctx_),
+        cfg_(std::move(cfg)), policy_(ctx_, cfg_, [this](std::string node) {
+          HandleTrigger(std::move(node));
+        }) {}
 
+  void HandleFailure(proxy_type *proxy, const std::error_code &ec) {}
   bool HandleConnect(proxy_type *proxy) {
     proxy->OnAskRun([this, proxy]() { return HandleAskRun(proxy); });
     proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
+    proxy->SendConnect();
 
     node2proxy_.emplace(proxy->GetNode(), proxy->shared_from_this());
-    proxy->SendConnect();
     return true;
   }
-  void TrySchedule() {
-    timer_.cancel();
-    while (true) {
-      auto runnable = policy_.NextRunnable();
-      if (runnable.first.empty()) {
-        break;
-      } else if (runnable.second.count()) {
-        timer_.expires_after(runnable.second);
-        timer_.async_wait([this, runnable](const asio::error_code &error) {
-          if (!error) {
-            TrySchedule();
-          }
-        });
-        break;
-      } else {
-        auto proxy = node2proxy_[runnable.first];
-        proxy->SendAskRun();
-      }
-    }
-  }
-
   bool HandleAskRun(proxy_type *proxy) {
-    policy_.EmitAskRun(proxy->GetNode());
-    TrySchedule();
+    policy_.OnAskRun(proxy->GetNode());
     return true;
   }
   void HandleDisconnect(proxy_type *proxy) { proxy->Close(); }
 
+  void HandleTrigger(std::string node) { node2proxy_.at(node)->SendAskRun(); }
+
   void StartAccept() {
     acceptor_.async_accept(
         [this](const asio::error_code &error, typename Protocol::socket peer) {
-          if (error == asio::error::operation_aborted) {
-            return;
-          }
-          if (error) {
-            GSCHED_LOG(ERROR) << "accept error, msg: " << error.message();
-          } else {
+          if (!error) {
             auto proxy = proxy_type::Create(std::move(peer));
             proxy->OnConnect(
                 [this, proxy = proxy.get()]() { return HandleConnect(proxy); });
-            proxy->StartRecv();
+            proxy->OnFailure(
+                [this, proxy = proxy.get()](const std::error_code &ec) {
+                  HandleFailure(proxy, ec);
+                });
+            proxy->StartRecvLoop();
             StartAccept();
+          } else {
+            if (error != asio::error::operation_aborted) {
+              GSCHED_LOG(ERROR) << "accept failed, msg: " << error.message();
+            }
           }
         });
   }
