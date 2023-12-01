@@ -85,7 +85,7 @@
                     {
                         "node": "consumer3",
                         "wcet": 10000000,
-                        "sdeps": [
+                        "deps": [
                             "producer",
                             "consumer2"
                         ]
