@@ -75,7 +75,7 @@
                     },
                     {
                         "node": "consumer2",
-                        "frame": 5,
+                        "frame": 2,
                         "wcet": 10000000,
                         "deps": [
                             "producer",
