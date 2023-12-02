@@ -35,5 +35,6 @@ int main(int argc, char *argv[]) {
   });
 
   ctx.run();
+  GSCHED_LOG(INFO) << FLAGS_node << " node shutdown successfully";
   return 0;
 }

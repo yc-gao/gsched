@@ -27,5 +27,6 @@ int main(int argc, char *argv[]) {
   });
 
   ctx.run();
+  GSCHED_LOG(INFO) << "gsched_launcher shutdown successfully";
   return 0;
 }
