@@ -78,15 +78,14 @@
                         "frame": 2,
                         "wcet": 10000000,
                         "deps": [
-                            "producer",
-                            "consumer1"
+                            "consumer1",
+                            "producer"
                         ]
                     },
                     {
                         "node": "consumer3",
                         "wcet": 10000000,
                         "deps": [
-                            "producer",
                             "consumer2"
                         ]
                     }

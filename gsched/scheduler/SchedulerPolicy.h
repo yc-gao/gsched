@@ -79,6 +79,9 @@ public:
         tcb_(desc->epoch->node);
       }
     } else {
+      for (EpochDesc *dep : desc->deps) {
+        OnAskRun(dep);
+      }
       if (std::all_of(desc->rdeps.begin(), desc->rdeps.end(),
                       [desc](EpochDesc *rdep) {
                         return rdep->eidx > desc->eidx ||
@@ -94,9 +97,6 @@ public:
             OnAskRun(rdep);
           }
         }
-      }
-      for (EpochDesc *dep : desc->deps) {
-        OnAskRun(dep);
       }
     }
   }
