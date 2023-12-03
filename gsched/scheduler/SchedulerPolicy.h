@@ -1,15 +1,12 @@
 #pragma once
 #include <algorithm>
-#include <chrono>
 #include <functional>
-#include <iostream>
 #include <set>
 #include <unordered_map>
 
 #include <asio.hpp>
 
-#include "gsched/config/config.h"
-#include "gsched/support/logging.h"
+#include "gsched/config/AppConfig.h"
 
 namespace gsched {
 

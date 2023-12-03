@@ -24,7 +24,6 @@ class SchedulerServer {
   SchedulerPolicy policy_;
 
   std::unordered_map<std::string, std::shared_ptr<proxy_type>> node2proxy_;
-  // TODO: join auto
   std::vector<Process> clients_;
 
 public:
@@ -63,10 +62,8 @@ public:
                 });
             proxy->StartRecvLoop();
             StartAccept();
-          } else {
-            if (error != asio::error::operation_aborted) {
-              GSCHED_LOG(ERROR) << "accept failed, msg: " << error.message();
-            }
+          } else if (error != asio::error::operation_aborted) {
+            GSCHED_LOG(ERROR) << "accept failed, msg: " << error.message();
           }
         });
   }
