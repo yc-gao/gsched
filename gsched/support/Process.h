@@ -32,7 +32,7 @@ public:
     }
   };
 
-  int kill(int sig) { return ::kill(pid_, sig); }
+  int kill(int sig = SIGTERM) { return ::kill(pid_, sig); }
 
   void join() { ::waitpid(pid_, nullptr, 0); }
   bool good() const { return pid_; }

@@ -19,11 +19,11 @@ int main(int argc, char *argv[]) {
 
   asio::signal_set signals(ctx, SIGINT, SIGTERM);
   signals.async_wait([&](const asio::error_code &error, int sig) {
-    if (error) {
-      GSCHED_LOG(ERROR) << "wait signal failed, msg: " << error.message();
-    } else {
+    if (!error) {
       GSCHED_LOG(INFO) << "recv signal " << sig << ", prepare to shutdown...";
       server.Shutdown();
+    } else {
+      GSCHED_LOG(ERROR) << "wait signal failed, msg: " << error.message();
     }
   });
 
