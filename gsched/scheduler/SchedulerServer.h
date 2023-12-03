@@ -8,7 +8,6 @@
 #include "SchedulerPolicy.h"
 #include "SchedulerProxy.h"
 #include "gsched/common.h"
-#include "gsched/config/config.h"
 #include "gsched/support/Process.h"
 #include "gsched/support/StringUtils.h"
 
