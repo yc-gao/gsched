@@ -9,10 +9,11 @@ int main(int argc, char *argv[]) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
   gsched::Init(argc, argv);
 
-  asio::io_context ctx;
-
   gsched::AppConfig cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
   GSCHED_LOG(INFO) << "app config: " << std::endl << cfg.Dump(2) << std::endl;
+
+  asio::io_context ctx;
+
   gsched::SchedulerServer server(ctx, std::move(cfg));
   server.Start();
 
