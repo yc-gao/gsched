@@ -1,5 +1,4 @@
 #pragma once
-#include <iostream>
 #include <memory>
 #include <string>
 #include <system_error>
@@ -37,7 +36,7 @@ public:
         conn_cfg_(std::move(conn_cfg)),
         comp_(ComponentRegistry::Instance().LoadComponent(cfg_.library,
                                                           cfg_.component)) {
-    CHECK(comp_) << "load component failed";
+    GSCHED_CHECK(comp_) << "load component failed";
     comp_->Init(this);
   }
 
