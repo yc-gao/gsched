@@ -19,7 +19,6 @@ class SchedulerServer {
 
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
-  asio::steady_timer timer_;
 
   AppConfig cfg_;
   SchedulerPolicy policy_;
@@ -30,10 +29,9 @@ class SchedulerServer {
 
 public:
   SchedulerServer(asio::io_context &ctx, AppConfig cfg)
-      : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), timer_(ctx_),
-        cfg_(std::move(cfg)), policy_(ctx_, cfg_, [this](std::string node) {
-          HandleTrigger(std::move(node));
-        }) {}
+      : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), cfg_(std::move(cfg)),
+        policy_(ctx_, cfg_,
+                [this](std::string node) { HandleTrigger(std::move(node)); }) {}
 
   void HandleFailure(proxy_type *proxy, const std::error_code &ec) {}
   bool HandleConnect(proxy_type *proxy) {
