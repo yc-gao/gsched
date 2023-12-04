@@ -65,6 +65,31 @@ void AsyncComPlugin::StartConnect(
       });
 }
 
+void AsyncComPlugin::Commit(const std::string &channel) {
+  auto &&buf = storage_.Buffer(channel);
+  if (buf.back_count()) {
+    GSCHED_LOG(ERROR) << "commit " << channel << " failed, msg: "
+                      << "no slot to store packet";
+    return;
+  }
+  GSCHED_LOG(INFO) << "commit " << channel << " message";
+
+  buf.flip();
+  buf.clear();
+  for (auto &&dst : onodes_) {
+    auto iter = node2proxy_.find(dst);
+    if (iter == node2proxy_.end()) {
+      GSCHED_LOG(ERROR) << "AsyncComPlugin connection to " << dst
+                        << " not established";
+    } else {
+      buf.back_ref();
+      iter->second->Send(
+          channel, buf.back(),
+          [&buf](const std::error_code &ec) { buf.back_unref(); });
+    }
+  }
+}
+
 void AsyncComPlugin::Start(std::function<void(const std::error_code &)> cb) {
   StartAccept();
   StartConnect(std::move(cb));

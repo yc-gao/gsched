@@ -81,7 +81,7 @@ public:
   void StartAccept();
   // TODO: fix retry
   void StartConnect(std::function<void(const std::error_code &)> cb,
-                    int cur = 0, int retry = 100);
+                    int cur = 0, int retry = 1000);
 
   void Start(std::function<void(const std::error_code &)> cb);
   void Shutdown(std::function<void(const std::error_code &)> cb);
@@ -94,28 +94,7 @@ public:
   gsl::span<char> Prepare(const std::string &channel, std::size_t size) {
     return storage_.Buffer(channel).front(size);
   }
-  void Commit(const std::string &channel) {
-    auto &&buf = storage_.Buffer(channel);
-    if (buf.back_count()) {
-      GSCHED_LOG(ERROR) << "commit " << channel << " failed, msg: "
-                        << "no slot to store packet";
-      return;
-    }
-    buf.flip();
-    buf.clear();
-    for (auto &&dst : onodes_) {
-      auto iter = node2proxy_.find(dst);
-      if (iter == node2proxy_.end()) {
-        GSCHED_LOG(ERROR) << "AsyncComPlugin connection to " << dst
-                          << " not established";
-      } else {
-        buf.back_ref();
-        iter->second->Send(
-            channel, buf.back(),
-            [&buf](const std::error_code &ec) { buf.back_unref(); });
-      }
-    }
-  }
+  void Commit(const std::string &channel);
 };
 
 } // namespace gsched
