@@ -1,4 +1,5 @@
 #pragma once
+#include <gsl/span>
 #include <iostream>
 #include <unordered_map>
 #include <vector>
@@ -29,7 +30,7 @@ public:
   }
   void clear() { fg_.resize(0); }
 
-  buffer_type &back() { return bg_; }
+  gsl::span<char> back() { return bg_; }
   std::size_t back_count() { return back_count_; }
   void back_ref() { back_count_++; }
   void back_unref() { back_count_--; }

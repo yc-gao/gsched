@@ -1,9 +1,11 @@
 #pragma once
+#include <functional>
 #include <memory>
+#include <system_error>
 
 #include "AsyncComPlugin.h"
 #include "Component.h"
-#include "gsched/SchedulerClient.h"
+#include "gsched/scheduler/scheduler.h"
 
 namespace gsched {
 
@@ -13,12 +15,16 @@ class IOComponent : public Component {
 public:
   void Init(SchedulerClient *sche) override {
     Component::Init(sche);
-    com_ = std::make_unique<AsyncComPlugin>(
-        sche->GetIdentity(), sche->GetNodeConfig(), sche->GetConnConfig(),
-        sche->GetCtx());
+    com_ =
+        std::make_unique<AsyncComPlugin>(sche->GetNode(), sche->GetNodeConfig(),
+                                         sche->GetConnConfig(), sche->GetCtx());
   }
-  void Start() override { com_->Start(); }
-  void Shutdown() override { com_->Shutdown(); }
+  void Start(std::function<void(const std::error_code &)> cb) override {
+    com_->Start(std::move(cb));
+  }
+  void Shutdown(std::function<void(const std::error_code &)> cb) override {
+    com_->Shutdown(std::move(cb));
+  }
 
   gsl::span<char> Fetch(const std::string &channel) {
     return com_->Fetch(channel);
