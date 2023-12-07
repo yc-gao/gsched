@@ -17,7 +17,7 @@ int main(int argc, char *argv[]) {
                    << gsched::GschedConfig::Dump(cfg, 2) << std::endl;
 
   asio::io_context ctx;
-  gsched::SchedulerServer s(ctx);
+  gsched::SchedulerServer s(ctx, std::move(cfg));
 
   asio::signal_set sig(ctx, SIGINT, SIGTERM);
   sig.async_wait([&](const asio::error_code &ec, int) {
