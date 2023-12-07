@@ -34,7 +34,7 @@
         }
     ],
     "schedule": {
-        "binding": {
+        "bindings": {
             "producer": {
                 "cpu": [
                     "0"
