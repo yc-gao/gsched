@@ -26,7 +26,9 @@ public:
   }
 
   void *LoadModule(std::string library) {
-    GSCHED_CHECK(!name2module_.count(library));
+    if (name2module_.count(library)) {
+      return name2module_[library];
+    }
     void *handler = dlopen(library.c_str(), RTLD_NOW | RTLD_LOCAL);
     GSCHED_CHECK(handler);
     return handler;

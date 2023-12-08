@@ -1,4 +1,5 @@
 #pragma once
+#include <memory>
 #include <vector>
 
 #include "asio/connect.hpp"
@@ -9,6 +10,8 @@
 #include "asio/steady_timer.hpp"
 #include "gsched/AppConfig.h"
 #include "gsched/common.h"
+#include "gsched/component/Component.h"
+#include "gsched/component/ComponentRegistry.h"
 
 namespace gsched {
 
@@ -22,13 +25,18 @@ class SchedulerClient {
   const NodeConfig node_;
   const std::vector<ConnConfig> conns_;
 
+  std::unique_ptr<Component> comp_;
+
   bool running_{true};
 
 public:
   SchedulerClient(asio::io_context &ctx, NodeConfig node,
                   std::vector<ConnConfig> conns)
       : ctx_(ctx), timer_(ctx_), node_(std::move(node)),
-        conns_(std::move(conns)) {
+        conns_(std::move(conns)),
+        comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
+                                                             node_.component)) {
+    GSCHED_CHECK(comp_);
     DoConnect();
   }
 
@@ -67,6 +75,7 @@ public:
     }
   }
   void HandleAskrun(server_proxy *proxy) {
+    comp_->RunOnce();
     if (running_) {
       proxy->SendAskrun();
     } else {
