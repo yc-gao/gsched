@@ -33,7 +33,7 @@ public:
   }
 
   void DoConnect(int retry = 10) {
-    GSCHED_CHECK(!retry);
+    GSCHED_CHECK(retry);
 
     auto proxy = server_proxy::Create(Protocol::socket(ctx_));
     proxy->Socket().async_connect(
@@ -45,6 +45,7 @@ public:
 
             proxy->OnConnect(
                 [this, proxy = proxy.get()]() { HandleConnect(proxy); });
+            proxy->StartRecv();
           } else {
             timer_.expires_after(std::chrono::milliseconds(100));
             timer_.async_wait([this, retry](const asio::error_code &ec) {
