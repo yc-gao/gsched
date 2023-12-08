@@ -5,10 +5,11 @@
 #include "asio/connect.hpp"
 #include "asio/io_context.hpp"
 #include "asio/local/stream_protocol.hpp"
+#include "asio/steady_timer.hpp"
 
 #include "BaseProxy.h"
-#include "asio/steady_timer.hpp"
 #include "gsched/AppConfig.h"
+#include "gsched/comm/IOComponent.h"
 #include "gsched/common.h"
 #include "gsched/component/Component.h"
 #include "gsched/component/ComponentRegistry.h"
@@ -37,7 +38,11 @@ public:
         comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
                                                              node_.component)) {
     GSCHED_CHECK(comp_);
-    DoConnect();
+    if (auto tmp = dynamic_cast<IOComponent *>(comp_.get())) {
+      tmp->Init(this, [this]() { DoConnect(); });
+    } else {
+      DoConnect();
+    }
   }
 
   void DoConnect(int retry = 10) {
