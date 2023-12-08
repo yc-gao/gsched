@@ -63,4 +63,6 @@ public:
 } // namespace gsched
 
 #define GSCHED_COMPONENT(name, cls)                                            \
-  { static ComponentRegister<cls> g_comp_register(name); }
+  namespace {                                                                  \
+  static ::gsched::ComponentRegister<cls> g_comp_register(name);               \
+  }

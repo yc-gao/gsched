@@ -1,22 +1,78 @@
 #pragma once
 #include <vector>
 
+#include "asio/connect.hpp"
 #include "asio/io_context.hpp"
+#include "asio/local/stream_protocol.hpp"
 
+#include "BaseProxy.h"
+#include "asio/steady_timer.hpp"
 #include "gsched/AppConfig.h"
+#include "gsched/common.h"
 
 namespace gsched {
 
 class SchedulerClient {
+  using Protocol = asio::local::stream_protocol;
+  using server_proxy = BaseProxy<Protocol>;
+
   asio::io_context &ctx_;
+  asio::steady_timer timer_;
+
+  const NodeConfig node_;
+  const std::vector<ConnConfig> conns_;
 
   bool running_{true};
 
 public:
-  // TODO:
   SchedulerClient(asio::io_context &ctx, NodeConfig node,
                   std::vector<ConnConfig> conns)
-      : ctx_(ctx) {}
+      : ctx_(ctx), timer_(ctx_), node_(std::move(node)),
+        conns_(std::move(conns)) {
+    DoConnect();
+  }
+
+  void DoConnect(int retry = 10) {
+    GSCHED_CHECK(!retry);
+
+    auto proxy = server_proxy::Create(Protocol::socket(ctx_));
+    proxy->Socket().async_connect(
+        GSCHED_SERVER_PATH, [this, retry, proxy](const asio::error_code &ec) {
+          if (!ec) {
+            proxy->Node(node_.name);
+            proxy->SendNode();
+            proxy->SendConnect();
+
+            proxy->OnConnect(
+                [this, proxy = proxy.get()]() { HandleConnect(proxy); });
+          } else {
+            timer_.expires_after(std::chrono::milliseconds(100));
+            timer_.async_wait([this, retry](const asio::error_code &ec) {
+              GSCHED_CHECK(!ec);
+              DoConnect(retry - 1);
+            });
+          }
+        });
+  }
+
+  void HandleConnect(server_proxy *proxy) {
+    proxy->OnAskrun([this, proxy]() { HandleAskrun(proxy); });
+    proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
+
+    if (running_) {
+      proxy->SendAskrun();
+    } else {
+      proxy->SendDisconnect();
+    }
+  }
+  void HandleAskrun(server_proxy *proxy) {
+    if (running_) {
+      proxy->SendAskrun();
+    } else {
+      proxy->SendDisconnect();
+    }
+  }
+  void HandleDisconnect(server_proxy *proxy) {}
 
   void Stop() { running_ = false; }
 };

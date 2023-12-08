@@ -167,8 +167,12 @@ struct AppConfig {
               .get<std::map<std::string, std::string>>(),
       });
     }
-    j.at("connections").get_to(cfg.conns);
-    j.at("schedule").get_to(cfg.sche);
+    if (j.contains("connections")) {
+      j.at("connections").get_to(cfg.conns);
+    }
+    if (j.contains("schedule")) {
+      j.at("schedule").get_to(cfg.sche);
+    }
   }
 };
 

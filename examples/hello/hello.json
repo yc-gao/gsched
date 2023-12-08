@@ -3,10 +3,11 @@
     "nodes": {
         "hello": {
             "library": "libhello.so",
+            "component": "hello",
             "parameters": {
                 "role": "hello"
             }
         }
     },
-    "connections": {}
+    "connections": []
 }
