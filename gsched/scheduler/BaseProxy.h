@@ -58,6 +58,7 @@ public:
         GSCHED_CHECK(false);
         break;
       }
+      rbuf_.consume(sizeof(Packet));
       if (flag) {
         StartRecv();
       }
