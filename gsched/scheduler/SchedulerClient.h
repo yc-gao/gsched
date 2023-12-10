@@ -89,6 +89,10 @@ public:
   }
   void HandleDisconnect(server_proxy *proxy) {}
 
+  auto &GetCtx() { return ctx_; }
+  auto GetConns() { return conns_; }
+  auto GetNodeConfig() { return node_; }
+
   void Stop() { running_ = false; }
 };
 } // namespace gsched
