@@ -16,8 +16,13 @@ struct Packet {
   enum PacketType { NONE, CONNECT, DISCONNECT, NODE, COUNT };
   PacketType type;
   union {
-    char node[64];
-    char channel[64];
+    struct {
+      char node[64];
+    };
+    struct {
+      char channel[64];
+      std::size_t size;
+    };
   };
 };
 

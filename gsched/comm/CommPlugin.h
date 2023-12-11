@@ -56,6 +56,8 @@ class CommPlugin {
           GSCHED_CHECK(!ec);
           auto proxy = proxy_type::Create(std::move(sock));
           proxy->OnConnect([this, proxy = proxy.get(), cb]() {
+            proxy->SendConnect();
+
             node2proxy_.emplace(proxy->Node(), proxy->shared_from_this());
             if (node2proxy_.size() == inodes_.size() + onodes_.size()) {
               cb();
