@@ -6,7 +6,6 @@
 #include "asio/read.hpp"
 #include "asio/streambuf.hpp"
 #include "asio/write.hpp"
-#include <boost/signals2.hpp>
 
 #include "gsched/logging.h"
 
@@ -30,8 +29,8 @@ class BaseProxy : public std::enable_shared_from_this<BaseProxy<Protocol>> {
   asio::streambuf rbuf_;
   asio::streambuf wbuf_;
 
-  boost::signals2::signal<bool()> conn_cb_;
-  boost::signals2::signal<void()> disconn_cb_;
+  std::function<bool()> conn_cb_;
+  std::function<void()> disconn_cb_;
 
   std::string node_;
 
@@ -46,7 +45,7 @@ public:
           reinterpret_cast<const Packet *>(rbuf_.data().data());
       switch (packet->type) {
       case Packet::CONNECT:
-        flag = *conn_cb_();
+        flag = conn_cb_();
         break;
       case Packet::DISCONNECT:
         disconn_cb_();
@@ -78,10 +77,10 @@ public:
   }
 
   template <typename F> void OnConnect(F &&cb) {
-    conn_cb_.connect(std::forward<F>(cb));
+    conn_cb_ = std::forward<F>(cb);
   }
   template <typename F> void OnDisconnect(F &&cb) {
-    disconn_cb_.connect(std::forward<F>(cb));
+    disconn_cb_ = std::forward<F>(cb);
   }
 
   void StartSend() {
