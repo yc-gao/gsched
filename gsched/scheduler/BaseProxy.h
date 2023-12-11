@@ -10,15 +10,21 @@
 #include "asio/write.hpp"
 #include <boost/signals2.hpp>
 
-#include "Packet.h"
 #include "gsched/logging.h"
 
 namespace gsched {
 
+namespace scheduler_detail {
+
+struct Packet {
+  enum PacketType { NONE, CONNECT, DISCONNECT, NODE, ASKRUN, COUNT };
+  PacketType type;
+  char node[64];
+};
+
 template <typename Protocol>
 class BaseProxy : public std::enable_shared_from_this<BaseProxy<Protocol>> {
   using pointer_type = std::shared_ptr<BaseProxy>;
-  using Packet = scheduler_detail::Packet;
 
   typename Protocol::socket sock_;
   asio::streambuf rbuf_;
@@ -139,4 +145,5 @@ public:
   }
 };
 
+} // namespace scheduler_detail
 } // namespace gsched

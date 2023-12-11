@@ -18,7 +18,7 @@ namespace gsched {
 
 class SchedulerClient {
   using Protocol = asio::local::stream_protocol;
-  using server_proxy = BaseProxy<Protocol>;
+  using server_proxy = scheduler_detail::BaseProxy<Protocol>;
 
   asio::io_context &ctx_;
   asio::steady_timer timer_;
