@@ -45,27 +45,39 @@ class BaseProxy : public std::enable_shared_from_this<BaseProxy<Protocol>> {
 public:
   void StartRecv() {
     if (rbuf_.size() >= sizeof(Packet)) {
-      bool flag{true};
       const Packet *packet =
           reinterpret_cast<const Packet *>(rbuf_.data().data());
       switch (packet->type) {
-      case Packet::CONNECT:
-        flag = conn_cb_();
-        break;
+      case Packet::CONNECT: {
+        rbuf_.consume(sizeof(Packet));
+        if (conn_cb_()) {
+          StartRecv();
+        }
+
+      } break;
       case Packet::DISCONNECT:
+        rbuf_.consume(sizeof(Packet));
         disconn_cb_();
-        flag = false;
         break;
       case Packet::NODE:
         node_ = std::string(packet->node);
+        rbuf_.consume(sizeof(Packet));
+        StartRecv();
         break;
+      case Packet::DATA: {
+        // auto buf = Alloc(packet->channel, packet->size);
+        // rbuf_.consume(sizeof(Packet));
+        // asio::async_read(sock_, asio::buffer(buf.data(), buf.size()),
+        //                  asio::transfer_exactly(buf.size()),
+        //                  [this, buf](const asio::error_code &ec,
+        //                              std::size_t bytes_transferred) {
+        //                    GSCHED_CHECK(!ec);
+        //                    StartRecv();
+        //                  });
+      } break;
       default:
         GSCHED_CHECK(false);
         break;
-      }
-      rbuf_.consume(sizeof(Packet));
-      if (flag) {
-        StartRecv();
       }
     } else {
       asio::async_read(
