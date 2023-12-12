@@ -87,7 +87,11 @@ public:
       proxy->SendDisconnect();
     }
   }
-  void HandleDisconnect(server_proxy *proxy) {}
+  void HandleDisconnect(server_proxy *proxy) {
+    if (auto tmp = dynamic_cast<IOComponent *>(comp_.get())) {
+      tmp->Stop();
+    }
+  }
 
   auto &GetCtx() { return ctx_; }
   auto GetConns() { return conns_; }

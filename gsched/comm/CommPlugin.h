@@ -26,6 +26,8 @@ class CommPlugin {
   const NodeConfig node_cfg_;
   const std::vector<ConnConfig> conns_cfg_;
 
+  bool running_{true};
+
   std::vector<std::string> inodes_;
   std::vector<std::string> onodes_;
 
@@ -115,6 +117,8 @@ public:
     DoAccept(cb);
     DoConnect(cb);
   }
+
+  void Stop() { running_ = false; }
 };
 
 } // namespace gsched
