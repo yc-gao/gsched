@@ -1,12 +1,18 @@
 #pragma once
 
+#include <deque>
+#include <functional>
 #include <memory>
+#include <utility>
 
+#include "asio/error.hpp"
+#include "asio/error_code.hpp"
 #include "asio/io_context.hpp"
 #include "asio/read.hpp"
 #include "asio/streambuf.hpp"
 #include "asio/write.hpp"
 
+#include "gsched/comm/Buffer.h"
 #include "gsched/logging.h"
 
 namespace gsched {
@@ -31,10 +37,12 @@ class BaseProxy : public std::enable_shared_from_this<BaseProxy<Protocol>> {
   using pointer_type = std::shared_ptr<BaseProxy>;
 
   typename Protocol::socket sock_;
-  asio::streambuf rbuf_;
-  asio::streambuf wbuf_;
+  Packet rpack_;
+  std::deque<std::pair<Packet, Slice>> wqueue_;
 
   std::function<bool()> conn_cb_;
+  std::function<Slice(const std::string &, std::size_t)> alloc_cb_;
+  std::function<void(const std::string &, Slice)> commit_cb_;
   std::function<void()> disconn_cb_;
 
   std::string node_;
@@ -44,53 +52,42 @@ class BaseProxy : public std::enable_shared_from_this<BaseProxy<Protocol>> {
 
 public:
   void StartRecv() {
-    if (rbuf_.size() >= sizeof(Packet)) {
-      const Packet *packet =
-          reinterpret_cast<const Packet *>(rbuf_.data().data());
-      switch (packet->type) {
-      case Packet::CONNECT: {
-        rbuf_.consume(sizeof(Packet));
-        if (conn_cb_()) {
-          StartRecv();
-        }
-
-      } break;
-      case Packet::DISCONNECT:
-        rbuf_.consume(sizeof(Packet));
-        disconn_cb_();
-        break;
-      case Packet::NODE:
-        node_ = std::string(packet->node);
-        rbuf_.consume(sizeof(Packet));
-        StartRecv();
-        break;
-      case Packet::DATA: {
-        // auto buf = Alloc(packet->channel, packet->size);
-        // rbuf_.consume(sizeof(Packet));
-        // asio::async_read(sock_, asio::buffer(buf.data(), buf.size()),
-        //                  asio::transfer_exactly(buf.size()),
-        //                  [this, buf](const asio::error_code &ec,
-        //                              std::size_t bytes_transferred) {
-        //                    GSCHED_CHECK(!ec);
-        //                    StartRecv();
-        //                  });
-      } break;
-      default:
-        GSCHED_CHECK(false);
-        break;
-      }
-    } else {
-      asio::async_read(
-          sock_, rbuf_, asio::transfer_at_least(sizeof(Packet) - rbuf_.size()),
-          [this, self = this->shared_from_this()](
-              const asio::error_code &ec, std::size_t bytes_transferred) {
-            if (ec == asio::error::eof) {
-              return;
+    asio::async_read(
+        sock_, asio::buffer(&rpack_, sizeof(rpack_)),
+        asio::transfer_exactly(sizeof(rpack_)),
+        [this, self = this->shared_from_this()](const asio::error_code &ec,
+                                                std::size_t bytes_transferred) {
+          GSCHED_CHECK(!ec);
+          switch (rpack_.type) {
+          case Packet::CONNECT: {
+            if (conn_cb_()) {
+              StartRecv();
             }
-            GSCHED_CHECK(!ec);
+          } break;
+          case Packet::DISCONNECT:
+            disconn_cb_();
+            break;
+          case Packet::NODE:
+            node_ = std::string(rpack_.node);
             StartRecv();
-          });
-    }
+            break;
+          case Packet::DATA: {
+            auto buf = alloc_cb_(rpack_.channel, rpack_.size);
+            asio::async_read(
+                sock_, asio::buffer(buf.data(), buf.size()),
+                asio::transfer_exactly(buf.size()),
+                [this, buf, self = this->shared_from_this()](
+                    const asio::error_code &ec, std::size_t bytes_transferred) {
+                  GSCHED_CHECK(!ec);
+                  commit_cb_(rpack_.channel, std::move(buf));
+                  StartRecv();
+                });
+          } break;
+          default:
+            GSCHED_CHECK(false);
+            break;
+          }
+        });
   }
 
   template <typename F> void OnConnect(F &&cb) {
@@ -99,42 +96,74 @@ public:
   template <typename F> void OnDisconnect(F &&cb) {
     disconn_cb_ = std::forward<F>(cb);
   }
+  template <typename F> void OnAlloc(F &&cb) {
+    alloc_cb_ = std::forward<F>(cb);
+  }
+  template <typename F> void OnCommit(F &&cb) {
+    commit_cb_ = std::forward<F>(cb);
+  }
 
   void StartSend() {
+    if (wqueue_.empty()) {
+      return;
+    }
+    const auto &item = wqueue_.front();
     asio::async_write(
-        sock_, wbuf_,
+        sock_, asio::buffer(&std::get<0>(item), sizeof(Packet)),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t bytes_transferred) {
           GSCHED_CHECK(!ec);
-          if (wbuf_.size()) {
+          const Slice &slice = std::get<1>(wqueue_.front());
+          if (slice) {
+            asio::async_write(
+                sock_, asio::buffer(slice.data(), slice.size()),
+                [this, self = this->shared_from_this()](
+                    const asio::error_code &ec, std::size_t bytes_transferred) {
+                  GSCHED_CHECK(!ec);
+                  wqueue_.pop_front();
+                  StartSend();
+                });
+          } else {
+            wqueue_.pop_front();
             StartSend();
           }
         });
   }
 
-  void SendRaw(const void *data, std::size_t size) {
-    auto buf = wbuf_.prepare(size);
-    std::memcpy(buf.data(), data, size);
-    wbuf_.commit(size);
-    if (wbuf_.size() == size) {
+  void SendConnect() {
+    Packet packet{Packet::CONNECT};
+    wqueue_.emplace_back(std::move(packet), Slice{nullptr, 0, 0});
+    if (wqueue_.size() == 1) {
       StartSend();
     }
   }
-
-  void SendConnect() {
-    Packet packet{Packet::CONNECT};
-    SendRaw(&packet, sizeof(packet));
-  }
   void SendDisconnect() {
     Packet packet{Packet::DISCONNECT};
-    SendRaw(&packet, sizeof(packet));
+    wqueue_.emplace_back(std::move(packet), Slice{nullptr, 0, 0});
+    if (wqueue_.size() == 1) {
+      StartSend();
+    }
   }
   void SendNode() {
     Packet packet{Packet::NODE};
     GSCHED_CHECK(node_.size() + 1 <= sizeof(Packet::node));
     std::memcpy(packet.node, node_.data(), node_.size());
     packet.node[node_.size()] = '\0';
-    SendRaw(&packet, sizeof(packet));
+    wqueue_.emplace_back(std::move(packet), Slice{nullptr, 0, 0});
+    if (wqueue_.size() == 1) {
+      StartSend();
+    }
+  }
+  void SendData(const std::string &channel, Slice slice) {
+    Packet packet{Packet::DATA};
+    GSCHED_CHECK(channel.size() + 1 <= sizeof(Packet::node));
+    std::memcpy(packet.channel, channel.data(), channel.size());
+    packet.channel[channel.size()] = '\0';
+    packet.size = slice.size();
+    wqueue_.emplace_back(std::move(packet), std::move(slice));
+    if (wqueue_.size() == 1) {
+      StartSend();
+    }
   }
 
   std::string Node() const { return node_; }
