@@ -13,7 +13,7 @@ namespace gsched {
 namespace comm_detail {
 
 struct Packet {
-  enum PacketType { NONE, CONNECT, DISCONNECT, NODE, COUNT };
+  enum PacketType { NONE, CONNECT, DISCONNECT, NODE, DATA, COUNT };
   PacketType type;
   union {
     struct {
