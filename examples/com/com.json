@@ -20,5 +20,37 @@
                 "consumer"
             ]
         }
-    ]
+    ],
+    "schedule": {
+        "bindings": {
+            "producer": {
+                "cpu": [
+                    "0"
+                ]
+            },
+            "consumer": {
+                "cpu": [
+                    "1"
+                ]
+            }
+        },
+        "pipelines": {
+            "main": {
+                "period": 1000000000,
+                "epochs": [
+                    {
+                        "node": "producer",
+                        "wcet": 10000000
+                    },
+                    {
+                        "node": "consumer",
+                        "wcet": 10000000,
+                        "deps": [
+                            "producer"
+                        ]
+                    }
+                ]
+            }
+        }
+    }
 }

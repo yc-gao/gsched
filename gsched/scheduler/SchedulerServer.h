@@ -7,6 +7,7 @@
 #include "asio/local/stream_protocol.hpp"
 
 #include "Proxy.h"
+#include "SchedulerPolicy.h"
 #include "gsched/AppConfig.h"
 #include "gsched/common.h"
 #include "gsched/logging.h"
@@ -21,13 +22,17 @@ class SchedulerServer {
   Protocol::acceptor acceptor_;
 
   const gsched::AppConfig cfg_;
+  SchedulerPolicy policy_;
 
   std::unordered_map<std::string, std::shared_ptr<client_proxy>> name2proxy_;
   bool running_{true};
 
 public:
   SchedulerServer(asio::io_context &ctx, gsched::AppConfig cfg)
-      : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), cfg_(std::move(cfg)) {
+      : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), cfg_(std::move(cfg)),
+        policy_(ctx_, cfg_, [this](const std::string &node) {
+          name2proxy_.at(node)->SendAskrun();
+        }) {
     DoAccept();
   }
 
@@ -57,7 +62,7 @@ public:
       }
     }
   }
-  void HandleAskrun(client_proxy *proxy) { proxy->SendAskrun(); }
+  void HandleAskrun(client_proxy *proxy) { policy_.OnAskrun(proxy->Node()); }
   void HandleDisconnect(client_proxy *proxy) {
     proxy->SendDisconnect();
     name2proxy_.erase(proxy->Node());
