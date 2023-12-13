@@ -9,7 +9,7 @@
 
 #include "Proxy.h"
 #include "gsched/AppConfig.h"
-#include "gsched/comm/IOComponent.h"
+#include "gsched/com/IOComponent.h"
 #include "gsched/common.h"
 #include "gsched/component/Component.h"
 #include "gsched/component/ComponentRegistry.h"

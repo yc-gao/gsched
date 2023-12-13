@@ -2,7 +2,7 @@
 #include <iostream>
 #include <thread>
 
-#include "gsched/comm/IOComponent.h"
+#include "gsched/com/IOComponent.h"
 #include "gsched/component/ComponentRegistry.h"
 
 class ProducerComponent : public gsched::IOComponent {

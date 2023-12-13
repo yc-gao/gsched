@@ -4,14 +4,14 @@
 #include <memory>
 
 #include "ChannelBuffer.h"
-#include "CommPlugin.h"
+#include "ComPlugin.h"
 #include "gsched/component/Component.h"
 
 namespace gsched {
 
 class SchedulerClient;
 class IOComponent : public Component {
-  std::unique_ptr<CommPlugin> comm_;
+  std::unique_ptr<ComPlugin> comm_;
 
 public:
   void Init(SchedulerClient *sche, std::function<void()> cb);

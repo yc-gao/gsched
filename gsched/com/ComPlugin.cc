@@ -1,10 +1,10 @@
-#include "CommPlugin.h"
+#include "ComPlugin.h"
 
 #include <cstddef>
 
 namespace gsched {
 
-void CommPlugin::DoAccept(std::function<void()> cb, int count) {
+void ComPlugin::DoAccept(std::function<void()> cb, int count) {
   if (count >= inodes_.size()) {
     return;
   }
@@ -35,7 +35,7 @@ void CommPlugin::DoAccept(std::function<void()> cb, int count) {
   });
 }
 
-void CommPlugin::DoConnect(std::function<void()> cb, int cur, int retry) {
+void ComPlugin::DoConnect(std::function<void()> cb, int cur, int retry) {
   if (cur >= onodes_.size()) {
     return;
   }

@@ -9,14 +9,14 @@
 #include "asio/local/stream_protocol.hpp"
 
 #include "ChannelBuffer.h"
+#include "Proxy.h"
 #include "gsched/AppConfig.h"
-#include "gsched/comm/Proxy.h"
 #include "gsched/common.h"
 #include "gsched/logging.h"
 
 namespace gsched {
 
-class CommPlugin {
+class ComPlugin {
   using Protocol = asio::local::stream_protocol;
   using proxy_type = comm_detail::BaseProxy<Protocol>;
 
@@ -56,7 +56,7 @@ class CommPlugin {
   void DoConnect(std::function<void()> cb, int cur = 0, int retry = 10);
 
 public:
-  CommPlugin(asio::io_context &ctx, NodeConfig node_cfg,
+  ComPlugin(asio::io_context &ctx, NodeConfig node_cfg,
              std::vector<ConnConfig> conns_cfg, std::function<void()> cb)
       : ctx_(ctx), acceptor_(ctx_, std::string(GSCHED_PREFIX) + "/" +
                                        node_cfg.name + ".sock"),
