@@ -57,6 +57,9 @@ public:
         asio::transfer_exactly(sizeof(rpack_)),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t bytes_transferred) {
+          if (ec == asio::error::eof && !bytes_transferred) {
+            return;
+          }
           GSCHED_CHECK(!ec);
           switch (rpack_.type) {
           case Packet::CONNECT: {

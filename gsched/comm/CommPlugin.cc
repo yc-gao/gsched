@@ -1,5 +1,7 @@
 #include "CommPlugin.h"
 
+#include <cstddef>
+
 namespace gsched {
 
 void CommPlugin::DoAccept(std::function<void()> cb, int count) {
@@ -12,6 +14,13 @@ void CommPlugin::DoAccept(std::function<void()> cb, int count) {
     GSCHED_CHECK(!ec);
     auto proxy = proxy_type::Create(std::move(sock));
     proxy->OnConnect([this, proxy = proxy.get(), cb]() {
+      proxy->OnAlloc([this](const std::string &channel, std::size_t size) {
+        return channel2buffer_[channel].prepare(size);
+      });
+      proxy->OnCommit([this](const std::string &channel, auto slice) {
+        channel2buffer_[channel].commit(std::move(slice));
+      });
+
       proxy->SendConnect();
 
       node2proxy_.emplace(proxy->Node(), proxy->shared_from_this());
