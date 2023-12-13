@@ -6,7 +6,7 @@
 #include "asio/io_context.hpp"
 #include "asio/local/stream_protocol.hpp"
 
-#include "BaseProxy.h"
+#include "Proxy.h"
 #include "gsched/AppConfig.h"
 #include "gsched/common.h"
 #include "gsched/logging.h"
@@ -32,7 +32,7 @@ public:
   }
 
   void DoAccept(int count = 0) {
-    if (count >= cfg_.nodes.size()) {
+    if (count >= cfg_.nodes.size() || !running_) {
       return;
     }
     acceptor_.async_accept([this, count](const asio::error_code &ec,
@@ -60,7 +60,6 @@ public:
   void HandleAskrun(client_proxy *proxy) { proxy->SendAskrun(); }
   void HandleDisconnect(client_proxy *proxy) {
     proxy->SendDisconnect();
-    proxy->Stop();
     name2proxy_.erase(proxy->Node());
   }
 

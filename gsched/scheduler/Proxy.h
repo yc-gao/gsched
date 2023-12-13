@@ -36,8 +36,6 @@ class BaseProxy : public std::enable_shared_from_this<BaseProxy<Protocol>> {
 
   std::string node_;
 
-  bool running_{true};
-
   BaseProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
 
 public:
@@ -136,8 +134,6 @@ public:
 
   std::string Node() const { return node_; }
   void Node(std::string node) { node_ = std::move(node); }
-
-  void Stop() { running_ = false; }
 
   typename Protocol::socket &Socket() { return sock_; }
   static pointer_type Create(typename Protocol::socket sock) {

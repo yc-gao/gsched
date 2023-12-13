@@ -7,7 +7,7 @@
 #include "asio/local/stream_protocol.hpp"
 #include "asio/steady_timer.hpp"
 
-#include "BaseProxy.h"
+#include "Proxy.h"
 #include "gsched/AppConfig.h"
 #include "gsched/comm/IOComponent.h"
 #include "gsched/common.h"
@@ -38,11 +38,7 @@ public:
         comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
                                                              node_.component)) {
     GSCHED_CHECK(comp_);
-    if (auto tmp = dynamic_cast<IOComponent *>(comp_.get())) {
-      tmp->Init(this, [this]() { DoConnect(); });
-    } else {
-      DoConnect();
-    }
+    DoConnect();
   }
 
   void DoConnect(int retry = 10) {
@@ -73,10 +69,20 @@ public:
     proxy->OnAskrun([this, proxy]() { HandleAskrun(proxy); });
     proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
 
-    if (running_) {
-      proxy->SendAskrun();
+    if (auto tmp = dynamic_cast<IOComponent *>(comp_.get())) {
+      tmp->Init(this, [this, proxy]() {
+        if (running_) {
+          proxy->SendAskrun();
+        } else {
+          proxy->SendDisconnect();
+        }
+      });
     } else {
-      proxy->SendDisconnect();
+      if (running_) {
+        proxy->SendAskrun();
+      } else {
+        proxy->SendDisconnect();
+      }
     }
   }
   void HandleAskrun(server_proxy *proxy) {
