@@ -8,7 +8,7 @@
 #include "asio/io_context.hpp"
 #include "asio/local/stream_protocol.hpp"
 
-#include "Buffer.h"
+#include "ChannelBuffer.h"
 #include "gsched/AppConfig.h"
 #include "gsched/comm/Proxy.h"
 #include "gsched/common.h"
@@ -19,7 +19,6 @@ namespace gsched {
 class CommPlugin {
   using Protocol = asio::local::stream_protocol;
   using proxy_type = comm_detail::BaseProxy<Protocol>;
-  using channel_buffer = comm_detail::Buffer;
 
   asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
@@ -33,7 +32,7 @@ class CommPlugin {
   std::vector<std::string> inodes_;
   std::vector<std::string> onodes_;
 
-  std::unordered_map<std::string, channel_buffer> channel2buffer_;
+  std::unordered_map<std::string, ChannelBuffer> channel2buffer_;
   std::unordered_map<std::string, std::shared_ptr<proxy_type>> node2proxy_;
 
   void Init() {

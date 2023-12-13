@@ -12,7 +12,7 @@
 #include "asio/streambuf.hpp"
 #include "asio/write.hpp"
 
-#include "gsched/comm/Buffer.h"
+#include "ChannelBuffer.h"
 #include "gsched/logging.h"
 
 namespace gsched {
@@ -38,11 +38,12 @@ class BaseProxy : public std::enable_shared_from_this<BaseProxy<Protocol>> {
 
   typename Protocol::socket sock_;
   Packet rpack_;
-  std::deque<std::pair<Packet, Slice>> wqueue_;
+  std::deque<std::pair<Packet, ChannelBuffer::Slice>> wqueue_;
 
   std::function<bool()> conn_cb_;
-  std::function<Slice(const std::string &, std::size_t)> alloc_cb_;
-  std::function<void(const std::string &, Slice)> commit_cb_;
+  std::function<ChannelBuffer::Slice(const std::string &, std::size_t)>
+      alloc_cb_;
+  std::function<void(const std::string &, ChannelBuffer::Slice)> commit_cb_;
   std::function<void()> disconn_cb_;
 
   std::string node_;
@@ -116,7 +117,7 @@ public:
         [this, self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t bytes_transferred) {
           GSCHED_CHECK(!ec);
-          const Slice &slice = std::get<1>(wqueue_.front());
+          const ChannelBuffer::Slice &slice = std::get<1>(wqueue_.front());
           if (slice) {
             asio::async_write(
                 sock_, asio::buffer(slice.data(), slice.size()),
@@ -135,14 +136,16 @@ public:
 
   void SendConnect() {
     Packet packet{Packet::CONNECT};
-    wqueue_.emplace_back(std::move(packet), Slice{nullptr, 0, 0});
+    wqueue_.emplace_back(std::move(packet),
+                         ChannelBuffer::Slice{nullptr, 0, 0});
     if (wqueue_.size() == 1) {
       StartSend();
     }
   }
   void SendDisconnect() {
     Packet packet{Packet::DISCONNECT};
-    wqueue_.emplace_back(std::move(packet), Slice{nullptr, 0, 0});
+    wqueue_.emplace_back(std::move(packet),
+                         ChannelBuffer::Slice{nullptr, 0, 0});
     if (wqueue_.size() == 1) {
       StartSend();
     }
@@ -152,12 +155,13 @@ public:
     GSCHED_CHECK(node_.size() + 1 <= sizeof(Packet::node));
     std::memcpy(packet.node, node_.data(), node_.size());
     packet.node[node_.size()] = '\0';
-    wqueue_.emplace_back(std::move(packet), Slice{nullptr, 0, 0});
+    wqueue_.emplace_back(std::move(packet),
+                         ChannelBuffer::Slice{nullptr, 0, 0});
     if (wqueue_.size() == 1) {
       StartSend();
     }
   }
-  void SendData(const std::string &channel, Slice slice) {
+  void SendData(const std::string &channel, ChannelBuffer::Slice slice) {
     Packet packet{Packet::DATA};
     GSCHED_CHECK(channel.size() + 1 <= sizeof(Packet::node));
     std::memcpy(packet.channel, channel.data(), channel.size());
