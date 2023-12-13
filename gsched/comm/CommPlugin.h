@@ -48,63 +48,8 @@ class CommPlugin {
     onodes_.insert(onodes_.end(), onodes.begin(), onodes.end());
   }
 
-  void DoAccept(std::function<void()> cb, int count = 0) {
-    if (count >= inodes_.size()) {
-      return;
-    }
-    acceptor_.async_accept([this, cb = std::move(cb),
-                            count](const asio::error_code &ec,
-                                   Protocol::socket sock) {
-      GSCHED_CHECK(!ec);
-      auto proxy = proxy_type::Create(std::move(sock));
-      proxy->OnConnect([this, proxy = proxy.get(), cb]() {
-        proxy->SendConnect();
-
-        node2proxy_.emplace(proxy->Node(), proxy->shared_from_this());
-        if (node2proxy_.size() == inodes_.size() + onodes_.size()) {
-          cb();
-        }
-        return true;
-      });
-      proxy->OnDisconnect([proxy = proxy.get()]() { proxy->SendDisconnect(); });
-      proxy->StartRecv();
-      DoAccept(std::move(cb), count + 1);
-    });
-  }
-
-  void DoConnect(std::function<void()> cb, int cur = 0, int retry = 10) {
-    if (cur >= onodes_.size()) {
-      return;
-    }
-    GSCHED_CHECK(retry);
-    auto proxy = proxy_type::Create(ctx_);
-    proxy->Socket().async_connect(
-        std::string(GSCHED_PREFIX) + "/" + onodes_[cur] + ".sock",
-        [this, node = onodes_[cur], proxy, cb = std::move(cb), cur,
-         retry](const asio::error_code &ec) {
-          if (!ec) {
-            proxy->Node(node);
-            proxy->SendNode();
-            proxy->SendConnect();
-            proxy->OnConnect([this, proxy = proxy.get(), cb]() {
-              node2proxy_.emplace(proxy->Node(), proxy->shared_from_this());
-              if (node2proxy_.size() == inodes_.size() + onodes_.size()) {
-                cb();
-              }
-              return false;
-            });
-            proxy->StartRecv();
-            DoConnect(std::move(cb), cur + 1);
-          } else {
-            timer_.expires_after(std::chrono::milliseconds(100));
-            timer_.async_wait([this, cb = std::move(cb), cur,
-                               retry](const asio::error_code &ec) {
-              GSCHED_CHECK(!ec);
-              DoConnect(std::move(cb), cur, retry - 1);
-            });
-          }
-        });
-  }
+  void DoAccept(std::function<void()> cb, int count = 0);
+  void DoConnect(std::function<void()> cb, int cur = 0, int retry = 10);
 
 public:
   CommPlugin(asio::io_context &ctx, NodeConfig node_cfg,
@@ -114,8 +59,12 @@ public:
         timer_(ctx_), node_cfg_(std::move(node_cfg)),
         conns_cfg_(std::move(conns_cfg)) {
     Init();
-    DoAccept(cb);
-    DoConnect(cb);
+    if (node2proxy_.size() == inodes_.size() + onodes_.size()) {
+      cb();
+    } else {
+      DoAccept(cb);
+      DoConnect(cb);
+    }
   }
 
   void Stop() { running_ = false; }

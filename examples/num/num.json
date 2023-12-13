@@ -3,8 +3,9 @@
     "nodes": {
         "num": {
             "library": "libnum.so",
+            "component": "num",
             "parameters": {}
         }
     },
-    "connections": {}
+    "connections": []
 }
