@@ -32,6 +32,7 @@ class CommPlugin {
   std::vector<std::string> inodes_;
   std::vector<std::string> onodes_;
 
+  std::unordered_map<std::string, std::set<std::string>> channel2nodes_;
   std::unordered_map<std::string, ChannelBuffer> channel2buffer_;
   std::unordered_map<std::string, std::shared_ptr<proxy_type>> node2proxy_;
 
@@ -41,6 +42,7 @@ class CommPlugin {
     for (auto &conn : conns_cfg_) {
       if (conn.src == node_cfg_.name) {
         onodes.insert(conn.dst.begin(), conn.dst.end());
+        channel2nodes_.emplace(conn.channel, conn.dst);
       }
       if (conn.dst.count(node_cfg_.name)) {
         inodes.insert(conn.src);
@@ -66,6 +68,24 @@ public:
     } else {
       DoAccept(cb);
       DoConnect(cb);
+    }
+  }
+  ChannelBuffer::Slice Fetch(const std::string &channel) {
+    auto &buf = channel2buffer_[channel];
+    if (buf) {
+      return buf.data(true);
+    }
+    return {};
+  }
+  ChannelBuffer::Slice Prepare(const std::string &channel, std::size_t size) {
+    return channel2buffer_[channel].prepare(size);
+  }
+  void Commit(const std::string &channel, ChannelBuffer::Slice slice) {
+    auto &buf = channel2buffer_[channel];
+    buf.commit(std::move(slice));
+    auto tmp = buf.data(true);
+    for (auto &node : channel2nodes_[channel]) {
+      node2proxy_.at(node)->SendData(channel, tmp);
     }
   }
 

@@ -61,6 +61,7 @@ public:
     size_type size_;
 
   public:
+    Slice() : Slice(0, 0, 0) {}
     Slice(std::shared_ptr<Chunk> chunk, size_type start, size_type size)
         : chunk_(std::move(chunk)), start_(start), size_(size) {}
 

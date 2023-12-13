@@ -10,7 +10,10 @@ class ProducerComponent : public gsched::IOComponent {
 
 public:
   void RunOnce() override {
-    std::cout << "hello, num: " << num_++ << std::endl;
+    std::cout << "send, num: " << num_++ << std::endl;
+    auto slice = Prepare("/num", sizeof(num_));
+    std::memcpy(slice.data(), &num_, sizeof(num_));
+    Commit("/num", std::move(slice));
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
 };
