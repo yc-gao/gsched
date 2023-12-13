@@ -24,7 +24,6 @@ void ComPlugin::DoAccept(std::function<void()> cb, int count) {
           if (node2proxy_.size() == inodes_.size() + onodes_.size()) {
             cb();
           }
-          return true;
         });
         proxy->StartRecv();
         DoAccept(std::move(cb), count + 1);
@@ -43,7 +42,6 @@ void ComPlugin::DoConnect(std::function<void()> cb, int cur, int retry) {
        retry](const asio::error_code &ec) {
         if (!ec) {
           proxy->Node(node);
-          proxy->SendNode();
           proxy->SendConnect();
           node2proxy_.emplace(proxy->Node(), proxy->shared_from_this());
           if (node2proxy_.size() == inodes_.size() + onodes_.size()) {
