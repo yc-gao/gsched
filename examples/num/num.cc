@@ -2,10 +2,11 @@
 #include <iostream>
 #include <thread>
 
-#include "gsched/component/ComponentRegistry.h"
+#include "gsched/comm/IOComponent.h"
 #include "gsched/component/Component.h"
+#include "gsched/component/ComponentRegistry.h"
 
-class NumComponent : public gsched::Component {
+class NumComponent : public gsched::IOComponent {
   int num_{0};
 
 public:
