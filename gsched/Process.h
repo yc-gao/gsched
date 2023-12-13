@@ -18,6 +18,7 @@ class Process {
     std::vector<const char *> tmp;
     std::transform(args.begin(), args.end(), std::back_inserter(tmp),
                    [](auto &t) { return t.c_str(); });
+    tmp.push_back(0);
 
     GSCHED_CHECK(execvp(tmp[0], (char *const *)(tmp.data())));
   }
