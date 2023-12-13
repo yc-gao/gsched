@@ -57,7 +57,7 @@ class ComPlugin {
 
 public:
   ComPlugin(asio::io_context &ctx, NodeConfig node_cfg,
-             std::vector<ConnConfig> conns_cfg, std::function<void()> cb)
+            std::vector<ConnConfig> conns_cfg, std::function<void()> cb)
       : ctx_(ctx), acceptor_(ctx_, std::string(GSCHED_PREFIX) + "/" +
                                        node_cfg.name + ".sock"),
         timer_(ctx_), node_cfg_(std::move(node_cfg)),
