@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+
 #include "asio/io_context.hpp"
 
 #include "gsched/AppConfig.h"
@@ -35,9 +37,11 @@ class PipelineScheduler {
                    });
 
     // setup node2desc
-    for (auto &desc : descs_) {
-      node2desc_[desc.epoch->node] = &desc;
-    }
+    std::transform(descs_.begin(), descs_.end(),
+                   std::inserter(node2desc_, node2desc_.end()), [](auto &desc) {
+                     return std::make_pair(desc.epoch->node, &desc);
+                   });
+
     // setup deps & rdeps
     for (auto &desc : descs_) {
       for (auto &dep : desc.epoch->deps) {
@@ -51,7 +55,7 @@ class PipelineScheduler {
 public:
   template <typename F>
   PipelineScheduler(asio::io_context &ctx,
-                    SchedulerConfig::PipelineEntry pipeline, F &&tcb)
+                    const SchedulerConfig::PipelineEntry &pipeline, F &&tcb)
       : ctx_(ctx), name_(pipeline.name), period_(pipeline.period),
         epochs_(pipeline.epochs), tcb_(std::forward<F>(tcb)) {
     InitDescs();
@@ -92,7 +96,11 @@ public:
       }
     }
   }
-  void OnAskrun(const std::string &node) { tcb_(node); }
+  void OnAskrun(const std::string &node) {
+    EpochDesc *desc = node2desc_[node];
+    desc->ready = true;
+    OnAskrun(desc);
+  }
 };
 
 class SchedulerPolicy {
