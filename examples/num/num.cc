@@ -3,7 +3,6 @@
 #include <thread>
 
 #include "gsched/comm/IOComponent.h"
-#include "gsched/component/Component.h"
 #include "gsched/component/ComponentRegistry.h"
 
 class NumComponent : public gsched::IOComponent {

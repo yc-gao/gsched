@@ -6,17 +6,7 @@
             "component": "producer",
             "parameters": {}
         },
-        "consumer1": {
-            "library": "libconsumer.so",
-            "component": "consumer",
-            "parameters": {}
-        },
-        "consumer2": {
-            "library": "libconsumer.so",
-            "component": "consumer",
-            "parameters": {}
-        },
-        "consumer3": {
+        "consumer": {
             "library": "libconsumer.so",
             "component": "consumer",
             "parameters": {}
@@ -27,70 +17,8 @@
             "channel": "/num",
             "src": "producer",
             "dst": [
-                "consumer1",
-                "consumer2",
-                "consumer3"
+                "consumer"
             ]
         }
-    ],
-    "schedule": {
-        "bindings": {
-            "producer": {
-                "cpu": [
-                    "0"
-                ]
-            },
-            "consumer1": {
-                "cpu": [
-                    "1"
-                ]
-            },
-            "consumer2": {
-                "cpu": [
-                    "2"
-                ]
-            },
-            "consumer3": {
-                "cpu": [
-                    "3"
-                ]
-            }
-        },
-        "pipelines": {
-            "main": {
-                "period": 1000000000,
-                "epochs": [
-                    {
-                        "node": "producer",
-                        "frame": 1,
-                        "wcet": 10000000
-                    },
-                    {
-                        "node": "consumer1",
-                        "frame": 2,
-                        "wcet": 10000000,
-                        "deps": [
-                            "producer"
-                        ]
-                    },
-                    {
-                        "node": "consumer2",
-                        "frame": 2,
-                        "wcet": 10000000,
-                        "deps": [
-                            "consumer1",
-                            "producer"
-                        ]
-                    },
-                    {
-                        "node": "consumer3",
-                        "wcet": 10000000,
-                        "deps": [
-                            "consumer2"
-                        ]
-                    }
-                ]
-            }
-        }
-    }
+    ]
 }
