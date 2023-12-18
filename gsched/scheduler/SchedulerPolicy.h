@@ -28,7 +28,10 @@ class PipelineScheduler {
   std::vector<EpochDesc> descs_;
   std::unordered_map<std::string, EpochDesc *> node2desc_;
 
-  std::function<void(std::string)> tcb_;
+  std::function<void(const std::string &)> tcb_;
+  std::function<void(const std::string &)> scb_;
+
+  bool running_{true};
 
   void InitDescs() {
     std::transform(epochs_.begin(), epochs_.end(), std::back_inserter(descs_),
@@ -53,15 +56,19 @@ class PipelineScheduler {
   }
 
 public:
-  template <typename F>
   PipelineScheduler(asio::io_context &ctx,
-                    const SchedulerConfig::PipelineEntry &pipeline, F &&tcb)
+                    const SchedulerConfig::PipelineEntry &pipeline)
       : ctx_(ctx), name_(pipeline.name), period_(pipeline.period),
-        epochs_(pipeline.epochs), tcb_(std::forward<F>(tcb)) {
+        epochs_(pipeline.epochs) {
     InitDescs();
   }
 
-  void OnAskrun(EpochDesc *desc) {
+  template <typename F> void OnAskrun(F &&cb) { tcb_ = std::forward<F>(cb); }
+  template <typename F> void OnStop(F &&cb) { scb_ = std::forward<F>(cb); }
+
+  void Stop() { running_ = false; }
+
+  void Askrun(EpochDesc *desc) {
     if (desc->fidx < desc->epoch->frame) {
       if (desc->fidx || std::all_of(desc->deps.begin(), desc->deps.end(),
                                     [desc](EpochDesc *dep) {
@@ -76,7 +83,7 @@ public:
       }
     } else {
       for (EpochDesc *dep : desc->deps) {
-        OnAskrun(dep);
+        Askrun(dep);
       }
       if (std::all_of(desc->rdeps.begin(), desc->rdeps.end(),
                       [desc](EpochDesc *rdep) {
@@ -84,22 +91,26 @@ public:
                                (rdep->eidx == desc->eidx && rdep->ready &&
                                 rdep->fidx == rdep->epoch->frame);
                       })) {
-        desc->eidx++;
-        desc->fidx = 0;
-        OnAskrun(desc);
+        if (running_) {
+          desc->eidx++;
+          desc->fidx = 0;
+          Askrun(desc);
+        } else {
+          scb_(desc->epoch->node);
+        }
       } else {
         for (EpochDesc *rdep : desc->rdeps) {
           if (rdep->ready && !rdep->fidx) {
-            OnAskrun(rdep);
+            Askrun(rdep);
           }
         }
       }
     }
   }
-  void OnAskrun(const std::string &node) {
+  void Askrun(const std::string &node) {
     EpochDesc *desc = node2desc_[node];
     desc->ready = true;
-    OnAskrun(desc);
+    Askrun(desc);
   }
 };
 
@@ -111,26 +122,37 @@ class SchedulerPolicy {
   std::unordered_map<std::string, std::size_t> node2scheduler_;
 
   std::function<void(const std::string &)> tcb_;
+  std::function<void(const std::string &)> scb_;
 
   void InitPipelineScheduler() {
     for (auto &&pipeline : cfg_.sche.pipelines) {
       for (auto &&entry : pipeline.epochs) {
         node2scheduler_[entry.node] = schedulers_.size();
       }
-      schedulers_.emplace_back(ctx_, pipeline,
-                               [this](const std::string &node) { tcb_(node); });
+      schedulers_.emplace_back(ctx_, pipeline);
+      schedulers_.back().OnAskrun(
+          [this](const std::string &node) { tcb_(node); });
+      schedulers_.back().OnStop(
+          [this](const std::string &node) { scb_(node); });
     }
   }
 
 public:
-  template <typename F>
-  SchedulerPolicy(asio::io_context &ctx, AppConfig cfg, F &&cb)
-      : ctx_(ctx), cfg_(std::move(cfg)), tcb_(std::forward<F>(cb)) {
+  SchedulerPolicy(asio::io_context &ctx, AppConfig cfg)
+      : ctx_(ctx), cfg_(std::move(cfg)) {
     InitPipelineScheduler();
   }
 
-  void OnAskrun(const std::string &node) {
-    schedulers_[node2scheduler_.at(node)].OnAskrun(node);
+  template <typename F> void OnAskrun(F &&cb) { tcb_ = std::forward<F>(cb); }
+  template <typename F> void OnStop(F &&cb) { scb_ = std::forward<F>(cb); }
+
+  void Stop() {
+    for (auto &sche : schedulers_) {
+      sche.Stop();
+    }
+  }
+  void Askrun(const std::string &node) {
+    schedulers_[node2scheduler_.at(node)].Askrun(node);
   }
 };
 

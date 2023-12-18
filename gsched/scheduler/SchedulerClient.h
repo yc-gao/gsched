@@ -70,28 +70,14 @@ public:
     proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
 
     if (auto tmp = dynamic_cast<IOComponent *>(comp_.get())) {
-      tmp->Init(this, [this, proxy]() {
-        if (running_) {
-          proxy->SendAskrun();
-        } else {
-          proxy->SendDisconnect();
-        }
-      });
+      tmp->Init(this, [this, proxy]() { proxy->SendAskrun(); });
     } else {
-      if (running_) {
-        proxy->SendAskrun();
-      } else {
-        proxy->SendDisconnect();
-      }
+      proxy->SendAskrun();
     }
   }
   void HandleAskrun(server_proxy *proxy) {
     comp_->RunOnce();
-    if (running_) {
-      proxy->SendAskrun();
-    } else {
-      proxy->SendDisconnect();
-    }
+    proxy->SendAskrun();
   }
   void HandleDisconnect(server_proxy *proxy) {
     if (auto tmp = dynamic_cast<IOComponent *>(comp_.get())) {

@@ -30,9 +30,14 @@ class SchedulerServer {
 public:
   SchedulerServer(asio::io_context &ctx, gsched::AppConfig cfg)
       : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), cfg_(std::move(cfg)),
-        policy_(ctx_, cfg_, [this](const std::string &node) {
-          node2proxy_.at(node)->SendAskrun();
-        }) {
+        policy_(ctx_, cfg_) {
+    policy_.OnAskrun([this](const std::string &node) {
+      node2proxy_.at(node)->SendAskrun();
+    });
+    policy_.OnStop([this](const std::string &node) {
+      node2proxy_.at(node)->SendDisconnect();
+      node2proxy_.erase(node);
+    });
     DoAccept();
   }
 
@@ -53,7 +58,6 @@ public:
 
   void HandleConnect(client_proxy *proxy) {
     proxy->OnAskrun([this, proxy]() { HandleAskrun(proxy); });
-    proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
 
     node2proxy_.emplace(proxy->Node(), proxy->shared_from_this());
     if (node2proxy_.size() == cfg_.nodes.size()) {
@@ -62,13 +66,12 @@ public:
       }
     }
   }
-  void HandleAskrun(client_proxy *proxy) { policy_.OnAskrun(proxy->Node()); }
-  void HandleDisconnect(client_proxy *proxy) {
-    proxy->SendDisconnect();
-    node2proxy_.erase(proxy->Node());
-  }
+  void HandleAskrun(client_proxy *proxy) { policy_.Askrun(proxy->Node()); }
 
-  void Stop() { running_ = false; }
+  void Stop() {
+    running_ = false;
+    policy_.Stop();
+  }
 };
 
 } // namespace gsched
