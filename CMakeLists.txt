@@ -6,7 +6,7 @@ add_subdirectory(3rdparty)
 file(GLOB_RECURSE SRCS gsched/*.cc)
 add_library(gsched SHARED ${SRCS})
 target_include_directories(gsched PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(gsched PUBLIC pthread dl asio glog gflags nlohmann_json::nlohmann_json)
+target_link_libraries(gsched PUBLIC pthread dl asio glog::glog gflags nlohmann_json::nlohmann_json)
 install(TARGETS gsched)
 
 add_subdirectory(tools)
