@@ -14,8 +14,6 @@ class PipelineScheduler {
     std::set<EpochDesc *> rdeps;
 
     std::size_t fidx{0};
-    std::size_t eidx{0};
-
     bool ready{false};
   };
 
@@ -70,38 +68,34 @@ public:
 
   void Askrun(EpochDesc *desc) {
     if (desc->fidx < desc->epoch->frame) {
-      if (desc->fidx || std::all_of(desc->deps.begin(), desc->deps.end(),
-                                    [desc](EpochDesc *dep) {
-                                      return dep->eidx > desc->eidx ||
-                                             (dep->eidx == desc->eidx &&
-                                              dep->ready && dep->fidx &&
-                                              dep->epoch->frame);
-                                    })) {
+      if (desc->fidx ||
+          std::all_of(desc->deps.begin(), desc->deps.end(),
+                      [desc](EpochDesc *dep) {
+                        return (dep->fidx == dep->epoch->frame && dep->ready);
+                      })) {
         desc->ready = false;
         desc->fidx++;
         tcb_(desc->epoch->node);
       }
     } else {
-      for (EpochDesc *dep : desc->deps) {
-        Askrun(dep);
-      }
-      if (std::all_of(desc->rdeps.begin(), desc->rdeps.end(),
-                      [desc](EpochDesc *rdep) {
-                        return rdep->eidx > desc->eidx ||
-                               (rdep->eidx == desc->eidx && rdep->ready &&
-                                rdep->fidx == rdep->epoch->frame);
-                      })) {
-        if (running_) {
-          desc->eidx++;
-          desc->fidx = 0;
-          Askrun(desc);
-        } else {
-          scb_(desc->epoch->node);
+      bool ready_to_next_frame = true;
+      for (EpochDesc *rdep : desc->rdeps) {
+        if (rdep->ready && rdep->fidx < rdep->epoch->frame) {
+          ready_to_next_frame = false;
+          Askrun(rdep);
         }
-      } else {
-        for (EpochDesc *rdep : desc->rdeps) {
-          if (rdep->ready && !rdep->fidx) {
-            Askrun(rdep);
+      }
+      if (ready_to_next_frame) {
+        if (running_) {
+          for (auto &desc : descs_) {
+            desc.fidx = 0;
+          }
+          for (auto &desc : descs_) {
+            Askrun(&desc);
+          }
+        } else {
+          for (auto &desc : descs_) {
+            scb_(desc.epoch->node);
           }
         }
       }
