@@ -101,9 +101,11 @@ public:
 
   void Stop() {
     running_ = false;
-    for (auto &&node : onodes_) {
-      node2proxy_.erase(node);
-    }
+    Sync([this]() {
+      for (auto &&node : onodes_) {
+        node2proxy_.erase(node);
+      }
+    });
   }
 };
 
