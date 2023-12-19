@@ -89,7 +89,7 @@ public:
       bool flag = false;
       for (EpochDesc *rdep : desc->rdeps) {
         if (rdep->ready && rdep->fidx < rdep->epoch->frame) {
-          flag = flag || Askrun(rdep);
+          flag = Askrun(rdep) || flag;
         }
       }
       return flag;
