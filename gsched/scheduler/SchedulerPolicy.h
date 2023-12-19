@@ -76,6 +76,13 @@ public:
         desc->ready = false;
         desc->fidx++;
         tcb_(desc->epoch->node);
+        if (desc->fidx > 1) {
+          for (EpochDesc *rdep : desc->rdeps) {
+            if (rdep->ready && rdep->fidx < rdep->epoch->frame) {
+              Askrun(rdep);
+            }
+          }
+        }
         return true;
       }
     } else {
