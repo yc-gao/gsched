@@ -56,7 +56,7 @@ public:
   }
 
   void DoAccept(int count = 0) {
-    if (count >= cfg_.nodes.size() || !running_) {
+    if (count >= cfg_.nodes.size()) {
       return;
     }
     acceptor_.async_accept([this, count](const asio::error_code &ec,

@@ -70,6 +70,8 @@ public:
       DoConnect(cb);
     }
   }
+  template <typename F> void Sync(F &&cb) { cb(); }
+
   ChannelBuffer::Slice Fetch(const std::string &channel) {
     auto &buf = channel2buffer_[channel];
     if (buf) {

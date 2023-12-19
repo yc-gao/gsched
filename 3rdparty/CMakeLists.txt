@@ -14,7 +14,6 @@ FetchContent_Declare(json
     URL https://github.com/nlohmann/json/releases/download/v3.11.2/json.tar.xz)
 FetchContent_MakeAvailable(json)
 
-set(BUILD_SHARED_LIBS OFF)
 FetchContent_Declare(glog
     GIT_REPOSITORY "https://github.com/google/glog.git"
     GIT_TAG "v0.6.0"

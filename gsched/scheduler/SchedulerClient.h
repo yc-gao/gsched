@@ -71,7 +71,9 @@ public:
     proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
 
     if (auto tmp = dynamic_cast<IOComponent *>(comp_.get())) {
-      tmp->Init(this, [this, proxy]() { proxy->SendAskrun(); });
+      tmp->Init(this, [this, proxy = proxy->shared_from_this()]() {
+        proxy->SendAskrun();
+      });
     } else {
       proxy->SendAskrun();
     }
@@ -90,7 +92,11 @@ public:
                std::chrono::system_clock::now().time_since_epoch())
                .count()
         << std::endl;
-    proxy->SendAskrun();
+    if (auto tmp = dynamic_cast<IOComponent *>(comp_.get())) {
+      tmp->Sync([proxy = proxy->shared_from_this()]() { proxy->SendAskrun(); });
+    } else {
+      proxy->SendAskrun();
+    }
   }
   void HandleDisconnect(server_proxy *proxy) {
     if (auto tmp = dynamic_cast<IOComponent *>(comp_.get())) {

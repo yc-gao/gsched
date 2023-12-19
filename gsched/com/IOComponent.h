@@ -17,6 +17,7 @@ public:
   void Init(SchedulerClient *sche, std::function<void()> cb);
   void Stop() { comm_->Stop(); }
 
+  template <typename F> void Sync(F &&cb) { comm_->Sync(std::forward<F>(cb)); }
   auto Fetch(const std::string &channel) { return comm_->Fetch(channel); }
   auto Prepare(const std::string &channel, std::size_t size) {
     return comm_->Prepare(channel, size);
