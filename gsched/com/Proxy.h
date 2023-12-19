@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -13,6 +14,7 @@
 #include "asio/write.hpp"
 
 #include "ChannelBuffer.h"
+#include "gsched/Promise.h"
 #include "gsched/logging.h"
 
 namespace gsched {
@@ -39,6 +41,8 @@ class BaseProxy : public std::enable_shared_from_this<BaseProxy<Protocol>> {
   typename Protocol::socket sock_;
   Packet rpack_;
   std::deque<std::pair<Packet, ChannelBuffer::Slice>> wqueue_;
+  std::size_t count_{0};
+  Promise<> sync_;
 
   std::function<void()> conn_cb_;
   std::function<ChannelBuffer::Slice(const std::string &, std::size_t)>
@@ -57,10 +61,10 @@ public:
         asio::transfer_exactly(sizeof(rpack_)),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t bytes_transferred) {
-          if (ec == asio::error::eof && !bytes_transferred) {
+          if (ec && !bytes_transferred) {
             return;
           }
-          GSCHED_CHECK(!ec);
+          GSCHED_CHECK(!ec) << "msg: " << ec.message() << std::endl;
           switch (rpack_.type) {
           case Packet::CONNECT: {
             node_ = std::string(rpack_.node);
@@ -68,16 +72,26 @@ public:
             StartRecv();
           } break;
           case Packet::DATA: {
-            auto buf = alloc_cb_(rpack_.channel, rpack_.size);
-            asio::async_read(
-                sock_, asio::buffer(buf.data(), buf.size()),
-                asio::transfer_exactly(buf.size()),
-                [this, buf, self = this->shared_from_this()](
-                    const asio::error_code &ec, std::size_t bytes_transferred) {
-                  GSCHED_CHECK(!ec);
-                  commit_cb_(rpack_.channel, std::move(buf));
-                  StartRecv();
-                });
+            if (rpack_.size) {
+              auto buf = alloc_cb_(rpack_.channel, rpack_.size);
+              asio::async_read(sock_, asio::buffer(buf.data(), buf.size()),
+                               asio::transfer_exactly(buf.size()),
+                               [this, buf, self = this->shared_from_this()](
+                                   const asio::error_code &ec,
+                                   std::size_t bytes_transferred) {
+                                 GSCHED_CHECK(!ec);
+                                 commit_cb_(rpack_.channel, std::move(buf));
+                                 count_++;
+                                 SendData(rpack_.channel, {});
+                                 StartRecv();
+                               });
+            } else {
+              count_--;
+              if (!count_ && !sync_.Resolved()) {
+                sync_.Resolve();
+              }
+              StartRecv();
+            }
           } break;
           default:
             GSCHED_CHECK(false);
@@ -105,7 +119,7 @@ public:
         sock_, asio::buffer(&std::get<0>(item), sizeof(Packet)),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t bytes_transferred) {
-          GSCHED_CHECK(!ec);
+          GSCHED_CHECK(!ec) << ec.message();
           const ChannelBuffer::Slice &slice = std::get<1>(wqueue_.front());
           if (slice) {
             asio::async_write(sock_, asio::buffer(slice.data(), slice.size()),
@@ -143,6 +157,14 @@ public:
     if (wqueue_.size() == 1) {
       StartSend();
     }
+  }
+
+  Promise<> Sync() {
+    sync_ = Promise<>();
+    if (!count_) {
+      sync_.Resolve();
+    }
+    return sync_;
   }
 
   std::string Node() const { return node_; }

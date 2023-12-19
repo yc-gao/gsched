@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <memory>
+#include <numeric>
 #include <unordered_map>
 #include <vector>
 
@@ -70,7 +71,14 @@ public:
       DoConnect(cb);
     }
   }
-  template <typename F> void Sync(F &&cb) { cb(); }
+  template <typename F> void Sync(F &&cb) {
+    Promise<> init;
+    auto tmp = std::accumulate(
+        onodes_.begin(), onodes_.end(), init,
+        [this](auto a, auto b) { return a + node2proxy_[b]->Sync(); });
+    tmp.Then([f = std::forward<F>(cb)]() mutable { std::forward<F>(f)(); });
+    init.Resolve();
+  }
 
   ChannelBuffer::Slice Fetch(const std::string &channel) {
     auto &buf = channel2buffer_[channel];

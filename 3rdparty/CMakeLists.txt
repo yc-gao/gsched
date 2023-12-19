@@ -14,12 +14,12 @@ FetchContent_Declare(json
     URL https://github.com/nlohmann/json/releases/download/v3.11.2/json.tar.xz)
 FetchContent_MakeAvailable(json)
 
-FetchContent_Declare(glog
-    GIT_REPOSITORY "https://github.com/google/glog.git"
-    GIT_TAG "v0.6.0"
-    GIT_SHALLOW ON
-)
-FetchContent_MakeAvailable(glog)
+# FetchContent_Declare(glog
+#     GIT_REPOSITORY "https://github.com/google/glog.git"
+#     GIT_TAG "v0.6.0"
+#     GIT_SHALLOW ON
+# )
+# FetchContent_MakeAvailable(glog)
 
 # find_package(gflags REQUIRED)
 #
