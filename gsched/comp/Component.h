@@ -1,27 +1,35 @@
 #pragma once
+#include <functional>
 #include <memory>
+#include <system_error>
 #include <unordered_map>
 
 #include <dlfcn.h>
 
-#include "gsched/AppConfig.h"
+#include "gsched/config/config.h"
 
 namespace gsched {
 
 class SchedulerClient;
 
 class Component {
-  std::string identity_;
+  std::string node_;
   NodeConfig::Entry cfg_;
 
 public:
-  virtual ~Component() {}
   virtual void Init(SchedulerClient *sche);
-  virtual void Start() {}
-  virtual void RunOnce() = 0;
-  virtual void Shutdown() {}
+  virtual void Start(std::function<void(const std::error_code&)> cb) {}
+  virtual void Shutdown(std::function<void(const std::error_code&)> cb) {}
 
-  std::string GetIdentity() { return identity_; }
+  virtual void RunOnce() = 0;
+
+  void Start() {
+    Start([](std::error_code) {});
+  }
+  void Shutdown() {
+    Shutdown([](std::error_code) {});
+  }
+  std::string GetNode() { return node_; }
   std::string Param(const std::string &key) { return cfg_.parameters[key]; }
 };
 

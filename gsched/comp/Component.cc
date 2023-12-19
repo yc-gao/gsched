@@ -1,11 +1,11 @@
 #include "Component.h"
 
-#include "gsched/SchedulerClient.h"
+#include "gsched/scheduler/scheduler.h"
 
 namespace gsched {
 
 void Component::Init(SchedulerClient *sche) {
-  identity_ = sche->GetIdentity();
+  node_ = sche->GetNode();
   cfg_ = sche->GetNodeConfig();
 }
 

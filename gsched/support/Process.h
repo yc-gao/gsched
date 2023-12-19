@@ -1,22 +1,26 @@
 #pragma once
-#include <algorithm>
+#include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "logging.h"
+
 namespace gsched {
 
 class Process {
-  pid_t pid_;
+  pid_t pid_{0};
 
 public:
-  Process(Process &&other) : pid_(std::exchange(other.pid_, -1)) {}
+  Process() = default;
+  Process(Process &&other) : pid_(std::exchange(other.pid_, 0)) {}
   Process(const Process &) = delete;
   Process &operator=(Process other) {
-    pid_ = std::exchange(other.pid_, -1);
+    pid_ = std::exchange(other.pid_, 0);
     return *this;
   }
 
@@ -24,12 +28,14 @@ public:
     pid_ = fork();
     if (pid_ == 0) {
       execvp(file, argv);
-      LOG(FATAL) << "Process execvp failed";
+      GSCHED_LOG(FATAL) << "execvp failed";
     }
   };
 
-  void join() { waitpid(pid_, nullptr, 0); }
-  bool good() const { return pid_ != -1; }
+  int kill(int sig = SIGTERM) { return ::kill(pid_, sig); }
+
+  void join() { ::waitpid(pid_, nullptr, 0); }
+  bool good() const { return pid_; }
 
   static Process Create(const std::string &file,
                         const std::vector<std::string> &args) {

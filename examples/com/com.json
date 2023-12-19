@@ -4,80 +4,93 @@
         "producer": {
             "library": "libproducer.so",
             "component": "producer",
-            "parameters": {},
-            "resources": [
-                "cpu0",
-                "gpu0"
-            ]
+            "parameters": {}
         },
         "consumer1": {
             "library": "libconsumer.so",
             "component": "consumer",
-            "parameters": {},
-            "resources": [
-                "cpu0"
-            ]
+            "parameters": {}
         },
         "consumer2": {
             "library": "libconsumer.so",
             "component": "consumer",
-            "parameters": {},
-            "resources": [
-                "cpu0"
-            ]
+            "parameters": {}
         },
         "consumer3": {
             "library": "libconsumer.so",
             "component": "consumer",
-            "parameters": {},
-            "resources": [
-                "cpu0"
-            ]
+            "parameters": {}
         }
     },
-    "connections": {
-        "/num": {
+    "connections": [
+        {
+            "channel": "/num",
             "src": "producer",
             "dst": [
                 "consumer1",
-                "consumer2"
+                "consumer2",
+                "consumer3"
             ]
         }
-    },
+    ],
     "schedule": {
-        "period": 100,
-        "epochs": {
+        "binding": {
             "producer": {
-                "frame": 1,
-                "wcet": 10,
-                "deps": []
+                "cpu": [
+                    "0"
+                ]
             },
             "consumer1": {
-                "frame": 1,
-                "wcet": 100,
-                "deps": [
-                    "producer"
+                "cpu": [
+                    "1"
                 ]
             },
             "consumer2": {
-                "frame": 1,
-                "wcet": 100,
-                "deps": [
-                    "producer"
+                "cpu": [
+                    "2"
+                ]
+            },
+            "consumer3": {
+                "cpu": [
+                    "3"
+                ]
+            }
+        },
+        "pipelines": {
+            "main": {
+                "period": 1000000000,
+                "epochs": [
+                    {
+                        "node": "producer",
+                        "frame": 1,
+                        "wcet": 10000000
+                    },
+                    {
+                        "node": "consumer1",
+                        "frame": 2,
+                        "wcet": 10000000,
+                        "deps": [
+                            "producer"
+                        ]
+                    },
+                    {
+                        "node": "consumer2",
+                        "frame": 2,
+                        "wcet": 10000000,
+                        "deps": [
+                            "consumer1",
+                            "producer"
+                        ]
+                    },
+                    {
+                        "node": "consumer3",
+                        "wcet": 10000000,
+                        "deps": [
+                            "consumer2"
+                        ]
+                    }
                 ]
             }
         }
-    },
-    "resources": {
-        "cpu0": [
-            "0",
-            "1",
-            "2",
-            "3"
-        ],
-        "gpu0": [
-            "0"
-        ],
-        "mutex0": []
     }
 }

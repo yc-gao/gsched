@@ -1,0 +1,29 @@
+include:
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: 'global.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/project/global.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/project/build.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/lib/ci.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/lib/web.gitlab-ci.yml'
+
+build:
+  image: ubuntu:20.04
+  variables:
+    DEBIAN_FRONTEND: noninteractive
+  before_script:
+    - apt update
+    - apt install -y build-essential cmake git
+    - apt install -y libgflags-dev libgoogle-glog-dev libboost-dev
+  script:
+    - cmake -B build
+    - cmake --build build
+
