@@ -91,27 +91,29 @@ public:
   std::size_t size() const { return packs_.size(); }
   bool empty() const { return !size(); }
   operator bool() const { return !empty(); }
+  void clear() {
+    chunks_.insert(packs_.begin(), packs_.end());
+    packs_.clear();
+  }
 
   Slice prepare(std::size_t size) {
+    std::shared_ptr<Chunk> chunk;
     auto iter = std::lower_bound(
         chunks_.begin(), chunks_.end(), size,
         [](const std::shared_ptr<Chunk> &chunk, std::size_t size) {
           return chunk->capacity() < size;
         });
     if (iter == chunks_.end()) {
-      auto chunk = std::make_shared<Chunk>();
-      chunk->resize(size);
+      chunk = std::make_shared<Chunk>();
       chunks_.emplace(chunk);
-      return {std::move(chunk), 0, size};
     } else {
-      auto chunk = *iter;
-      chunk->resize(size);
-      return {std::move(chunk), 0, size};
+      chunk = *iter;
     }
+    chunk->resize(size);
+    return {std::move(chunk), 0, size};
   }
   void commit(Slice slice) {
-    std::shared_ptr<Chunk> chunk =
-        std::dynamic_pointer_cast<Chunk>(slice.chunk());
+    std::shared_ptr<Chunk> chunk = slice.chunk();
     chunks_.erase(chunk);
     packs_.push_back(std::move(chunk));
   }
@@ -126,10 +128,8 @@ public:
       chunk = std::shared_ptr<Chunk>(chunk.get(), [this, chunk](void *) {
         chunks_.emplace(std::move(chunk));
       });
-      return {chunk, 0, chunk->size()};
-    } else {
-      return {chunk, 0, chunk->size()};
     }
+    return {chunk, 0, chunk->size()};
   }
   void consume(Slice slice) {
     std::shared_ptr<Chunk> chunk =
