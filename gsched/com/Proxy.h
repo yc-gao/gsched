@@ -64,7 +64,8 @@ public:
           if (ec && !bytes_transferred) {
             return;
           }
-          GSCHED_CHECK(!ec) << "msg: " << ec.message() << std::endl;
+          GSCHED_CHECK(!ec) << "msg: " << ec.message()
+                            << ", bytes: " << bytes_transferred << std::endl;
           switch (rpack_.type) {
           case Packet::CONNECT: {
             node_ = std::string(rpack_.node);
@@ -119,7 +120,8 @@ public:
         sock_, asio::buffer(&std::get<0>(item), sizeof(Packet)),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t bytes_transferred) {
-          GSCHED_CHECK(!ec) << "msg: " << ec.message() << std::endl;
+          GSCHED_CHECK(!ec) << "msg: " << ec.message()
+                            << ", bytes: " << bytes_transferred << std::endl;
           const ChannelBuffer::Slice &slice = std::get<1>(wqueue_.front());
           if (slice) {
             asio::async_write(sock_, asio::buffer(slice.data(), slice.size()),

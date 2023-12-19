@@ -99,7 +99,12 @@ public:
     }
   }
 
-  void Stop() { running_ = false; }
+  void Stop() {
+    running_ = false;
+    for (auto &&node : onodes_) {
+      node2proxy_.erase(node);
+    }
+  }
 };
 
 } // namespace gsched
