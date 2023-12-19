@@ -75,6 +75,7 @@ struct Checker {
 }  // namespace SchedAlgo
 struct Printer {
   std::string Parse(SchedAlgo::SchedResult const& sched_result, int row);
+  std::string ParseJson(SchedAlgo::SchedResult const& sched_result, int row);
 };
 
 class SchedAlgoParser {
