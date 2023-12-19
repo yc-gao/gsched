@@ -68,11 +68,11 @@ public:
 
   bool Askrun(EpochDesc *desc) {
     if (desc->fidx < desc->epoch->frame) {
-      if (desc->fidx ||
-          std::all_of(desc->deps.begin(), desc->deps.end(),
-                      [desc](EpochDesc *dep) {
-                        return (dep->fidx == dep->epoch->frame && dep->ready);
-                      })) {
+      if (desc->fidx || std::all_of(desc->deps.begin(), desc->deps.end(),
+                                    [desc](EpochDesc *dep) {
+                                      return dep->fidx > 1 ||
+                                             dep->fidx == dep->epoch->frame;
+                                    })) {
         desc->ready = false;
         desc->fidx++;
         tcb_(desc->epoch->node);
@@ -103,7 +103,6 @@ public:
         for (auto &desc : descs_) {
           Askrun(&desc);
         }
-
       } else {
         for (auto &desc : descs_) {
           scb_(desc.epoch->node);
