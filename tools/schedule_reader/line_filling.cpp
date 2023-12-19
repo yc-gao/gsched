@@ -125,7 +125,7 @@ bool LineFilling::CheckRes(State state, ResMaintain res, TimeType start,
   for (int k = 0; k < res_K; k++) {
     if (res[k] == -1) continue;
     auto const& Rs = state.resource.res_used[k][res[k]];
-    if(Rs.empty()) continue;
+    if (Rs.empty()) continue;
     auto front = Rs.front();
     auto r = start + time;
     auto limit = front.l + front.p;
@@ -135,7 +135,7 @@ bool LineFilling::CheckRes(State state, ResMaintain res, TimeType start,
 }
 
 LineFilling::State LineFilling::FillRes(State state, ResMaintain res,
-                                        TimeType &start, int u) {
+                                        TimeType& start, int u) {
   auto node = nodes_[u];
   auto time = node->time;
   for (int k = 0; k < res_K; k++) {
@@ -204,6 +204,7 @@ SchedResult LineFilling::Trace() {
     }
   }
 
+  std::map<NodePtr, int> node_index;
   for (int k = 0; k < res_K; k++) {
     // category
     auto& res_used = best_state_.resource.res_used[k];
@@ -212,7 +213,15 @@ SchedResult LineFilling::Trace() {
       auto& res = res_used[i];
       for (auto& R : res) {
         // what pass runs here
-        result.pass_info.push_back({nodes_[R.id], R.l, node_res[R.id]});
+        auto node = nodes_[R.id];
+        if (node_index.count(node) == 0) {
+          node_index[node] = result.pass_info.size();
+          result.pass_info.push_back({node, R.l, {}});
+        }
+        auto& res = result.pass_info[node_index[node]];
+        for (auto x : node_res[R.id][k]) {
+          res.resource[k].push_back(x);
+        }
       }
     }
   }

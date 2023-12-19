@@ -135,18 +135,13 @@ std::string Printer::Parse(SchedAlgo::SchedResult const& sched_result,
   std::priority_queue<QNode, std::vector<QNode>, std::greater<QNode>> Q;
 
   std::function<std::string(std::string)> ReplaceFormat =
-      [](std::string s) -> std::string {
-    return s;
-  };
+      [](std::string s) -> std::string { return s; };
 
   int n = sched_result.pass_info.size();
   for (int i = 0; i < n; i++) {
     auto info = sched_result.pass_info[i];
     auto node = info.node;
     Q.push({info.start, i});
-    // std::cout << "cur time: " << std::get<1>(info) << ' ' << node->period <<
-    // ' '
-    //           << node->pass_name << std::endl;
   }
 
   int cnt = 0;
@@ -171,6 +166,86 @@ std::string Printer::Parse(SchedAlgo::SchedResult const& sched_result,
   }
 
   return result;
+}
+
+std::string Printer::ParseJson(SchedAlgo::SchedResult const& sched_result,
+                               int row) {
+  using namespace SchedAlgo;
+  std::string result;
+  using QNode = std::pair<TimeType, int>;
+  std::priority_queue<QNode, std::vector<QNode>, std::greater<QNode>> Q;
+  std::function<std::string(std::string)> ReplaceFormat =
+      [](std::string s) -> std::string { return s; };
+
+  struct JsonData {
+    std::string name;
+    TimeType start;
+    TimeType duration;
+    std::string resource;
+    std::vector<int> flow_id;
+  };
+
+  std::vector<JsonData> json_datas;
+
+  std::vector<std::string> json_names;
+  std::string json_type = "profile";
+  std::set<std::string> json_labels;
+  int n = sched_result.pass_info.size();
+  for (int i = 0; i < n; i++) {
+    auto info = sched_result.pass_info[i];
+    auto node = info.node;
+    json_names.push_back(node->pass_name);
+    Q.push({info.start, i});
+  }
+  std::map<std::string, int> pass_index;
+  int cnt = 0;
+  int flow_id = 0;
+  while (1) {
+    if (cnt++ >= row) break;
+    int u = Q.top().second;
+    TimeType cur = Q.top().first;
+    Q.pop();
+    auto info = sched_result.pass_info[u];
+    {
+      auto node = info.node;
+      auto& resource = info.resource;
+      for (int j = 0; j < res_K; j++) {
+        if (resource[j].empty()) continue;
+        result += node->pass_name + "," + std::to_string(cur) + "," +
+                  std::to_string(node->time) + "," +
+                  ReplaceFormat(resource[j][0]) + "\n";
+        JsonData data({node->pass_name,
+                       cur,
+                       node->time,
+                       ReplaceFormat(resource[j][0]),
+                       {}});
+        json_labels.insert(data.resource);
+        pass_index[node->pass_name] = json_datas.size();
+        for (auto p : node->predecessor) {
+          int v = pass_index[p->pass_name];
+          json_datas[v].flow_id.push_back(flow_id);
+          data.flow_id.push_back(flow_id);
+          flow_id++;
+        }
+        json_datas.push_back(data);
+      }
+      cur += node->period;
+    }
+    Q.push(QNode{cur, u});
+  }
+
+  json Doc;
+  Doc["type"] = json_type;
+  Doc["names"] = json_names;
+  Doc["labels"] = json_labels;
+
+  for (auto& data : json_datas) {
+    json jd = {data.name, data.start, data.duration, data.resource,
+               data.flow_id};
+    Doc["data"].push_back(jd);
+  }
+
+  return Doc.dump();
 }
 
 void SchedAlgoParser::LogMakespan(SchedAlgo::SchedResult const& result) {
@@ -215,7 +290,7 @@ void SchedAlgoParser::Trace(std::string filename, std::string out_file,
 
   // log for makespan check
   LogMakespan(result);
-  auto str = printer.Parse(result, row);
+  auto str = printer.ParseJson(result, row);
   std::ofstream fout(out_file);
   if (!fout.is_open()) {
     std::cout << "Can not open " << out_file << std::endl;
