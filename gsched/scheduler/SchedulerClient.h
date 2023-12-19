@@ -1,4 +1,5 @@
 #pragma once
+#include <iostream>
 #include <memory>
 #include <vector>
 
@@ -76,7 +77,19 @@ public:
     }
   }
   void HandleAskrun(server_proxy *proxy) {
+    GSCHED_DLOG(INFO)
+        << "component " << node_.name << " start at "
+        << std::chrono::duration_cast<std::chrono::nanoseconds>(
+               std::chrono::system_clock::now().time_since_epoch())
+               .count()
+        << std::endl;
     comp_->RunOnce();
+    GSCHED_DLOG(INFO)
+        << "component " << node_.name << " end at "
+        << std::chrono::duration_cast<std::chrono::nanoseconds>(
+               std::chrono::system_clock::now().time_since_epoch())
+               .count()
+        << std::endl;
     proxy->SendAskrun();
   }
   void HandleDisconnect(server_proxy *proxy) {

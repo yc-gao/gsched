@@ -31,13 +31,27 @@ public:
   SchedulerServer(asio::io_context &ctx, gsched::AppConfig cfg)
       : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), cfg_(std::move(cfg)),
         policy_(ctx_, cfg_) {
-    policy_.OnAskrun([this](const std::string &node) {
-      node2proxy_.at(node)->SendAskrun();
-    });
-    policy_.OnStop([this](const std::string &node) {
-      node2proxy_.at(node)->SendDisconnect();
-      node2proxy_.erase(node);
-    });
+    policy_.OnAskrun(
+        [this](const std::string &node) {
+          GSCHED_DLOG(INFO)
+              << "send askrun to " << node << " at "
+              << std::chrono::duration_cast<std::chrono::nanoseconds>(
+                     std::chrono::system_clock::now().time_since_epoch())
+                     .count()
+              << std::endl;
+          node2proxy_.at(node)->SendAskrun();
+        });
+    policy_.OnStop(
+        [this](const std::string &node) {
+          GSCHED_DLOG(INFO)
+              << "send disconnect to " << node << " at "
+              << std::chrono::duration_cast<std::chrono::nanoseconds>(
+                     std::chrono::system_clock::now().time_since_epoch())
+                     .count()
+              << std::endl;
+          node2proxy_.at(node)->SendDisconnect();
+          node2proxy_.erase(node);
+        });
     DoAccept();
   }
 
@@ -57,6 +71,12 @@ public:
   }
 
   void HandleConnect(client_proxy *proxy) {
+    GSCHED_DLOG(INFO)
+        << "recv connect from " << proxy->Node() << " at "
+        << std::chrono::duration_cast<std::chrono::nanoseconds>(
+               std::chrono::system_clock::now().time_since_epoch())
+               .count()
+        << std::endl;
     proxy->OnAskrun([this, proxy]() { HandleAskrun(proxy); });
 
     node2proxy_.emplace(proxy->Node(), proxy->shared_from_this());
@@ -66,7 +86,15 @@ public:
       }
     }
   }
-  void HandleAskrun(client_proxy *proxy) { policy_.Askrun(proxy->Node()); }
+  void HandleAskrun(client_proxy *proxy) {
+    GSCHED_DLOG(INFO)
+        << "recv askrun from " << proxy->Node() << " at "
+        << std::chrono::duration_cast<std::chrono::nanoseconds>(
+               std::chrono::system_clock::now().time_since_epoch())
+               .count()
+        << std::endl;
+    policy_.Askrun(proxy->Node());
+  }
 
   void Stop() {
     running_ = false;
