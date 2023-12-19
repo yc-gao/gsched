@@ -17,6 +17,8 @@ class PromiseImpl<void>
   enum Status { NONE = 0, RESOLVED, REJECTED };
   Status status_{NONE};
 
+  std::error_code ec_;
+
   std::function<void()> resolve_{[]() {}};
   std::function<void(const std::error_code &)> reject_{
       [](const std::error_code &) {}};
@@ -31,12 +33,13 @@ public:
     resolve_();
     finally_();
   }
-  void Reject(const std::error_code &ec) {
+  void Reject(std::error_code ec) {
     if (status_) {
       return;
     }
     status_ = REJECTED;
-    reject_(ec);
+    ec_ = std::move(ec);
+    reject_(ec_);
     finally_();
   }
 
@@ -47,12 +50,14 @@ public:
   template <typename F>
   auto Then(F &&f, Type2Type<void>) -> std::shared_ptr<PromiseImpl<void>> {
     auto result = std::make_shared<PromiseImpl<void>>();
-    resolve_ = [result, f = std::forward<F>(f)]() mutable {
+    resolve_ = [result, resolve = std::move(resolve_),
+                f = std::forward<F>(f)]() mutable {
+      resolve();
       std::forward<F>(f)();
       result->Resolve();
     };
-    reject_ = [result, f = std::move(reject_)](const std::error_code &ec) {
-      f(ec);
+    reject_ = [result, reject = std::move(reject_)](const std::error_code &ec) {
+      reject(ec);
       result->Reject(ec);
     };
     return result;
@@ -60,11 +65,13 @@ public:
   template <typename F, typename R>
   auto Then(F &&f, Type2Type<R>) -> std::shared_ptr<PromiseImpl<R>> {
     auto result = std::make_shared<PromiseImpl<R>>();
-    resolve_ = [result, f = std::forward<F>(f)]() mutable {
+    resolve_ = [result, resolve = std::move(resolve_),
+                f = std::forward<F>(f)]() mutable {
+      resolve();
       result->Resolve(std::forward<F>(f)());
     };
-    reject_ = [result, f = std::move(reject_)](const std::error_code &ec) {
-      f(ec);
+    reject_ = [result, reject = std::move(reject_)](const std::error_code &ec) {
+      reject(ec);
       result->Reject(ec);
     };
     return result;
@@ -96,26 +103,38 @@ class PromiseImpl : public std::enable_shared_from_this<PromiseImpl<T>> {
   enum Status { NONE = 0, RESOLVED, REJECTED };
   Status status_{NONE};
 
-  std::function<void(T)> resolve_{[](T) {}};
+  std::unique_ptr<T> data_;
+  std::error_code ec_;
+
+  std::function<void(const T &)> resolve_{[](const T &) {}};
   std::function<void(const std::error_code &)> reject_{
       [](const std::error_code &) {}};
   std::function<void()> finally_{[]() {}};
 
 public:
-  void Resolve(T val) {
+  void Resolve(const T &val) {
+    if (status_) {
+      return;
+    }
+    Resolve(T(val));
+  }
+
+  void Resolve(T &&val) {
     if (status_) {
       return;
     }
     status_ = RESOLVED;
-    resolve_(std::move(val));
+    data_ = std::make_unique<T>(std::move(val));
+    resolve_(*data_);
     finally_();
   }
-  void Reject(const std::error_code &ec) {
+  void Reject(std::error_code ec) {
     if (status_) {
       return;
     }
     status_ = REJECTED;
-    reject_(ec);
+    ec_ = std::move(ec);
+    reject_(ec_);
     finally_();
   }
 
@@ -126,12 +145,14 @@ public:
   template <typename F>
   auto Then(F &&f, Type2Type<void>) -> std::shared_ptr<PromiseImpl<void>> {
     auto result = std::make_shared<PromiseImpl<void>>();
-    resolve_ = [result, f = std::forward<F>(f)](T val) mutable {
+    resolve_ = [result, resolve = std::move(resolve_),
+                f = std::forward<F>(f)](const T &val) mutable {
+      resolve(val);
       std::forward<F>(f)(std::move(val));
       result->Resolve();
     };
-    reject_ = [result, f = std::move(reject_)](const std::error_code &ec) {
-      f(ec);
+    reject_ = [result, reject = std::move(reject_)](const std::error_code &ec) {
+      reject(ec);
       result->Reject(ec);
     };
     return result;
@@ -139,11 +160,13 @@ public:
   template <typename F, typename R>
   auto Then(F &&f, Type2Type<R>) -> std::shared_ptr<PromiseImpl<R>> {
     auto result = std::make_shared<PromiseImpl<R>>();
-    resolve_ = [result, f = std::forward<F>(f)](T val) mutable {
-      result->Resolve(std::forward<F>(f)(std::move(val)));
+    resolve_ = [result, resolve = std::move(resolve_),
+                f = std::forward<F>(f)](const T &val) mutable {
+      resolve(val);
+      result->Resolve(std::forward<F>(f)(val));
     };
-    reject_ = [result, f = std::move(reject_)](const std::error_code &ec) {
-      f(ec);
+    reject_ = [result, reject = std::move(reject_)](const std::error_code &ec) {
+      reject(ec);
       result->Reject(ec);
     };
     return result;
