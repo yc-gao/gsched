@@ -17,7 +17,9 @@ void ComPlugin::DoAccept(std::function<void()> cb, int count) {
           return channel2buffer_[channel].prepare(size);
         });
         proxy->OnCommit([this](const std::string &channel, auto slice) {
-          channel2buffer_[channel].commit(std::move(slice));
+          auto &buffer = channel2buffer_[channel];
+          buffer.clear();
+          buffer.commit(std::move(slice));
         });
         proxy->OnConnect([this, proxy = proxy.get(), cb]() {
           node2proxy_.emplace(proxy->Node(), proxy->shared_from_this());
