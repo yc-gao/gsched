@@ -66,7 +66,7 @@ public:
 
   void Stop() { running_ = false; }
 
-  void Askrun(EpochDesc *desc) {
+  bool Askrun(EpochDesc *desc) {
     if (desc->fidx < desc->epoch->frame) {
       if (desc->fidx ||
           std::all_of(desc->deps.begin(), desc->deps.end(),
@@ -76,35 +76,40 @@ public:
         desc->ready = false;
         desc->fidx++;
         tcb_(desc->epoch->node);
+        return true;
       }
     } else {
-      bool ready_to_next_frame = true;
+      bool flag = false;
       for (EpochDesc *rdep : desc->rdeps) {
         if (rdep->ready && rdep->fidx < rdep->epoch->frame) {
-          ready_to_next_frame = false;
-          Askrun(rdep);
+          flag = flag || Askrun(rdep);
         }
       }
-      if (ready_to_next_frame) {
-        if (running_) {
-          for (auto &desc : descs_) {
-            desc.fidx = 0;
-          }
-          for (auto &desc : descs_) {
-            Askrun(&desc);
-          }
-        } else {
-          for (auto &desc : descs_) {
-            scb_(desc.epoch->node);
-          }
-        }
-      }
+      return flag;
     }
+    return false;
   }
   void Askrun(const std::string &node) {
     EpochDesc *desc = node2desc_[node];
     desc->ready = true;
-    Askrun(desc);
+    if (!Askrun(desc) &&
+        std::all_of(descs_.begin(), descs_.end(), [](const auto &desc) {
+          return desc.ready && desc.fidx == desc.epoch->frame;
+        })) {
+      if (running_) {
+        for (auto &desc : descs_) {
+          desc.fidx = 0;
+        }
+        for (auto &desc : descs_) {
+          Askrun(&desc);
+        }
+
+      } else {
+        for (auto &desc : descs_) {
+          scb_(desc.epoch->node);
+        }
+      }
+    }
   }
 };
 

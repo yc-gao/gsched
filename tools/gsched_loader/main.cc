@@ -1,3 +1,5 @@
+#include <vector>
+
 #include "asio/io_context.hpp"
 #include "asio/signal_set.hpp"
 
@@ -5,7 +7,6 @@
 #include "gsched/gsched.h"
 #include "gsched/logging.h"
 #include "gsched/scheduler/SchedulerClient.h"
-#include <vector>
 
 DEFINE_string(node, "", "node config");
 DEFINE_string(conns, "", "connections config");
