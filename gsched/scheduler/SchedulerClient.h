@@ -49,6 +49,8 @@ public:
     proxy->Socket().async_connect(
         GSCHED_SERVER_PATH, [this, retry, proxy](const asio::error_code &ec) {
           if (!ec) {
+            GSCHED_DLOG(INFO)
+                << node_.name << " connect to master" << std::endl;
             proxy->OnConnect([this, proxy = proxy.get()](std::string peer) {
               HandleConnect(std::move(peer), proxy);
             });
@@ -66,34 +68,40 @@ public:
   }
 
   void HandleConnect(std::string peer, server_proxy *proxy) {
-    proxy->OnAskrun([this, proxy]() { HandleAskrun(proxy); });
-    proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
+    proxy->OnAskrun([this, proxy]() {
+      GSCHED_DLOG(INFO) << node_.name << " recv askrun from master"
+                        << std::endl;
+      HandleAskrun(proxy);
+    });
+    proxy->OnDisconnect([this, proxy]() {
+      GSCHED_DLOG(INFO) << node_.name << " recv disconnect from master"
+                        << std::endl;
+      HandleDisconnect(proxy);
+    });
 
     if (auto tmp = dynamic_cast<IOComponent *>(comp_.get())) {
       tmp->Init(this, [this, proxy = proxy->shared_from_this()]() {
+        GSCHED_DLOG(INFO) << node_.name << " send askrun to master"
+                          << std::endl;
         proxy->SendAskrun();
       });
     } else {
+      GSCHED_DLOG(INFO) << node_.name << " send askrun to master" << std::endl;
       proxy->SendAskrun();
     }
   }
   void HandleAskrun(server_proxy *proxy) {
-    GSCHED_DLOG(INFO)
-        << "component " << node_.name << " start at "
-        << std::chrono::duration_cast<std::chrono::nanoseconds>(
-               std::chrono::system_clock::now().time_since_epoch())
-               .count()
-        << std::endl;
+    GSCHED_DLOG(INFO) << "component " << node_.name << " start" << std::endl;
     comp_->RunOnce();
-    GSCHED_DLOG(INFO)
-        << "component " << node_.name << " end at "
-        << std::chrono::duration_cast<std::chrono::nanoseconds>(
-               std::chrono::system_clock::now().time_since_epoch())
-               .count()
-        << std::endl;
+    GSCHED_DLOG(INFO) << "component " << node_.name << " end" << std::endl;
     if (auto tmp = dynamic_cast<IOComponent *>(comp_.get())) {
-      tmp->Sync([proxy = proxy->shared_from_this()]() { proxy->SendAskrun(); });
+      tmp->Sync([this, proxy = proxy->shared_from_this()]() {
+        GSCHED_DLOG(INFO) << node_.name << " send askrun to master"
+                          << std::endl;
+        proxy->SendAskrun();
+      });
     } else {
+      GSCHED_DLOG(INFO) << node_.name << " send askrun to master" << std::endl;
       proxy->SendAskrun();
     }
   }
