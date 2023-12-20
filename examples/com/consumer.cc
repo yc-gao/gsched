@@ -4,6 +4,7 @@
 
 #include "gsched/com/IOComponent.h"
 #include "gsched/component/ComponentRegistry.h"
+#include "gsched/logging.h"
 
 class ConsumerComponent : public gsched::IOComponent {
 
@@ -13,7 +14,7 @@ public:
     if (slice) {
       int num;
       std::memcpy(&num, slice.data(), sizeof(num));
-      std::cout << "recv, num: " << num << std::endl;
+      GSCHED_LOG(INFO) << "recv, num: " << num << std::endl;
     }
   }
 };

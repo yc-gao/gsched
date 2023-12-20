@@ -13,16 +13,17 @@ void ComPlugin::DoAccept(std::function<void()> cb, int count) {
                                         Protocol::socket sock) {
         GSCHED_CHECK(!ec);
         auto proxy = proxy_type::Create(std::move(sock));
-        proxy->OnAlloc([this](const std::string &channel, std::size_t size) {
-          return channel2buffer_[channel].prepare(size);
-        });
-        proxy->OnCommit([this](const std::string &channel, auto slice) {
-          auto &buffer = channel2buffer_[channel];
-          buffer.clear();
-          buffer.commit(std::move(slice));
-        });
-        proxy->OnConnect([this, proxy = proxy.get(), cb]() {
-          node2proxy_.emplace(proxy->Node(), proxy->shared_from_this());
+        proxy->OnConnect([this, proxy = proxy.get(), cb](std::string node) {
+          proxy->OnAlloc([this](const std::string &channel, std::size_t size) {
+            return channel2buffer_[channel].prepare(size);
+          });
+          proxy->OnCommit([this](const std::string &channel, auto slice) {
+            auto &buffer = channel2buffer_.at(channel);
+            buffer.clear();
+            buffer.commit(std::move(slice));
+          });
+
+          node2proxy_.emplace(std::move(node), proxy->shared_from_this());
           if (node2proxy_.size() == inodes_.size() + onodes_.size()) {
             cb();
           }
@@ -43,12 +44,12 @@ void ComPlugin::DoConnect(std::function<void()> cb, int cur, int retry) {
       [this, node = onodes_[cur], proxy, cb = std::move(cb), cur,
        retry](const asio::error_code &ec) {
         if (!ec) {
-          proxy->Node(node_cfg_.name);
-          proxy->SendConnect();
+          proxy->SendConnect(node);
           node2proxy_.emplace(node, proxy->shared_from_this());
           if (node2proxy_.size() == inodes_.size() + onodes_.size()) {
             cb();
           }
+          proxy->StartRecv();
           DoConnect(std::move(cb), cur + 1);
         } else {
           timer_.expires_after(std::chrono::milliseconds(100));

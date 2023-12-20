@@ -2,7 +2,6 @@
 
 #include <functional>
 #include <memory>
-#include <numeric>
 #include <unordered_map>
 #include <vector>
 
@@ -72,12 +71,25 @@ public:
     }
   }
   template <typename F> void Sync(F &&cb) {
-    Promise<> init;
-    auto tmp = std::accumulate(
-        onodes_.begin(), onodes_.end(), init,
-        [this](auto a, auto b) { return a + node2proxy_[b]->Sync(); });
-    tmp.Then([f = std::forward<F>(cb)]() mutable { std::forward<F>(f)(); });
-    init.Resolve();
+    if (onodes_.empty()) {
+      std::forward<F>(cb)();
+    } else {
+      auto beg = onodes_.begin(), end = onodes_.end();
+      Promise<> p = node2proxy_.at(*beg)->Sync();
+      while (++beg != end) {
+        auto tmp = node2proxy_.at(*beg)->Sync();
+        if (p.Rejected() && tmp.Rejected()) {
+          p.Resolve();
+        } else {
+          p = p + tmp;
+        }
+      }
+      if (p.Resolved()) {
+        std::forward<F>(cb)();
+      } else {
+        p.Then([cb = std::forward<F>(cb)]() mutable { std::forward<F>(cb)(); });
+      }
+    }
   }
 
   ChannelBuffer::Slice Fetch(const std::string &channel) {

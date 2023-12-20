@@ -44,12 +44,10 @@ class BaseProxy : public std::enable_shared_from_this<BaseProxy<Protocol>> {
   std::size_t count_{0};
   Promise<> sync_;
 
-  std::function<void()> conn_cb_;
+  std::function<void(std::string)> conn_cb_;
   std::function<ChannelBuffer::Slice(const std::string &, std::size_t)>
       alloc_cb_;
   std::function<void(const std::string &, ChannelBuffer::Slice)> commit_cb_;
-
-  std::string node_;
 
   BaseProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
   BaseProxy(asio::io_context &ctx) : sock_(ctx) {}
@@ -68,8 +66,8 @@ public:
                             << ", bytes: " << bytes_transferred << std::endl;
           switch (rpack_.type) {
           case Packet::CONNECT: {
-            node_ = std::string(rpack_.node);
-            conn_cb_();
+            std::string node(rpack_.node);
+            conn_cb_(std::string(rpack_.node));
             StartRecv();
           } break;
           case Packet::DATA: {
@@ -82,7 +80,6 @@ public:
                                    std::size_t bytes_transferred) {
                                  GSCHED_CHECK(!ec);
                                  commit_cb_(rpack_.channel, std::move(buf));
-                                 count_++;
                                  SendData(rpack_.channel, {});
                                  StartRecv();
                                });
@@ -129,6 +126,7 @@ public:
                                slice](const asio::error_code &ec,
                                       std::size_t bytes_transferred) {
                                 GSCHED_CHECK(!ec);
+                                count_++;
                                 wqueue_.pop_front();
                                 StartSend();
                               });
@@ -139,11 +137,11 @@ public:
         });
   }
 
-  void SendConnect() {
+  void SendConnect(const std::string &node) {
     Packet packet{Packet::CONNECT};
-    GSCHED_CHECK(node_.size() + 1 <= sizeof(Packet::node));
-    std::memcpy(packet.node, node_.data(), node_.size());
-    packet.node[node_.size()] = '\0';
+    GSCHED_CHECK(node.size() + 1 <= sizeof(Packet::node));
+    std::memcpy(packet.node, node.data(), node.size());
+    packet.node[node.size()] = '\0';
     wqueue_.emplace_back(std::move(packet), ChannelBuffer::Slice());
     if (wqueue_.size() == 1) {
       StartSend();
@@ -168,9 +166,6 @@ public:
     }
     return sync_;
   }
-
-  std::string Node() const { return node_; }
-  void Node(std::string node) { node_ = std::move(node); }
 
   typename Protocol::socket &Socket() { return sock_; }
   template <typename... Args> static pointer_type Create(Args &&...args) {
