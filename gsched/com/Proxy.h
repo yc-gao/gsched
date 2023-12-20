@@ -134,18 +134,25 @@ public:
           if (type == Packet::DATA) {
             GSCHED_CHECK(slices_.size());
             auto slice = slices_.front();
-            asio::async_write(
-                sock_, asio::buffer(slice.data(), slice.size()),
-                [this, slice, self = this->shared_from_this()](
-                    const asio::error_code &ec, std::size_t bytes_transferred) {
-                  GSCHED_CHECK(!ec) << "msg: " << ec.message();
-                  wbuf_.consume(sizeof(Packet));
-                  slices_.pop_front();
-                  counter_++;
-                  if (wbuf_.size()) {
-                    StartSend();
-                  }
-                });
+            if (slice.size()) {
+              asio::async_write(sock_, asio::buffer(slice.data(), slice.size()),
+                                [this, slice, self = this->shared_from_this()](
+                                    const asio::error_code &ec,
+                                    std::size_t bytes_transferred) {
+                                  GSCHED_CHECK(!ec) << "msg: " << ec.message();
+                                  wbuf_.consume(sizeof(Packet));
+                                  slices_.pop_front();
+                                  counter_++;
+                                  if (wbuf_.size()) {
+                                    StartSend();
+                                  }
+                                });
+            } else {
+              wbuf_.consume(sizeof(Packet));
+              if (wbuf_.size()) {
+                StartSend();
+              }
+            }
           } else {
             wbuf_.consume(sizeof(Packet));
             if (wbuf_.size()) {
