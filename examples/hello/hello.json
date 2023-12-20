@@ -9,5 +9,19 @@
             }
         }
     },
-    "connections": []
+    "connections": [],
+    "schedule": {
+        "bindings": {},
+        "pipelines": {
+            "main": {
+                "period": 1000000000,
+                "epochs": [
+                    {
+                        "node": "hello",
+                        "wcet": 10000000
+                    }
+                ]
+            }
+        }
+    }
 }
