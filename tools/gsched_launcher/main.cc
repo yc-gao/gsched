@@ -17,10 +17,17 @@ int main(int argc, char *argv[]) {
                    << gsched::GschedConfig::Dump(cfg, 2) << std::endl;
 
   std::vector<gsched::Process> processes;
+  GSCHED_LOG(INFO) << "launch server: "
+                   << "gsched_server --cfg " << FLAGS_cfg << std::endl;
   processes.emplace_back(
       gsched::Process::Create("gsched_server", "--cfg", FLAGS_cfg));
 
   for (auto &node : cfg.nodes) {
+    GSCHED_LOG(INFO) << "launch loader: "
+                     << "gsched_loader --node '"
+                     << gsched::GschedConfig::Dump(node) << "' --conns '"
+                     << gsched::GschedConfig::Dump(cfg.conns) << "'"
+                     << std::endl;
     processes.emplace_back(gsched::Process::Create(
         "gsched_loader", "--node", gsched::GschedConfig::Dump(node), "--conns",
         gsched::GschedConfig::Dump(cfg.conns)));
