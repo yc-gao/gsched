@@ -197,7 +197,6 @@ std::string Printer::ParseJson(SchedAlgo::SchedResult const& sched_result,
     json_names.push_back(node->pass_name);
     Q.push({info.start, i});
   }
-  std::map<std::string, int> pass_index;
   int cnt = 0;
   int flow_id = 0;
   while (1) {
@@ -220,10 +219,16 @@ std::string Printer::ParseJson(SchedAlgo::SchedResult const& sched_result,
                        ReplaceFormat(resource[j][0]),
                        {}});
         json_labels.insert(data.resource);
-        pass_index[node->pass_name] = json_datas.size();
+        // get the really predecessor
         for (auto p : node->predecessor) {
-          int v = pass_index[p->pass_name];
-          json_datas[v].flow_id.push_back(flow_id);
+          auto riter=json_datas.rbegin();
+          for(;riter!=json_datas.rend();riter++){
+            if (riter->name == p->pass_name &&
+                riter->start + riter->duration <= cur) {
+              break;
+            }
+          }
+          riter->flow_id.push_back(flow_id);
           data.flow_id.push_back(flow_id);
           flow_id++;
         }
