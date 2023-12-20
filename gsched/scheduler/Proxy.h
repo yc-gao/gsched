@@ -71,7 +71,7 @@ public:
             if (ec == asio::error::eof) {
               return;
             }
-            GSCHED_CHECK(!ec);
+            GSCHED_CHECK(!ec) << "msg: " << ec.message();
             StartRecv();
           });
     }
@@ -91,7 +91,7 @@ public:
         sock_, wbuf_,
         [this, self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t bytes_transferred) {
-          GSCHED_CHECK(!ec);
+          GSCHED_CHECK(!ec) << "msg: " << ec.message();
           if (wbuf_.size()) {
             StartSend();
           }

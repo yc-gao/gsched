@@ -21,7 +21,7 @@ class PromiseImpl<void>
     RESOLVED,
     REJECTED,
   };
-  Status status_;
+  Status status_{NONE};
   ErrorOr<void> holder_;
 
   std::function<void(const ErrorOr<void> &)> cb_{[](const ErrorOr<void> &) {}};

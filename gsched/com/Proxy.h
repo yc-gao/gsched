@@ -77,7 +77,7 @@ public:
               [this, buf, channel = std::string(packet->channel),
                self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t bytes_transferred) {
-                GSCHED_CHECK(!ec);
+                GSCHED_CHECK(!ec) << "msg: " << ec.message();
                 commit_cb_(channel, buf);
                 SendData(channel, {});
                 StartRecv();
@@ -106,7 +106,7 @@ public:
             if (ec == asio::error::eof) {
               return;
             }
-            GSCHED_CHECK(!ec);
+            GSCHED_CHECK(!ec) << "msg: " << ec.message();
             StartRecv();
           });
     }
@@ -130,7 +130,7 @@ public:
         sock_, asio::buffer(packet, sizeof(Packet)),
         [this, type = packet->type, self = this->shared_from_this()](
             const asio::error_code &ec, std::size_t bytes_transferred) {
-          GSCHED_CHECK(!ec);
+          GSCHED_CHECK(!ec) << "msg: " << ec.message();
           if (type == Packet::DATA) {
             GSCHED_CHECK(slices_.size());
             auto slice = slices_.front();
@@ -138,7 +138,7 @@ public:
                 sock_, asio::buffer(slice.data(), slice.size()),
                 [this, slice, self = this->shared_from_this()](
                     const asio::error_code &ec, std::size_t bytes_transferred) {
-                  GSCHED_CHECK(!ec);
+                  GSCHED_CHECK(!ec) << "msg: " << ec.message();
                   wbuf_.consume(sizeof(Packet));
                   slices_.pop_front();
                   counter_++;
@@ -147,6 +147,7 @@ public:
                   }
                 });
           } else {
+            wbuf_.consume(sizeof(Packet));
             if (wbuf_.size()) {
               StartSend();
             }
