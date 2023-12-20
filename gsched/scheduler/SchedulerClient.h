@@ -3,7 +3,6 @@
 #include <memory>
 #include <vector>
 
-#include "asio/connect.hpp"
 #include "asio/io_context.hpp"
 #include "asio/local/stream_protocol.hpp"
 #include "asio/steady_timer.hpp"

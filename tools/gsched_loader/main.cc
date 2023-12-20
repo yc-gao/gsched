@@ -1,7 +1,7 @@
+#include <csignal>
 #include <vector>
 
 #include "asio/io_context.hpp"
-#include "asio/signal_set.hpp"
 
 #include "gsched/AppConfig.h"
 #include "gsched/gsched.h"
@@ -12,6 +12,8 @@ DEFINE_string(node, "", "node config");
 DEFINE_string(conns, "", "connections config");
 
 int main(int argc, char *argv[]) {
+  std::signal(SIGINT, SIG_IGN);
+  std::signal(SIGTERM, SIG_IGN);
   gsched::Init(argc, argv);
 
   gsched::NodeConfig node_cfg =
@@ -26,12 +28,6 @@ int main(int argc, char *argv[]) {
 
   asio::io_context ctx;
   gsched::SchedulerClient s(ctx, std::move(node_cfg), std::move(conns_cfg));
-
-  asio::signal_set sig(ctx, SIGINT, SIGTERM);
-  sig.async_wait([&](const asio::error_code &ec, int) {
-    GSCHED_CHECK(!ec);
-    s.Stop();
-  });
   ctx.run();
   return 0;
 }
