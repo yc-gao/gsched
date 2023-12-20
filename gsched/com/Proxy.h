@@ -91,7 +91,7 @@ public:
         }
       } break;
       default:
-        GSCHED_CHECK(false);
+        GSCHED_CHECK(false) << "type: " << packet->type << std::endl;
         break;
       }
       rbuf_.consume(sizeof(Packet));
