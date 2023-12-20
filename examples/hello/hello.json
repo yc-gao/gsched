@@ -7,6 +7,13 @@
             "parameters": {
                 "role": "hello"
             }
+        },
+        "hello1": {
+            "library": "libhello.so",
+            "component": "hello",
+            "parameters": {
+                "role": "hello1"
+            }
         }
     },
     "connections": [],
@@ -18,7 +25,15 @@
                 "epochs": [
                     {
                         "node": "hello",
+                        "frame": 5,
                         "wcet": 10000000
+                    },
+                    {
+                        "node": "hello1",
+                        "wcet": 10000000,
+                        "deps": [
+                            "hello"
+                        ]
                     }
                 ]
             }
