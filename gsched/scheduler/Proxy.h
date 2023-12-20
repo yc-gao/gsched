@@ -8,7 +8,7 @@
 #include "asio/read.hpp"
 #include "asio/streambuf.hpp"
 #include "asio/write.hpp"
-#include <boost/signals2.hpp>
+#include "boost/signals2.hpp"
 
 #include "gsched/logging.h"
 
