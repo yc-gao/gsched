@@ -28,8 +28,6 @@ class SchedulerClient {
 
   std::unique_ptr<Component> comp_;
 
-  bool running_{true};
-
 public:
   SchedulerClient(asio::io_context &ctx, NodeConfig node,
                   std::vector<ConnConfig> conns)
@@ -113,7 +111,5 @@ public:
   auto &GetCtx() { return ctx_; }
   auto GetConns() { return conns_; }
   auto GetNodeConfig() { return node_; }
-
-  void Stop() { running_ = false; }
 };
 } // namespace gsched
