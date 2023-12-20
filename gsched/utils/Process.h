@@ -7,7 +7,7 @@
 #include <unistd.h>
 #include <vector>
 
-#include "logging.h"
+#include "gsched/logging.h"
 
 namespace gsched {
 
