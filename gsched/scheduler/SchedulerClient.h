@@ -49,13 +49,12 @@ public:
     proxy->Socket().async_connect(
         GSCHED_SERVER_PATH, [this, retry, proxy](const asio::error_code &ec) {
           if (!ec) {
-            proxy->Node(node_.name);
-            proxy->SendNode();
-            proxy->SendConnect();
-
-            proxy->OnConnect(
-                [this, proxy = proxy.get()]() { HandleConnect(proxy); });
+            proxy->OnConnect([this, proxy = proxy.get()](std::string peer) {
+              HandleConnect(std::move(peer), proxy);
+            });
             proxy->StartRecv();
+
+            proxy->SendConnect(node_.name);
           } else {
             timer_.expires_after(std::chrono::milliseconds(100));
             timer_.async_wait([this, retry](const asio::error_code &ec) {
@@ -66,7 +65,7 @@ public:
         });
   }
 
-  void HandleConnect(server_proxy *proxy) {
+  void HandleConnect(std::string peer, server_proxy *proxy) {
     proxy->OnAskrun([this, proxy]() { HandleAskrun(proxy); });
     proxy->OnDisconnect([this, proxy]() { HandleDisconnect(proxy); });
 

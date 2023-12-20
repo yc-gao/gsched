@@ -81,7 +81,7 @@ public:
         if (p.Rejected() && tmp.Rejected()) {
           p.Resolve();
         } else {
-          p = p + tmp;
+          p = p.Then(tmp);
         }
       }
       if (p.Resolved()) {
@@ -115,6 +115,7 @@ public:
     running_ = false;
     Sync([this]() {
       for (auto &&node : onodes_) {
+        node2proxy_.at(node)->SendDisconnect();
         node2proxy_.erase(node);
       }
     });

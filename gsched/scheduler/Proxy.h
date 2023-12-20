@@ -17,7 +17,7 @@ namespace gsched {
 namespace scheduler_detail {
 
 struct Packet {
-  enum PacketType { NONE, CONNECT, DISCONNECT, NODE, ASKRUN, COUNT };
+  enum PacketType { NONE, CONNECT, DISCONNECT, ASKRUN, COUNT };
   PacketType type;
   char node[64];
 };
@@ -30,11 +30,9 @@ class BaseProxy : public std::enable_shared_from_this<BaseProxy<Protocol>> {
   asio::streambuf rbuf_;
   asio::streambuf wbuf_;
 
-  boost::signals2::signal<void()> conn_cb_;
+  boost::signals2::signal<void(std::string)> conn_cb_;
   boost::signals2::signal<void()> disconn_cb_;
   boost::signals2::signal<void()> askrun_cb_;
-
-  std::string node_;
 
   BaseProxy(typename Protocol::socket sock) : sock_(std::move(sock)) {}
 
@@ -46,14 +44,11 @@ public:
           reinterpret_cast<const Packet *>(rbuf_.data().data());
       switch (packet->type) {
       case Packet::CONNECT:
-        conn_cb_();
+        conn_cb_(std::string(packet->node));
         break;
       case Packet::DISCONNECT:
         disconn_cb_();
         flag = false;
-        break;
-      case Packet::NODE:
-        node_ = std::string(packet->node);
         break;
       case Packet::ASKRUN:
         askrun_cb_();
@@ -112,28 +107,21 @@ public:
     }
   }
 
-  void SendConnect() {
+  void SendConnect(const std::string &node) {
     Packet packet{Packet::CONNECT};
+    GSCHED_CHECK(node.size() + 1 <= sizeof(Packet::node));
+    std::memcpy(packet.node, node.data(), node.size());
+    packet.node[node.size()] = '\0';
     SendRaw(&packet, sizeof(packet));
   }
   void SendDisconnect() {
     Packet packet{Packet::DISCONNECT};
     SendRaw(&packet, sizeof(packet));
   }
-  void SendNode() {
-    Packet packet{Packet::NODE};
-    GSCHED_CHECK(node_.size() + 1 <= sizeof(Packet::node));
-    std::memcpy(packet.node, node_.data(), node_.size());
-    packet.node[node_.size()] = '\0';
-    SendRaw(&packet, sizeof(packet));
-  }
   void SendAskrun() {
     Packet packet{Packet::ASKRUN};
     SendRaw(&packet, sizeof(packet));
   }
-
-  std::string Node() const { return node_; }
-  void Node(std::string node) { node_ = std::move(node); }
 
   typename Protocol::socket &Socket() { return sock_; }
   static pointer_type Create(typename Protocol::socket sock) {

@@ -59,41 +59,34 @@ public:
     if (count >= cfg_.nodes.size()) {
       return;
     }
-    acceptor_.async_accept([this, count](const asio::error_code &ec,
-                                         Protocol::socket sock) {
-      GSCHED_CHECK(!ec);
-      auto proxy = client_proxy::Create(std::move(sock));
-      proxy->OnConnect([this, proxy = proxy.get()]() { HandleConnect(proxy); });
-      proxy->StartRecv();
+    acceptor_.async_accept(
+        [this, count](const asio::error_code &ec, Protocol::socket sock) {
+          GSCHED_CHECK(!ec);
+          auto proxy = client_proxy::Create(std::move(sock));
+          proxy->OnConnect([this, proxy = proxy.get()](std::string peer) {
+            HandleConnect(std::move(peer), proxy);
+          });
+          proxy->StartRecv();
 
-      DoAccept(count + 1);
-    });
+          DoAccept(count + 1);
+        });
   }
 
-  void HandleConnect(client_proxy *proxy) {
+  void HandleConnect(std::string peer, client_proxy *proxy) {
     GSCHED_DLOG(INFO)
-        << "recv connect from " << proxy->Node() << " at "
+        << "recv connect from " << peer << " at "
         << std::chrono::duration_cast<std::chrono::nanoseconds>(
                std::chrono::system_clock::now().time_since_epoch())
                .count()
         << std::endl;
-    proxy->OnAskrun([this, proxy]() { HandleAskrun(proxy); });
+    proxy->OnAskrun([this, proxy, peer]() { policy_.Askrun(peer); });
 
-    node2proxy_.emplace(proxy->Node(), proxy->shared_from_this());
+    node2proxy_.emplace(std::move(peer), proxy->shared_from_this());
     if (node2proxy_.size() == cfg_.nodes.size()) {
       for (auto &item : node2proxy_) {
-        item.second->SendConnect();
+        item.second->SendConnect("server");
       }
     }
-  }
-  void HandleAskrun(client_proxy *proxy) {
-    GSCHED_DLOG(INFO)
-        << "recv askrun from " << proxy->Node() << " at "
-        << std::chrono::duration_cast<std::chrono::nanoseconds>(
-               std::chrono::system_clock::now().time_since_epoch())
-               .count()
-        << std::endl;
-    policy_.Askrun(proxy->Node());
   }
 
   void Stop() {
