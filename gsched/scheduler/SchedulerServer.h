@@ -25,7 +25,6 @@ class SchedulerServer {
   SchedulerPolicy policy_;
 
   std::unordered_map<std::string, std::shared_ptr<client_proxy>> node2proxy_;
-  bool running_{true};
 
 public:
   SchedulerServer(asio::io_context &ctx, gsched::AppConfig cfg)
@@ -75,10 +74,7 @@ public:
     }
   }
 
-  void Stop() {
-    running_ = false;
-    policy_.Stop();
-  }
+  void Stop() { policy_.Stop(); }
 };
 
 } // namespace gsched
