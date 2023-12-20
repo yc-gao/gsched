@@ -13,7 +13,7 @@ void ComPlugin::DoAccept(std::function<void()> cb, int count) {
                                         Protocol::socket sock) {
         GSCHED_CHECK(!ec);
         auto proxy = proxy_type::Create(std::move(sock));
-        proxy->OnConnect([this, proxy = proxy.get(), cb](std::string node) {
+        proxy->OnConnect([this, proxy = proxy.get(), cb](std::string peer) {
           proxy->OnAlloc([this](const std::string &channel, std::size_t size) {
             return channel2buffer_[channel].prepare(size);
           });
@@ -23,7 +23,7 @@ void ComPlugin::DoAccept(std::function<void()> cb, int count) {
             buffer.commit(std::move(slice));
           });
 
-          node2proxy_.emplace(std::move(node), proxy->shared_from_this());
+          node2proxy_.emplace(std::move(peer), proxy->shared_from_this());
           if (node2proxy_.size() == inodes_.size() + onodes_.size()) {
             cb();
           }
