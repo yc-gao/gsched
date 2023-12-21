@@ -89,6 +89,8 @@ class SchedulerPolicy {
   std::function<void(const std::string &)> run_cb_;
   std::function<void(const std::string &)> stop_cb_;
 
+  bool running_{true};
+
 public:
   SchedulerPolicy(boost::asio::io_context &ctx, AppConfig cfg)
       : ctx_(ctx), cfg_(std::move(cfg)) {}
@@ -96,12 +98,14 @@ public:
   template <typename F> void OnRun(F &&f) { run_cb_ = std::forward<F>(f); }
   template <typename F> void OnStop(F &&f) { stop_cb_ = std::forward<F>(f); }
 
-  void AskRun(const std::string &node) { run_cb_(node); }
-  void Stop() {
-    for (auto &node : cfg_.nodes) {
-      stop_cb_(node.node);
+  void AskRun(const std::string &node) {
+    if (running_) {
+      run_cb_(node);
+    } else {
+      stop_cb_(node);
     }
   }
+  void Stop() { running_ = false; }
 };
 
 class Scheduler {
@@ -153,11 +157,11 @@ public:
   void HandleConnect(std::string node, Channel *channel) {
     GSCHED_CHECK(!node2channel_.count(node));
     channel->OnMessage();
-    channel->OnAskRun([this, channel, node]() { policy_.AskRun(node); });
 
-    node2channel_.emplace(std::move(node), channel->shared_from_this());
+    node2channel_.emplace(node, channel->shared_from_this());
     if (node2channel_.size() == cfg_.nodes.size()) {
       for (auto &item : node2channel_) {
+        item.second->OnAskRun([this, node]() { policy_.AskRun(node); });
         item.second->SendOk();
       }
     }
@@ -207,12 +211,9 @@ public:
 
   void HandleConnect(Channel *channel) {
     channel->OnMessage();
-    channel->OnOk([this, channel]() { HandleRun(channel); });
-    channel->OnDisconnect([channel]() {
-      channel->OnMessage();
-      channel->Close();
-    });
 
+    channel->OnOk([this, channel]() { HandleRun(channel); });
+    channel->OnDisconnect([this, channel]() { channel->Close(); });
     channel->SendAskRun();
   }
   void HandleRun(Channel *channel) {
