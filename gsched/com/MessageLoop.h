@@ -82,12 +82,18 @@ public:
       return flag;
     };
   }
+  void OnMessage() {
+    msg_cb_ = [](const void *data, std::size_t size) { return false; };
+  }
   template <typename F> void OnDisconnect(F &&cb) {
     disconnect_cb_ = [prev = std::move(disconnect_cb_),
                       cb = std::forward<F>(cb)]() {
       prev();
       cb();
     };
+  }
+  void OnDisconnect() {
+    disconnect_cb_ = []() {};
   }
 
   void StartSend() {
