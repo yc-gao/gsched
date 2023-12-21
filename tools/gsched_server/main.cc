@@ -12,8 +12,7 @@ int main(int argc, char *argv[]) {
   gsched::Init(argc, argv);
 
   gsched::AppConfig cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
-  GSCHED_LOG(INFO) << "app config:\n"
-                   << gsched::AppConfig::Dump(cfg, 2) << std::endl;
+  GSCHED_LOG(INFO) << "app config:\n" << gsched::AppConfig::Dump(cfg, 2);
 
   boost::asio::io_context ctx;
   gsched::Scheduler s(ctx, std::move(cfg));

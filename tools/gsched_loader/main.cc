@@ -21,8 +21,7 @@ int main(int argc, char *argv[]) {
       gsched::BaseConfig<std::vector<gsched::ConnConfig>>::FromString(
           FLAGS_conns);
 
-  GSCHED_LOG(INFO) << "node config:\n"
-                   << gsched::NodeConfig::Dump(node, 2) << std::endl;
+  GSCHED_LOG(INFO) << "node config:\n" << gsched::NodeConfig::Dump(node, 2);
 
   boost::asio::io_context ctx;
   gsched::SchedulerClient s(ctx, std::move(node), std::move(conns));

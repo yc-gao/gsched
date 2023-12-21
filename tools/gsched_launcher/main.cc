@@ -68,8 +68,7 @@ int main(int argc, char *argv[]) {
   });
 
   ProcessHandler handler([&](pid_t pid, int code, const std::error_code &ec) {
-    GSCHED_LOG(INFO) << "process " << pid << " exit with code " << code
-                     << std::endl;
+    GSCHED_LOG(INFO) << "process " << pid << " exit with code " << code;
     if (std::none_of(childen.begin(), childen.end(),
                      [](auto &c) { return c.running(); })) {
       signals.cancel();
