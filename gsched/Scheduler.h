@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <unordered_map>
 #include <vector>
 
@@ -11,6 +12,7 @@
 #include "AppConfig.h"
 #include "com/MessageLoop.h"
 #include "common.h"
+#include "gsched/Component.h"
 #include "logging.h"
 
 namespace gsched {
@@ -316,11 +318,15 @@ class SchedulerClient {
   NodeConfig node_cfg_;
   std::vector<ConnConfig> conns_cfg_;
 
+  std::unique_ptr<Component> comp_;
+
 public:
   SchedulerClient(boost::asio::io_context &ctx, NodeConfig node_cfg,
                   std::vector<ConnConfig> conns_cfg)
       : ctx_(ctx), timer_(ctx_), node_cfg_(std::move(node_cfg)),
-        conns_cfg_(std::move(conns_cfg)) {
+        conns_cfg_(std::move(conns_cfg)),
+        comp_(ComponentRegistry::Instance().CreateComponent(
+            node_cfg_.library, node_cfg_.component)) {
     DoConnect();
   }
   void DoConnect(int c = 0) {
@@ -353,8 +359,8 @@ public:
     channel->SendAskRun();
   }
   void HandleRun(Channel *channel) {
+    comp_->RunOnce();
     channel->SendAskRun();
-    GSCHED_LOG(INFO) << node_cfg_.node << " run once";
   }
 };
 

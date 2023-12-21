@@ -17,6 +17,7 @@ target_include_directories(gsched PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(gsched PUBLIC dl pthread glog gflags nlohmann_json::nlohmann_json Boost::boost Boost::filesystem)
 install(TARGETS gsched)
 
-add_subdirectory(tools)
 add_subdirectory(tests)
+add_subdirectory(tools)
+add_subdirectory(examples)
 

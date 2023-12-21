@@ -1,0 +1,39 @@
+{
+    "name": "producer-consumer",
+    "nodes": {
+        "producer": {
+            "library": "libproducer.so",
+            "component": "producer",
+            "parameters": {}
+        },
+        "consumer": {
+            "library": "libconsumer.so",
+            "component": "consumer",
+            "parameters": {}
+        }
+    },
+    "conns": [],
+    "schedule": {
+        "pipelines": {
+            "main": {
+                "period": 1000000000,
+                "epochs": [
+                    {
+                        "node": "producer",
+                        "frame": 5,
+                        "wcet": 10000000,
+                        "deps": []
+                    },
+                    {
+                        "node": "consumer",
+                        "frame": 1,
+                        "wcet": 10000000,
+                        "deps": [
+                            "producer"
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}
