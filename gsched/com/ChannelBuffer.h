@@ -34,7 +34,10 @@ class ChannelBuffer {
   std::deque<std::shared_ptr<ChunkImpl>> commited_;
 
 public:
-  Slice Prepare(std::size_t size) { return {}; }
+  Slice Prepare(std::size_t size) {
+    // TODO:
+    return {};
+  }
   void Commit(Slice slice) {
     auto chunk = std::dynamic_pointer_cast<ChunkImpl>(slice.chunk());
     chunks_.erase(chunk);
@@ -45,9 +48,15 @@ public:
     if (commited_.empty()) {
       return {};
     }
-    Slice slice{commited_.front()};
-    commited_.pop_front();
-    return slice;
+    auto chunk = commited_.front();
+    if (consume) {
+      commited_.pop_front();
+      chunk = std::shared_ptr<ChunkImpl>(
+          chunk.get(), [this, chunk = std::move(chunk)](void *) mutable {
+            chunks_.insert(std::move(chunk));
+          });
+    }
+    return {chunk};
   }
 };
 
