@@ -29,6 +29,8 @@ class MessageLoop : public std::enable_shared_from_this<Inhert> {
       [](const void *, std::size_t) { return false; }};
   std::function<void()> disconnect_cb_{[]() {}};
 
+  bool closed_{false};
+
   MessageLoop(typename Protocol::socket sock) : sock_(std::move(sock)) {}
 
 public:
@@ -111,6 +113,7 @@ public:
   }
 
   void SendRaw(const void *data, std::size_t size) {
+    GSCHED_CHECK(!closed_) << "send data on closed channel";
     auto buf = wbuf_.prepare(sizeof(Header) + size);
     Header *header = reinterpret_cast<Header *>(buf.data());
     header->size = size;
@@ -123,7 +126,10 @@ public:
     }
   }
 
-  void Close() { SendRaw(nullptr, 0); }
+  void Close() {
+    SendRaw(nullptr, 0);
+    closed_ = true;
+  }
 
   typename Protocol::socket &Socket() { return sock_; }
 
