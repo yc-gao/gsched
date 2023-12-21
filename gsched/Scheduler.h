@@ -157,11 +157,11 @@ public:
   void HandleConnect(std::string node, Channel *channel) {
     GSCHED_CHECK(!node2channel_.count(node));
     channel->OnMessage();
+    channel->OnAskRun([this, node]() { policy_.AskRun(node); });
 
     node2channel_.emplace(node, channel->shared_from_this());
     if (node2channel_.size() == cfg_.nodes.size()) {
       for (auto &item : node2channel_) {
-        item.second->OnAskRun([this, node]() { policy_.AskRun(node); });
         item.second->SendOk();
       }
     }
@@ -211,9 +211,9 @@ public:
 
   void HandleConnect(Channel *channel) {
     channel->OnMessage();
-
     channel->OnOk([this, channel]() { HandleRun(channel); });
     channel->OnDisconnect([this, channel]() { channel->Close(); });
+
     channel->SendAskRun();
   }
   void HandleRun(Channel *channel) {
