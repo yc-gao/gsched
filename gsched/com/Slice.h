@@ -1,6 +1,9 @@
 #pragma once
 
 #include <memory>
+
+#include "gsched/common.h"
+
 namespace gsched {
 
 struct Chunk {
@@ -15,6 +18,9 @@ class Slice {
   std::size_t size_;
 
 public:
+  DECLARE_COPY_MOVE(Slice)
+
+  Slice() : Slice(nullptr, 0, 0) {}
   Slice(std::shared_ptr<Chunk> chunk) : Slice(chunk, 0, chunk->size()) {}
   Slice(std::shared_ptr<Chunk> chunk, std::size_t start, std::size_t size)
       : chunk_(std::move(chunk)), start_(start), size_(size) {}
