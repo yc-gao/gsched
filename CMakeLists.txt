@@ -18,4 +18,5 @@ target_link_libraries(gsched PUBLIC dl pthread glog gflags nlohmann_json::nlohma
 install(TARGETS gsched)
 
 add_subdirectory(tools)
+add_subdirectory(tests)
 

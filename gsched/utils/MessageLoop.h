@@ -27,6 +27,7 @@ class MessageLoop : public std::enable_shared_from_this<MessageLoop<Protocol>> {
 
   std::function<void(const void *, std::size_t)> msg_cb_{
       [](const void *, std::size_t) {}};
+  std::function<void()> disconnect_cb_{[]() {}};
 
   MessageLoop(typename Protocol::socket sock) : sock_(std::move(sock)) {}
 
@@ -38,6 +39,7 @@ public:
       rbuf_.consume(sizeof(Header));
 
       if (!header.size) {
+        disconnect_cb_();
         return;
       }
 
@@ -70,6 +72,21 @@ public:
           });
     }
   }
+  template <typename F> void OnMessage(F &&cb) {
+    msg_cb_ = [prev = std::move(msg_cb_),
+               cb = std::forward<F>(cb)](const void *data, std::size_t size) {
+      prev(data, size);
+      cb(data, size);
+    };
+  }
+  template <typename F> void OnDisconnect(F &&cb) {
+    disconnect_cb_ = [prev = std::move(disconnect_cb_),
+                      cb = std::forward<F>(cb)]() {
+      prev();
+      cb();
+    };
+  }
+
   void StartSend() {
     GSCHED_CHECK(wbuf_.size()) << "empty send buffer";
     boost::asio::async_write(sock_, wbuf_,
@@ -97,7 +114,11 @@ public:
     }
   }
 
-  void Stop() { SendRaw(nullptr, 0); }
+  template <typename T> void Send(const T &val) { SendRaw(&val, sizeof(val)); }
+
+  void Close() { SendRaw(nullptr, 0); }
+
+  typename Protocol::socket &Socket() { return sock_; }
 
   template <typename... Args>
   static std::shared_ptr<self_type> Create(Args &&...args) {
