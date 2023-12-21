@@ -36,16 +36,6 @@ public:
 };
 
 template <typename... Args>
-boost::process::child Launch(std::string exe, Args &&...args) {
-  ((GSCHED_LOG(INFO) << "launch process: " << exe)
-   << ... << (boost::format(" '%1%'") % args));
-
-  boost::process::child c(boost::process::search_path(std::move(exe)),
-                          std::forward<Args>(args)...);
-  return c;
-}
-
-template <typename... Args>
 boost::process::child Launch(boost::asio::io_context &ctx,
                              ProcessHandler &handler, std::string exe,
                              Args &&...args) {
