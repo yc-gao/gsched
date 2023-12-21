@@ -5,14 +5,23 @@
 #include "boost/asio/local/stream_protocol.hpp"
 
 template <typename Protocol>
+class Channel : public gsched::MessageLoop<Protocol, Channel<Protocol>> {
+  using base_type = gsched::MessageLoop<Protocol, Channel<Protocol>>;
+
+  using base_type::base_type;
+
+public:
+};
+
+template <typename Protocol>
 void do_sender(boost::asio::io_context &ctx, char *endpoint) {
-  auto loop =
-      gsched::MessageLoop<Protocol>::Create(typename Protocol::socket(ctx));
+  auto loop = Channel<Protocol>::Create(typename Protocol::socket(ctx));
   loop->Socket().async_connect(endpoint,
                                [loop](const boost::system::error_code &ec) {
                                  GSCHED_CHECK(!ec);
-                                 GSCHED_LOG(INFO) << "send num: " << 0;
-                                 loop->Send(0);
+                                 int num = 0;
+                                 GSCHED_LOG(INFO) << "send num: " << num;
+                                 loop->SendRaw(&num, sizeof(num));
                                });
   loop->OnMessage([loop = loop.get()](const void *data, std::size_t size) {
     GSCHED_CHECK(size == sizeof(int)) << "broken message";
@@ -21,10 +30,11 @@ void do_sender(boost::asio::io_context &ctx, char *endpoint) {
     if (num < 100) {
       num++;
       GSCHED_LOG(INFO) << "send num: " << num;
-      loop->Send(num);
+      loop->SendRaw(&num, sizeof(num));
     } else {
       loop->Close();
     }
+    return true;
   });
   loop->StartRecv();
   ctx.run();
@@ -37,9 +47,10 @@ void do_receiver(boost::asio::io_context &ctx, const char *endpoint) {
                             typename Protocol::socket peer) {
     GSCHED_CHECK(!ec) << "accept error: " << ec.message();
 
-    auto loop = gsched::MessageLoop<Protocol>::Create(std::move(peer));
+    auto loop = Channel<Protocol>::Create(std::move(peer));
     loop->OnMessage([loop = loop.get()](const void *data, std::size_t size) {
       loop->SendRaw(data, size);
+      return true;
     });
     loop->OnDisconnect([loop = loop.get()]() { loop->Close(); });
     loop->StartRecv();

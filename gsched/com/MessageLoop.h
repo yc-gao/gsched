@@ -12,9 +12,9 @@
 
 namespace gsched {
 
-template <typename Protocol>
-class MessageLoop : public std::enable_shared_from_this<MessageLoop<Protocol>> {
-  using self_type = MessageLoop<Protocol>;
+template <typename Protocol, typename Inhert>
+class MessageLoop : public std::enable_shared_from_this<Inhert> {
+  using self_type = Inhert;
   struct Header {
     std::uint64_t size;
     char data[];
@@ -25,8 +25,8 @@ class MessageLoop : public std::enable_shared_from_this<MessageLoop<Protocol>> {
   boost::asio::streambuf rbuf_;
   boost::asio::streambuf wbuf_;
 
-  std::function<void(const void *, std::size_t)> msg_cb_{
-      [](const void *, std::size_t) {}};
+  std::function<bool(const void *, std::size_t)> msg_cb_{
+      [](const void *, std::size_t) { return false; }};
   std::function<void()> disconnect_cb_{[]() {}};
 
   MessageLoop(typename Protocol::socket sock) : sock_(std::move(sock)) {}
@@ -44,7 +44,8 @@ public:
       }
 
       if (rbuf_.size() >= header.size) {
-        msg_cb_(rbuf_.data().data(), header.size);
+        GSCHED_CHECK(msg_cb_(rbuf_.data().data(), header.size))
+            << "unknown message";
         rbuf_.consume(header.size);
         StartRecv();
       } else {
@@ -75,8 +76,10 @@ public:
   template <typename F> void OnMessage(F &&cb) {
     msg_cb_ = [prev = std::move(msg_cb_),
                cb = std::forward<F>(cb)](const void *data, std::size_t size) {
-      prev(data, size);
-      cb(data, size);
+      bool flag = false;
+      flag = prev(data, size) || flag;
+      flag = cb(data, size) || flag;
+      return flag;
     };
   }
   template <typename F> void OnDisconnect(F &&cb) {
@@ -113,8 +116,6 @@ public:
       StartSend();
     }
   }
-
-  template <typename T> void Send(const T &val) { SendRaw(&val, sizeof(val)); }
 
   void Close() { SendRaw(nullptr, 0); }
 
