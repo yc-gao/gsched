@@ -83,29 +83,121 @@ public:
 };
 
 class SchedulerPolicy {
+  class PipelineScheduler {
+    struct EpochDesc {
+      const SchedulerConfig::PipelineEntry::EpochEntry *epoch;
+      std::set<EpochDesc *> deps;
+      std::set<EpochDesc *> rdeps;
+
+      int fidx{0};
+      bool ready{false};
+    };
+
+    boost::asio::io_context &ctx_;
+
+    SchedulerConfig::PipelineEntry pipeline_;
+
+    std::vector<EpochDesc> descs_;
+    std::unordered_map<std::string, EpochDesc *> node2desc_;
+
+    std::function<void(const std::string &)> run_cb_;
+    std::function<void(const std::string &)> stop_cb_;
+
+    bool running_{true};
+
+  public:
+    PipelineScheduler(boost::asio::io_context &ctx,
+                      SchedulerConfig::PipelineEntry pipeline)
+        : ctx_(ctx), pipeline_(std::move(pipeline)) {
+      // setup descs_
+      std::transform(pipeline.epochs.begin(), pipeline.epochs.end(),
+                     std::back_inserter(descs_),
+                     [](const auto &epoch) { return EpochDesc{&epoch}; });
+      // setup node2desc_
+      for (auto &desc : descs_) {
+        node2desc_.emplace(desc.epoch->node, &desc);
+      }
+      // setup deps
+      for (auto &desc : descs_) {
+        for (auto &dep : desc.epoch->deps) {
+          desc.deps.insert(node2desc_.at(dep));
+          node2desc_.at(dep)->rdeps.insert(&desc);
+        }
+      }
+    }
+
+    void AskRun(EpochDesc *desc) {
+      if (desc->fidx) {
+        for (EpochDesc *rdep : desc->rdeps) {
+          if (rdep->ready) {
+            AskRun(rdep);
+          }
+        }
+      }
+
+      if (desc->fidx < desc->epoch->frame) {
+        if (desc->fidx || std::all_of(desc->deps.begin(), desc->deps.end(),
+                                      [](EpochDesc *dep) {
+                                        if (dep->ready) {
+                                          return dep->fidx >= 1;
+                                        }
+                                        return dep->fidx > 1;
+                                      })) {
+          desc->ready = false;
+          desc->fidx++;
+          run_cb_(desc->epoch->node);
+        }
+      }
+    }
+
+    void AskRun(const std::string &node) {
+      EpochDesc *desc = node2desc_.at(node);
+      GSCHED_CHECK(!desc->ready);
+      desc->ready = true;
+      AskRun(desc);
+    }
+
+    template <typename F> void OnRun(F &&f) { run_cb_ = std::forward<F>(f); }
+    template <typename F> void OnStop(F &&f) { stop_cb_ = std::forward<F>(f); }
+
+    void Stop() { running_ = false; }
+  };
+
   boost::asio::io_context &ctx_;
   AppConfig cfg_;
+
+  std::vector<PipelineScheduler> schedulers_;
+  std::unordered_map<std::string, std::size_t> node2scheduler_;
 
   std::function<void(const std::string &)> run_cb_;
   std::function<void(const std::string &)> stop_cb_;
 
-  bool running_{true};
-
 public:
   SchedulerPolicy(boost::asio::io_context &ctx, AppConfig cfg)
-      : ctx_(ctx), cfg_(std::move(cfg)) {}
+      : ctx_(ctx), cfg_(std::move(cfg)) {
+    for (auto &pipeline : cfg_.schedule.pipelines) {
+      for (auto &epoch : pipeline.epochs) {
+        node2scheduler_[epoch.node] = schedulers_.size();
+      }
+      schedulers_.emplace_back(ctx_, pipeline);
+      schedulers_.back().OnRun(
+          [this](const std::string &node) { run_cb_(node); });
+      schedulers_.back().OnStop(
+          [this](const std::string &node) { stop_cb_(node); });
+    }
+  }
 
   template <typename F> void OnRun(F &&f) { run_cb_ = std::forward<F>(f); }
   template <typename F> void OnStop(F &&f) { stop_cb_ = std::forward<F>(f); }
 
   void AskRun(const std::string &node) {
-    if (running_) {
-      run_cb_(node);
-    } else {
-      stop_cb_(node);
+    schedulers_[node2scheduler_.at(node)].AskRun(node);
+  }
+  void Stop() {
+    for (auto &scheduler : schedulers_) {
+      scheduler.Stop();
     }
   }
-  void Stop() { running_ = false; }
 };
 
 class Scheduler {
