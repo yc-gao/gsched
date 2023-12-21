@@ -1,5 +1,5 @@
+#include "gsched/com/MessageLoop.h"
 #include "gsched/gsched.h"
-#include "gsched/utils/MessageLoop.h"
 
 #include "boost/asio/io_context.hpp"
 #include "boost/asio/local/stream_protocol.hpp"
