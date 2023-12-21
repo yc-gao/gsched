@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <unordered_map>
 #include <vector>
 
@@ -94,11 +95,16 @@ class SchedulerPolicy {
     };
 
     boost::asio::io_context &ctx_;
+    boost::asio::steady_timer timer_;
 
     SchedulerConfig::PipelineEntry pipeline_;
+    std::uint64_t period_;
 
     std::vector<EpochDesc> descs_;
     std::unordered_map<std::string, EpochDesc *> node2desc_;
+
+    std::uint64_t tm_st{0};
+    std::uint64_t tm_ed{0};
 
     std::function<void(const std::string &)> run_cb_;
     std::function<void(const std::string &)> stop_cb_;
@@ -108,9 +114,10 @@ class SchedulerPolicy {
   public:
     PipelineScheduler(boost::asio::io_context &ctx,
                       SchedulerConfig::PipelineEntry pipeline)
-        : ctx_(ctx), pipeline_(std::move(pipeline)) {
+        : ctx_(ctx), timer_(ctx_), pipeline_(std::move(pipeline)),
+          period_(pipeline_.period) {
       // setup descs_
-      std::transform(pipeline.epochs.begin(), pipeline.epochs.end(),
+      std::transform(pipeline_.epochs.begin(), pipeline_.epochs.end(),
                      std::back_inserter(descs_),
                      [](const auto &epoch) { return EpochDesc{&epoch}; });
       // setup node2desc_
@@ -126,11 +133,12 @@ class SchedulerPolicy {
       }
     }
 
-    void AskRun(EpochDesc *desc) {
+    bool AskRun(EpochDesc *desc) {
+      bool flag = false;
       if (desc->fidx) {
         for (EpochDesc *rdep : desc->rdeps) {
           if (rdep->ready) {
-            AskRun(rdep);
+            flag = AskRun(rdep) || flag;
           }
         }
       }
@@ -146,15 +154,51 @@ class SchedulerPolicy {
           desc->ready = false;
           desc->fidx++;
           run_cb_(desc->epoch->node);
+          flag = true;
         }
       }
+      return flag;
     }
 
     void AskRun(const std::string &node) {
       EpochDesc *desc = node2desc_.at(node);
       GSCHED_CHECK(!desc->ready);
       desc->ready = true;
-      AskRun(desc);
+      if (!AskRun(desc)) {
+        if (std::all_of(descs_.begin(), descs_.end(), [](EpochDesc &desc) {
+              return desc.ready && desc.fidx == desc.epoch->frame;
+            })) {
+          if (running_) {
+            tm_ed = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                        std::chrono::steady_clock::now().time_since_epoch())
+                        .count();
+            if ((tm_ed - tm_st) < period_) {
+              timer_.expires_after(
+                  std::chrono::nanoseconds(period_ - tm_ed + tm_st));
+              timer_.async_wait([this](const boost::system::error_code &ec) {
+                GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
+                Restart();
+              });
+            } else {
+              tm_st = tm_ed;
+              Restart();
+            }
+          } else {
+            for (auto &desc : descs_) {
+              stop_cb_(desc.epoch->node);
+            }
+          }
+        }
+      }
+    }
+
+    void Restart() {
+      for (auto &desc : descs_) {
+        desc.fidx = 0;
+      }
+      for (auto &desc : descs_) {
+        AskRun(&desc);
+      }
     }
 
     template <typename F> void OnRun(F &&f) { run_cb_ = std::forward<F>(f); }
