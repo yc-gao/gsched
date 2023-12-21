@@ -8,6 +8,27 @@
 
 namespace gsched {
 
+template <typename T> class JsonNullable : public T {
+public:
+  using T::T;
+  using T::operator=;
+};
+template <typename U>
+void to_json(nlohmann::json &j, const JsonNullable<U> &val) {
+  if (!val.empty()) {
+    j = dynamic_cast<const U &>(val);
+  } else {
+    j = nullptr;
+  }
+}
+
+template <typename U>
+void from_json(const nlohmann::json &j, JsonNullable<U> &val) {
+  if (!j.is_null()) {
+    dynamic_cast<U &>(val) = j;
+  }
+}
+
 template <typename T> struct BaseConfig {
   virtual ~BaseConfig() {}
 
@@ -18,22 +39,28 @@ template <typename T> struct BaseConfig {
     std::ifstream fs(fname);
     return nlohmann::json::parse(fs);
   }
+  template <typename U, typename... Args>
+  static std::string Dump(const U &val, Args &&...args) {
+    nlohmann::json j = val;
+    return j.dump(std::forward<Args>(args)...);
+  }
   template <typename... Args> std::string Dump(Args &&...args) {
     nlohmann::json j = dynamic_cast<const T &>(*this);
     return j.dump(std::forward<Args>(args)...);
   }
 };
 
-struct NodeConfig {
-  std::string node;
+struct NodeConfig : public BaseConfig<NodeConfig> {
+  JsonNullable<std::string> node;
   std::string library;
   std::string component;
   std::map<std::string, std::string> parameters;
 
-  NLOHMANN_DEFINE_TYPE_INTRUSIVE(NodeConfig, library, component, parameters)
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE(NodeConfig, node, library, component,
+                                 parameters)
 };
 
-struct ConnConfig {
+struct ConnConfig : public BaseConfig<ConnConfig> {
   std::string channel;
   std::string src;
   std::set<std::string> dst;
@@ -49,14 +76,14 @@ struct SchedulerConfig {
       std::size_t wcet;
       std::vector<std::string> deps;
 
-      NLOHMANN_DEFINE_TYPE_INTRUSIVE(EpochEntry, node, frame, wcet)
+      NLOHMANN_DEFINE_TYPE_INTRUSIVE(EpochEntry, node, frame, wcet, deps)
     };
 
-    std::string name;
+    JsonNullable<std::string> name;
     std::size_t period;
     std::vector<EpochEntry> epochs;
 
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE(PipelineEntry, period, epochs)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE(PipelineEntry, name, period, epochs)
   };
 
   std::vector<PipelineEntry> pipelines;
