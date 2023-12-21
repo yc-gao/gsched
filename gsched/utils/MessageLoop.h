@@ -88,7 +88,9 @@ public:
     auto buf = wbuf_.prepare(sizeof(Header) + size);
     Header *header = reinterpret_cast<Header *>(buf.data());
     header->size = size;
-    std::memcpy(header->data, data, size);
+    if (size) {
+      std::memcpy(header->data, data, size);
+    }
     wbuf_.commit(sizeof(Header) + size);
     if (wbuf_.size() == sizeof(Header) + size) {
       StartSend();
