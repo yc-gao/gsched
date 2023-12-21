@@ -29,7 +29,8 @@
                     {
                         "node": "producer",
                         "frame": 5,
-                        "wcet": 10000000
+                        "wcet": 10000000,
+                        "deps": []
                     },
                     {
                         "node": "consumer",

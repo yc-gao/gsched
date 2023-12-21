@@ -5,29 +5,9 @@
 #include <string>
 
 #include "nlohmann/json.hpp"
+#include "nlohmann/json_fwd.hpp"
 
 namespace gsched {
-
-template <typename T> class JsonNullable : public T {
-public:
-  using T::T;
-  using T::operator=;
-};
-template <typename U>
-void to_json(nlohmann::json &j, const JsonNullable<U> &val) {
-  if (!val.empty()) {
-    j = dynamic_cast<const U &>(val);
-  } else {
-    j = nullptr;
-  }
-}
-
-template <typename U>
-void from_json(const nlohmann::json &j, JsonNullable<U> &val) {
-  if (!j.is_null()) {
-    dynamic_cast<U &>(val) = j;
-  }
-}
 
 template <typename T> struct BaseConfig {
   virtual ~BaseConfig() {}
@@ -47,7 +27,7 @@ template <typename T> struct BaseConfig {
 };
 
 struct NodeConfig : public BaseConfig<NodeConfig> {
-  JsonNullable<std::string> node;
+  std::string node;
   std::string library;
   std::string component;
   std::map<std::string, std::string> parameters;
@@ -75,7 +55,7 @@ struct SchedulerConfig {
       NLOHMANN_DEFINE_TYPE_INTRUSIVE(EpochEntry, node, frame, wcet, deps)
     };
 
-    JsonNullable<std::string> name;
+    std::string name;
     std::size_t period;
     std::vector<EpochEntry> epochs;
 
@@ -103,14 +83,17 @@ namespace std {
 inline void to_json(nlohmann::json &j,
                     const std::vector<gsched::NodeConfig> &nodes) {
   for (auto &&node : nodes) {
-    j[node.node] = node;
+    nlohmann::json tmp = node;
+    tmp.erase("node");
+    j[node.node] = std::move(tmp);
   }
 }
 inline void from_json(const nlohmann::json &j,
                       std::vector<gsched::NodeConfig> &nodes) {
   for (auto &el : j.items()) {
-    gsched::NodeConfig node = el.value();
-    node.node = el.key();
+    nlohmann::json val = el.value();
+    val["node"] = el.key();
+    gsched::NodeConfig node = val;
     nodes.emplace_back(std::move(node));
   }
 }
@@ -119,16 +102,19 @@ inline void
 to_json(nlohmann::json &j,
         const std::vector<gsched::SchedulerConfig::PipelineEntry> &pipelines) {
   for (auto &&pipeline : pipelines) {
-    j[pipeline.name] = pipeline;
+    nlohmann::json tmp = pipeline;
+    tmp.erase("name");
+    j[pipeline.name] = std::move(tmp);
   }
 }
 inline void
 from_json(const nlohmann::json &j,
-          std::vector<gsched::SchedulerConfig::PipelineEntry> &nodes) {
+          std::vector<gsched::SchedulerConfig::PipelineEntry> &pipelines) {
   for (auto &el : j.items()) {
-    gsched::SchedulerConfig::PipelineEntry pipeline = el.value();
-    pipeline.name = el.key();
-    nodes.emplace_back(std::move(pipeline));
+    nlohmann::json val = el.value();
+    val["name"] = el.key();
+    gsched::SchedulerConfig::PipelineEntry pipeline = val;
+    pipelines.emplace_back(std::move(pipeline));
   }
 }
 
