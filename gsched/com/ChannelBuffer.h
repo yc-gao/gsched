@@ -1,5 +1,7 @@
 #pragma once
 
+#include <deque>
+#include <set>
 #include <vector>
 
 #include "gsched/com/Slice.h"
@@ -28,11 +30,25 @@ class ChannelBuffer {
     std::size_t size() const { return size_; }
   };
 
+  std::set<std::shared_ptr<ChunkImpl>> chunks_;
+  std::deque<std::shared_ptr<ChunkImpl>> commited_;
+
 public:
   Slice Prepare(std::size_t size) { return {}; }
-  void Commit(Slice slice) {}
+  void Commit(Slice slice) {
+    auto chunk = std::dynamic_pointer_cast<ChunkImpl>(slice.chunk());
+    chunks_.erase(chunk);
+    commited_.emplace_back(std::move(chunk));
+  }
 
-  Slice Data(bool consume = true) { return {}; }
+  Slice Data(bool consume = true) {
+    if (commited_.empty()) {
+      return {};
+    }
+    Slice slice{commited_.front()};
+    commited_.pop_front();
+    return slice;
+  }
 };
 
 } // namespace com

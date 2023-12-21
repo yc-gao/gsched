@@ -137,7 +137,7 @@ class SchedulerPolicy {
 
     bool AskRun(EpochDesc *desc) {
       bool flag = false;
-      if (desc->fidx) {
+      if (desc->fidx == 1) {
         for (EpochDesc *rdep : desc->rdeps) {
           if (rdep->ready) {
             flag = AskRun(rdep) || flag;

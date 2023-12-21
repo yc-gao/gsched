@@ -25,6 +25,8 @@ public:
   Slice(std::shared_ptr<Chunk> chunk, std::size_t start, std::size_t size)
       : chunk_(std::move(chunk)), start_(start), size_(size) {}
 
+  std::shared_ptr<Chunk> chunk() { return chunk_; }
+
   void *data() { return reinterpret_cast<char *>(chunk_->data()) + start_; }
   const void *data() const {
     return reinterpret_cast<const char *>(chunk_->data()) + start_;
