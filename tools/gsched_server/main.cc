@@ -16,7 +16,7 @@ int main(int argc, char *argv[]) {
                    << gsched::AppConfig::Dump(cfg, 2) << std::endl;
 
   boost::asio::io_context ctx;
-  gsched::Scheduler s(ctx);
+  gsched::Scheduler s(ctx, std::move(cfg));
 
   boost::asio::signal_set signals(ctx, SIGINT, SIGTERM);
   signals.async_wait(
