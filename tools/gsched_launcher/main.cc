@@ -15,7 +15,7 @@ DEFINE_string(cfg, "app.json", "app config path");
 namespace {
 
 class ProcessHandler : public boost::process::extend::async_handler {
-  std::function<void(int, const std::error_code &)> handler_;
+  std::function<void(pid_t, int, const std::error_code &)> handler_;
 
 public:
   ProcessHandler(const ProcessHandler &) = default;
@@ -23,13 +23,15 @@ public:
   ProcessHandler &operator=(const ProcessHandler &) = default;
   ProcessHandler &operator=(ProcessHandler &&) = default;
 
-  ProcessHandler(std::function<void(int, const std::error_code &)> handler)
+  ProcessHandler(
+      std::function<void(pid_t, int, const std::error_code &)> handler)
       : handler_(std::move(handler)) {}
 
   template <typename Executor>
   std::function<void(int, const std::error_code &)>
   on_exit_handler(Executor &exec) {
-    return handler_;
+    return [handler = this->handler_, pid = exec.pid](
+               int code, const std::error_code &ec) { handler(pid, code, ec); };
   }
 };
 
@@ -75,7 +77,9 @@ int main(int argc, char *argv[]) {
     }
   });
 
-  ProcessHandler handler([&](int code, const std::error_code &ec) {
+  ProcessHandler handler([&](pid_t pid, int code, const std::error_code &ec) {
+    GSCHED_LOG(INFO) << "process " << pid << " exit with code " << code
+                     << std::endl;
     if (std::none_of(childen.begin(), childen.end(),
                      [](auto &c) { return c.running(); })) {
       signals.cancel();
