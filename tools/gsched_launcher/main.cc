@@ -3,6 +3,7 @@
 #include <functional>
 
 #include "gsched/AppConfig.h"
+#include "gsched/common.h"
 #include "gsched/gsched.h"
 #include "gsched/logging.h"
 
@@ -18,10 +19,7 @@ class ProcessHandler : public boost::process::extend::async_handler {
   std::function<void(pid_t, int, const std::error_code &)> handler_;
 
 public:
-  ProcessHandler(const ProcessHandler &) = default;
-  ProcessHandler(ProcessHandler &&) = default;
-  ProcessHandler &operator=(const ProcessHandler &) = default;
-  ProcessHandler &operator=(ProcessHandler &&) = default;
+  DECLARE_COPY_MOVE(ProcessHandler)
 
   ProcessHandler(
       std::function<void(pid_t, int, const std::error_code &)> handler)
