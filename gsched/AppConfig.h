@@ -39,13 +39,9 @@ template <typename T> struct BaseConfig {
     std::ifstream fs(fname);
     return nlohmann::json::parse(fs);
   }
-  template <typename U, typename... Args>
-  static std::string Dump(const U &val, Args &&...args) {
+  template <typename... Args>
+  static std::string Dump(const T &val, Args &&...args) {
     nlohmann::json j = val;
-    return j.dump(std::forward<Args>(args)...);
-  }
-  template <typename... Args> std::string Dump(Args &&...args) {
-    nlohmann::json j = dynamic_cast<const T &>(*this);
     return j.dump(std::forward<Args>(args)...);
   }
 };
