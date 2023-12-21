@@ -1,11 +1,37 @@
+#include <signal.h>
+
+#include <functional>
+
 #include "gsched/AppConfig.h"
 #include "gsched/gsched.h"
 #include "gsched/logging.h"
 
 #include "boost/format.hpp"
 #include "boost/process.hpp"
+#include "boost/process/extend.hpp"
 
 DEFINE_string(cfg, "app.json", "app config path");
+
+namespace {
+
+class ProcessHandler : public boost::process::extend::async_handler {
+  std::function<void(int, const std::error_code &)> handler_;
+
+public:
+  ProcessHandler(const ProcessHandler &) = default;
+  ProcessHandler(ProcessHandler &&) = default;
+  ProcessHandler &operator=(const ProcessHandler &) = default;
+  ProcessHandler &operator=(ProcessHandler &&) = default;
+
+  ProcessHandler(std::function<void(int, const std::error_code &)> handler)
+      : handler_(std::move(handler)) {}
+
+  template <typename Executor>
+  std::function<void(int, const std::error_code &)>
+  on_exit_handler(Executor &exec) {
+    return handler_;
+  }
+};
 
 template <typename... Args>
 boost::process::child Launch(std::string exe, Args &&...args) {
@@ -17,27 +43,54 @@ boost::process::child Launch(std::string exe, Args &&...args) {
   return c;
 }
 
+template <typename... Args>
+boost::process::child Launch(boost::asio::io_context &ctx,
+                             ProcessHandler &handler, std::string exe,
+                             Args &&...args) {
+  ((GSCHED_LOG(INFO) << "launch process: " << exe)
+   << ... << (boost::format(" '%1%'") % args));
+
+  boost::process::child c(ctx, handler,
+                          boost::process::search_path(std::move(exe)),
+                          std::forward<Args>(args)...);
+  return c;
+}
+
+} // namespace
+
 int main(int argc, char *argv[]) {
   gsched::Init(argc, argv);
 
   gsched::AppConfig cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
 
+  boost::asio::io_context ctx;
   std::vector<boost::process::child> childen;
-  childen.emplace_back(Launch("gsched_server", "--cfg", FLAGS_cfg));
 
+  boost::asio::signal_set signals(ctx, SIGINT, SIGTERM);
+  signals.async_wait([&](const boost::system::error_code &error, int signal) {
+    for (auto &c : childen) {
+      if (c.running()) {
+        kill(SIGTERM, c.id());
+      }
+    }
+  });
+
+  ProcessHandler handler([&](int code, const std::error_code &ec) {
+    if (std::none_of(childen.begin(), childen.end(),
+                     [](const auto &c) { return c.running(); })) {
+      signals.cancel();
+    }
+  });
+  childen.emplace_back(
+      Launch(ctx, handler, "gsched_server", "--cfg", FLAGS_cfg));
   std::transform(
       cfg.nodes.begin(), cfg.nodes.end(), std::back_inserter(childen),
       [&](const auto &node) {
-        return Launch("gsched_loader", "--node", gsched::NodeConfig::Dump(node),
-                      "--conns",
+        return Launch(ctx, handler, "gsched_loader", "--node",
+                      gsched::NodeConfig::Dump(node), "--conns",
                       gsched::BaseConfig<decltype(cfg.conns)>::Dump(cfg.conns));
       });
 
-  for (auto &c : childen) {
-    c.wait();
-    GSCHED_LOG(INFO) << "process " << c.id() << " exit with code "
-                     << c.exit_code() << std::endl;
-  }
-
+  ctx.run();
   return 0;
 }

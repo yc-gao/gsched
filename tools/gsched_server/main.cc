@@ -1,11 +1,27 @@
 #include "gsched/AppConfig.h"
+#include "gsched/Scheduler.h"
 #include "gsched/gsched.h"
 #include "gsched/logging.h"
+
+#include "boost/asio/io_context.hpp"
+#include "boost/asio/signal_set.hpp"
 
 DEFINE_string(cfg, "app.json", "app config path");
 
 int main(int argc, char *argv[]) {
   gsched::Init(argc, argv);
 
+  gsched::AppConfig cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
+  GSCHED_LOG(INFO) << "app config:\n"
+                   << gsched::AppConfig::Dump(cfg, 2) << std::endl;
+
+  boost::asio::io_context ctx;
+  gsched::Scheduler s(ctx);
+
+  boost::asio::signal_set signals(ctx, SIGINT, SIGTERM);
+  signals.async_wait(
+      [&](const boost::system::error_code &error, int signal) { s.Stop(); });
+
+  ctx.run();
   return 0;
 }
