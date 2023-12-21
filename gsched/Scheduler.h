@@ -123,8 +123,12 @@ public:
     policy_.OnRun(
         [this](const std::string &node) { node2channel_.at(node)->SendOk(); });
     policy_.OnStop([this](const std::string &node) {
-      node2channel_.at(node)->Close();
-      node2channel_.erase(node);
+      auto channel = node2channel_.at(node);
+      channel->Close();
+      channel->OnDisconnect([this, channel = channel.get(), node]() {
+        channel->OnMessage();
+        node2channel_.erase(node);
+      });
     });
     DoAccept();
   }
@@ -204,7 +208,10 @@ public:
   void HandleConnect(Channel *channel) {
     channel->OnMessage();
     channel->OnOk([this, channel]() { HandleRun(channel); });
-    channel->OnDisconnect([channel]() { channel->Close(); });
+    channel->OnDisconnect([channel]() {
+      channel->OnMessage();
+      channel->Close();
+    });
 
     channel->SendAskRun();
   }
