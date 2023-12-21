@@ -77,7 +77,7 @@ int main(int argc, char *argv[]) {
 
   ProcessHandler handler([&](int code, const std::error_code &ec) {
     if (std::none_of(childen.begin(), childen.end(),
-                     [](const auto &c) { return c.running(); })) {
+                     [](auto &c) { return c.running(); })) {
       signals.cancel();
     }
   });
