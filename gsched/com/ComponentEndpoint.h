@@ -1,5 +1,8 @@
 #pragma once
 
+#include <deque>
+
+#include "ChannelBuffer.h"
 #include "MessageLoop.h"
 
 namespace gsched {
@@ -18,6 +21,8 @@ class ComponentEndpoint
       char channel[128];
     };
   };
+
+  std::deque<Slice> slices_;
 
   using base_type::base_type;
 
@@ -44,6 +49,8 @@ public:
     packet.channel[channel.size()] = '\0';
     SendRaw(&packet, sizeof(packet));
   }
+
+  void SendData(Slice slice) {}
 };
 
 } // namespace com

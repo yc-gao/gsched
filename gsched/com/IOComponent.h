@@ -21,10 +21,10 @@ public:
   void Stop();
   void Sync(std::function<void()>);
 
-  Slice Prepare(std::size_t size);
-  void Commit(std::string channel, Slice slice);
+  Slice Prepare(const std::string &channel, std::size_t size);
+  void Commit(const std::string &channel, Slice slice);
 
-  Slice Fetch(std::string channel, bool consume = true);
+  Slice Fetch(const std::string &channel, bool consume = true);
 };
 
 } // namespace gsched

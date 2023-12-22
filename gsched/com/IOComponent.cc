@@ -113,10 +113,23 @@ public:
         });
   }
 
-  Slice Prepare(std::size_t size) { return {}; }
-  void Commit(std::string channel, Slice slice) {}
+  Slice Prepare(const std::string &channel, std::size_t size) {
+    return channel2buffer_[channel].Prepare(size);
+  }
+  void Commit(const std::string &channel, Slice slice) {
+    auto &buffer = channel2buffer_.at(channel);
+    buffer.Commit(std::move(slice));
+    slice = buffer.Data();
+    for (auto &item : channel2endpoints_) {
+      for (auto &endpoint : item.second) {
+        endpoint->SendData(slice);
+      }
+    }
+  }
 
-  Slice Fetch(std::string channel, bool consume) { return {}; }
+  Slice Fetch(const std::string &channel, bool consume) {
+    return channel2buffer_.at(channel).Data(consume);
+  }
 };
 
 IOComponent::IOComponent() = default;
@@ -131,12 +144,14 @@ void IOComponent::Init(boost::asio::io_context &ctx, NodeConfig node_cfg,
 void IOComponent::Stop() { impl_->Stop(); }
 void IOComponent::Sync(std::function<void()> cb) { impl_->Sync(std::move(cb)); }
 
-Slice IOComponent::Prepare(std::size_t size) { return impl_->Prepare(size); }
-void IOComponent::Commit(std::string channel, Slice slice) {
+Slice IOComponent::Prepare(const std::string &channel, std::size_t size) {
+  return impl_->Prepare(channel, size);
+}
+void IOComponent::Commit(const std::string &channel, Slice slice) {
   impl_->Commit(std::move(channel), std::move(slice));
 }
 
-Slice IOComponent::Fetch(std::string channel, bool consume) {
+Slice IOComponent::Fetch(const std::string &channel, bool consume) {
   return impl_->Fetch(std::move(channel), consume);
 }
 
