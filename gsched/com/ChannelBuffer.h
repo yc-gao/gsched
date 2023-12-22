@@ -75,6 +75,7 @@ public:
       return {};
     }
     auto chunk = commited_.front();
+    // TODO: check later
     if (consume) {
       commited_.pop_front();
       chunk = std::shared_ptr<ChunkImpl>(
