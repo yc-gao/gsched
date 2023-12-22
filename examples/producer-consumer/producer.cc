@@ -1,7 +1,7 @@
-#include "gsched/Component.h"
+#include "gsched/com/IOComponent.h"
 #include "gsched/logging.h"
 
-class ProducerComponent : public gsched::Component {
+class ProducerComponent : public gsched::IOComponent {
   int num_{0};
 
 public:

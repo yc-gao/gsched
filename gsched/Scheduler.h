@@ -13,6 +13,7 @@
 #include "com/MessageLoop.h"
 #include "common.h"
 #include "gsched/Component.h"
+#include "gsched/com/IOComponent.h"
 #include "logging.h"
 
 namespace gsched {
@@ -355,9 +356,17 @@ public:
   void HandleConnect(Channel *channel) {
     channel->OnMessage();
     channel->OnOk([this, channel]() { HandleRun(channel); });
-    channel->OnDisconnect([this, channel]() { channel->Close(); });
-
-    channel->SendAskRun();
+    if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
+      channel->OnDisconnect([this, channel, iocomp]() {
+        channel->Close();
+        iocomp->Stop();
+      });
+      iocomp->Init(ctx_, node_cfg_, conns_cfg_,
+                   [channel]() { channel->SendAskRun(); });
+    } else {
+      channel->OnDisconnect([this, channel]() { channel->Close(); });
+      channel->SendAskRun();
+    }
   }
   void HandleRun(Channel *channel) {
     comp_->RunOnce();

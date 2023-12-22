@@ -1,7 +1,9 @@
 #pragma once
 
 #include "Slice.h"
+#include "gsched/AppConfig.h"
 #include "gsched/Component.h"
+#include <boost/asio/io_context.hpp>
 #include <memory>
 
 namespace gsched {
@@ -11,6 +13,13 @@ class IOComponent : public Component {
   std::unique_ptr<ComImpl> impl_;
 
 public:
+  IOComponent();
+  ~IOComponent();
+
+  void Init(boost::asio::io_context &, NodeConfig, std::vector<ConnConfig>,
+            std::function<void()>);
+  void Stop();
+
   Slice Prepare(std::size_t size);
   void Commit(std::string channel, Slice slice);
 
