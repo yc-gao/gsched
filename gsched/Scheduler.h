@@ -19,9 +19,9 @@
 namespace gsched {
 
 template <typename Protocol>
-class SchedulerChannel
-    : public MessageLoop<Protocol, SchedulerChannel<Protocol>> {
-  using base_type = MessageLoop<Protocol, SchedulerChannel<Protocol>>;
+class SchedulerEndpoint
+    : public MessageLoop<Protocol, SchedulerEndpoint<Protocol>> {
+  using base_type = MessageLoop<Protocol, SchedulerEndpoint<Protocol>>;
 
   struct Packet {
     enum Type { NONE, OK, CONNECT, ASKRUN };
@@ -250,7 +250,7 @@ public:
 
 class Scheduler {
   using Protocol = boost::asio::local::stream_protocol;
-  using Channel = SchedulerChannel<Protocol>;
+  using Endpoint = SchedulerEndpoint<Protocol>;
 
   boost::asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
@@ -258,7 +258,7 @@ class Scheduler {
   AppConfig cfg_;
   SchedulerPolicy policy_;
 
-  std::unordered_map<std::string, std::shared_ptr<Channel>> node2channel_;
+  std::unordered_map<std::string, std::shared_ptr<Endpoint>> node2channel_;
 
 public:
   Scheduler(boost::asio::io_context &ctx, AppConfig cfg)
@@ -284,7 +284,7 @@ public:
                                      typename Protocol::socket peer) {
       GSCHED_CHECK(!ec) << "scheduler accept error: " << ec.message();
 
-      auto channel = Channel::Create(std::move(peer));
+      auto channel = Endpoint::Create(std::move(peer));
       channel->OnConnect([this, channel = channel.get()](std::string node) {
         HandleConnect(std::move(node), channel);
       });
@@ -294,7 +294,7 @@ public:
     });
   }
 
-  void HandleConnect(std::string node, Channel *channel) {
+  void HandleConnect(std::string node, Endpoint *channel) {
     GSCHED_CHECK(!node2channel_.count(node));
     channel->OnMessage();
     channel->OnAskRun([this, node]() { policy_.AskRun(node); });
@@ -312,7 +312,7 @@ public:
 
 class SchedulerClient {
   using Protocol = boost::asio::local::stream_protocol;
-  using Channel = SchedulerChannel<Protocol>;
+  using Endpoint = SchedulerEndpoint<Protocol>;
 
   boost::asio::io_context &ctx_;
   boost::asio::steady_timer timer_;
@@ -333,7 +333,7 @@ public:
   }
   void DoConnect(int c = 0) {
     GSCHED_CHECK(c <= 10) << node_cfg_.node << " connect to master timeout";
-    auto channel = Channel::Create(Protocol::socket(ctx_));
+    auto channel = Endpoint::Create(Protocol::socket(ctx_));
     channel->Socket().async_connect(
         GSCHED_SERVER_PATH,
         [this, c, channel](const boost::system::error_code &ec) {
@@ -353,7 +353,7 @@ public:
         });
   }
 
-  void HandleConnect(Channel *channel) {
+  void HandleConnect(Endpoint *channel) {
     channel->OnMessage();
     channel->OnOk([this, channel]() { HandleRun(channel); });
     if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
@@ -368,12 +368,10 @@ public:
       channel->SendAskRun();
     }
   }
-  void HandleRun(Channel *channel) {
+  void HandleRun(Endpoint *channel) {
     comp_->RunOnce();
     if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
-      iocomp->Sync([channel]() {
-        channel->SendAskRun();
-      });
+      iocomp->Sync([channel]() { channel->SendAskRun(); });
     } else {
       channel->SendAskRun();
     }
