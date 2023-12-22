@@ -25,6 +25,7 @@ public:
     cb();
   }
   void Stop() { running_ = false; }
+  void Sync(std::function<void()> cb) { cb(); }
 
   Slice Prepare(std::size_t size) { return {}; }
   void Commit(std::string channel, Slice slice) {}
@@ -42,6 +43,7 @@ void IOComponent::Init(boost::asio::io_context &ctx, NodeConfig node_cfg,
       ctx, std::move(node_cfg), std::move(conns_cfg), std::move(cb));
 }
 void IOComponent::Stop() { impl_->Stop(); }
+void IOComponent::Sync(std::function<void()> cb) { impl_->Sync(std::move(cb)); }
 
 Slice IOComponent::Prepare(std::size_t size) { return impl_->Prepare(size); }
 void IOComponent::Commit(std::string channel, Slice slice) {

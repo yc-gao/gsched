@@ -19,6 +19,7 @@ public:
   void Init(boost::asio::io_context &, NodeConfig, std::vector<ConnConfig>,
             std::function<void()>);
   void Stop();
+  void Sync(std::function<void()>);
 
   Slice Prepare(std::size_t size);
   void Commit(std::string channel, Slice slice);
