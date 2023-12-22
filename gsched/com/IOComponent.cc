@@ -69,8 +69,8 @@ public:
       }
       GSCHED_CHECK(!ec) << "accept error: " << ec.message();
       auto endpoint = com::ComponentEndpoint<Protocol>::Create(std::move(peer));
-      endpoint->OnChannel(
-          [this, endpoint = endpoint.get()](std::string channel) {
+      endpoint->OnConnect(
+          [this, endpoint = endpoint.get()](const std::string &channel) {
             channel2endpoints_[channel].insert(endpoint->shared_from_this());
           });
 
@@ -94,13 +94,18 @@ public:
           if (!ec) {
             for (auto &conn : conns_cfg_) {
               if (conn.dst.count(node_cfg_.node) && conn.src == inodes_[idx]) {
-                endpoint->RegisterChannel(conn.channel);
+                endpoint->Connect(conn.channel);
               }
             }
-            endpoint->OnData(
+            endpoint->OnPrepare(
                 [this](const std::string &channel, std::size_t size) {
-                  return channel2buffer_.at(channel).Prepare(size, true);
+                  return channel2buffer_.at(channel).Prepare(size);
                 });
+            endpoint->OnCommit([this](const std::string &channel, Slice slice) {
+              auto &buffer = channel2buffer_.at(channel);
+              buffer.clear();
+              return buffer.Commit(std::move(slice));
+            });
             endpoint->StartRecv();
             node2endpoint_.emplace(inodes_[idx], std::move(endpoint));
             DoConnect(std::move(cb), idx + 1);

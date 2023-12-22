@@ -62,7 +62,7 @@ public:
         Slice slice = prepare_cb_(std::string(header.channel), header.size);
         DoRecv(slice.data(), slice.size(),
                [this, channel = std::string(header.channel), slice]() {
-                 commit_cb_(header.channel, slice);
+                 commit_cb_(channel, slice);
                  StartRecv();
                });
       } break;
@@ -134,7 +134,7 @@ public:
   void SendConnect(const std::string &channel) {
     GSCHED_CHECK(channel.size() <= sizeof(Header::channel) - 1)
         << "channel size overflow";
-    Header header{Header::CHANNEL};
+    Header header{Header::CONNECT};
     std::memcpy(header.channel, channel.data(), channel.size());
     header.channel[channel.size()] = '\0';
     SendRaw(&header, sizeof(header));

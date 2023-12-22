@@ -43,6 +43,12 @@ public:
   std::size_t size() const { return commited_.size(); }
   bool empty() const { return !size(); }
 
+  void clear() {
+    std::move(commited_.begin(), commited_.end(),
+              std::inserter(chunks_, chunks_.end()));
+    commited_.clear();
+  }
+
   Slice Prepare(std::size_t size) {
     std::shared_ptr<ChunkImpl> chunk;
     auto iter = std::lower_bound(
