@@ -86,7 +86,13 @@ public:
         [this, cb = std::move(cb), idx, c,
          endpoint](const boost::system::error_code &ec) {
           if (!ec) {
-            // TODO: register channel
+            for (auto &conn : conns_cfg_) {
+              if (conn.dst.count(node_cfg_.node) && conn.src == inodes_[idx]) {
+                endpoint->RegisterChannel(conn.channel);
+              }
+            }
+            // TODO: setup data callback
+
             endpoint->StartRecv();
             node2endpoint_.emplace(inodes_[idx], std::move(endpoint));
             DoConnect(std::move(cb), idx + 1);

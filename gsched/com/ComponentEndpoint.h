@@ -13,6 +13,7 @@ class ComponentEndpoint
   using base_type::base_type;
 
 public:
+  void RegisterChannel(const std::string &channel) {}
 };
 
 } // namespace com
