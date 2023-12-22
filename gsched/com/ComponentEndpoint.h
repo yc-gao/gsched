@@ -17,7 +17,7 @@ class ComponentEndpoint : public IOBase<Protocol, ComponentEndpoint<Protocol>> {
   using self_type = ComponentEndpoint<Protocol>;
 
   struct Header {
-    enum Type { NONE, OK, CHANNEL, DATA, DISCONNECT };
+    enum Type { NONE, CONNECT, DISCONNECT, DATA };
     Type type;
     union {
       char data[128];
@@ -32,10 +32,10 @@ class ComponentEndpoint : public IOBase<Protocol, ComponentEndpoint<Protocol>> {
   boost::asio::streambuf wbuf_;
   std::deque<Slice> slices_;
 
-  std::function<void()> ok_cb_;
+  std::function<void(std::string)> connect_cb_;
   std::function<void()> disconnect_cb_;
-  std::function<void(std::string)> channel_cb_;
-  std::function<Slice(std::string, std::size_t)> data_cb_;
+  std::function<Slice(std::string, std::size_t)> prepare_cb_;
+  std::function<void(std::string, Slice)> commit_cb_;
 
   bool closed_{false};
 
@@ -51,20 +51,20 @@ public:
       Header header = *reinterpret_cast<const Header *>(rbuf_.data().data());
       rbuf_.consume(sizeof(Header));
       switch (header.type) {
-      case Header::OK:
-        ok_cb_();
+      case Header::CONNECT:
+        connect_cb_(std::string(header.channel));
         StartRecv();
         break;
       case Header::DISCONNECT:
         disconnect_cb_();
         break;
-      case Header::CHANNEL:
-        channel_cb_(std::string(header.channel));
-        StartRecv();
-        break;
       case Header::DATA: {
-        Slice slice = data_cb_(std::string(header.channel), header.size);
-        DoRecv(slice.data(), slice.size(), [this, slice]() { StartRecv(); });
+        Slice slice = prepare_cb_(std::string(header.channel), header.size);
+        DoRecv(slice.data(), slice.size(),
+               [this, channel = std::string(header.channel), slice]() {
+                 commit_cb_(header.channel, slice);
+                 StartRecv();
+               });
       } break;
       default:
         GSCHED_CHECK(false) << "unknown packet type " << header.type;
@@ -72,17 +72,22 @@ public:
       }
     });
   }
-  void OnOk() { ok_cb_ = std::function<void()>(); }
-  void OnChannel() { channel_cb_ = std::function<void(std::string)>(); }
-  void OnData() { data_cb_ = std::function<Slice(std::string, std::size_t)>(); }
-  void OnDisconnect() { disconnect_cb_ = std::function<void()>(); }
-  template <typename F> void OnOk(F &&cb) { ok_cb_ = std::forward<F>(cb); }
-  template <typename F> void OnChannel(F &&cb) {
-    channel_cb_ = std::forward<F>(cb);
+  void OnConnect() { connect_cb_ = decltype(connect_cb_)(); }
+  void OnDisconnect() { disconnect_cb_ = decltype(disconnect_cb_)(); }
+  void OnPrepare() { prepare_cb_ = decltype(prepare_cb_)(); }
+  void OnCommit() { commit_cb_ = decltype(commit_cb_)(); }
+
+  template <typename F> void OnConnect(F &&cb) {
+    connect_cb_ = std::forward<F>(cb);
   }
-  template <typename F> void OnData(F &&cb) { data_cb_ = std::forward<F>(cb); }
   template <typename F> void OnDisconnect(F &&cb) {
     disconnect_cb_ = std::forward<F>(cb);
+  }
+  template <typename F> void OnPrepare(F &&cb) {
+    prepare_cb_ = std::forward<F>(cb);
+  }
+  template <typename F> void OnCommit(F &&cb) {
+    commit_cb_ = std::forward<F>(cb);
   }
 
   using base_type::DoSend;
@@ -126,16 +131,16 @@ public:
       StartSend();
     }
   }
-  void SendDisconnect() {
-    Header header{Header::DISCONNECT};
-    SendRaw(&header, sizeof(header));
-  }
-  void SendChannel(const std::string &channel) {
+  void SendConnect(const std::string &channel) {
     GSCHED_CHECK(channel.size() <= sizeof(Header::channel) - 1)
         << "channel size overflow";
     Header header{Header::CHANNEL};
     std::memcpy(header.channel, channel.data(), channel.size());
     header.channel[channel.size()] = '\0';
+    SendRaw(&header, sizeof(header));
+  }
+  void SendDisconnect() {
+    Header header{Header::DISCONNECT};
     SendRaw(&header, sizeof(header));
   }
   void SendData(const std::string &channel, Slice slice) {
@@ -150,7 +155,7 @@ public:
     slices_.emplace_back(std::move(slice));
   }
 
-  void RegisterChannel(const std::string &channel) { SendChannel(channel); }
+  void Connect(const std::string &channel) { SendConnect(channel); }
   void Close() {
     SendDisconnect();
     closed_ = true;
