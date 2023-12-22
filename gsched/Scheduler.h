@@ -73,6 +73,7 @@ public:
     Packet packet;
     packet.type = Packet::CONNECT;
     std::memcpy(packet.node, node.data(), node.size());
+    packet.node[node.size()] = '\0';
     SendRaw(&packet, sizeof(packet));
   }
   void SendAskRun() {
