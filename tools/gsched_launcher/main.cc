@@ -15,13 +15,29 @@ DEFINE_string(cfg, "app.json", "app config path");
 
 namespace {
 
-template <typename... Args>
-boost::process::child Launch(boost::asio::io_context &ctx, std::string exe,
-                             Args &&...args) {
+struct ExitHandler : boost::process::extend::async_handler {
+  std::function<void(pid_t, int exit_code, const std::error_code &ec)> handler;
+  template <typename F> ExitHandler(F &&f) : handler(std::forward<F>(f)) {}
+
+  template <typename Executor>
+  std::function<void(int, const std::error_code &)>
+  on_exit_handler(Executor &exec) {
+    auto handler_ = this->handler;
+    return
+        [handler_, pid = exec.pid](int exit_code, const std::error_code &ec) {
+          handler_(pid, exit_code, ec);
+        };
+  }
+};
+
+template <typename F, typename... Args>
+boost::process::child Launch(boost::asio::io_context &ctx, F handler,
+                             std::string exe, Args &&...args) {
   ((GSCHED_LOG(INFO) << "launch process: " << exe)
    << ... << (boost::format(" '%1%'") % args));
 
-  boost::process::child c(ctx, boost::process::search_path(std::move(exe)),
+  boost::process::child c(ctx, ExitHandler{std::move(handler)},
+                          boost::process::search_path(std::move(exe)),
                           std::forward<Args>(args)...);
   return c;
 }
@@ -40,17 +56,28 @@ int main(int argc, char *argv[]) {
   signals.async_wait([&](const boost::system::error_code &error, int signal) {
     for (auto &c : childen) {
       if (c.running()) {
-        kill(SIGTERM, c.id());
+        if (!kill(c.id(), SIGTERM)) {
+          GSCHED_LOG(INFO) << "shutdown process " << c.id();
+        } else {
+          GSCHED_LOG(INFO) << "kill process " << c.id() << " failed, errno "
+                           << errno;
+        }
       }
     }
   });
 
-  // TODO: retire exit code for each child
-  childen.emplace_back(Launch(ctx, "gsched_server", "--cfg", FLAGS_cfg));
+  auto exit_handler = [&signals](pid_t pid, int exit_code,
+                                 const std::error_code &ec) {
+    GSCHED_LOG(INFO) << "process " << pid << " exit with code " << exit_code
+                     << " (" << ec.message() << ")";
+    signals.cancel();
+  };
+  childen.emplace_back(
+      Launch(ctx, exit_handler, "gsched_server", "--cfg", FLAGS_cfg));
   std::transform(
       cfg.nodes.begin(), cfg.nodes.end(), std::back_inserter(childen),
       [&](const auto &node) {
-        return Launch(ctx, "gsched_loader", "--node",
+        return Launch(ctx, exit_handler, "gsched_loader", "--node",
                       gsched::NodeConfig::Dump(node), "--conns",
                       gsched::BaseConfig<decltype(cfg.conns)>::Dump(cfg.conns));
       });
