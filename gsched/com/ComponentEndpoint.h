@@ -11,7 +11,7 @@ class ComponentEndpoint
   using base_type = MessageLoop<Protocol, ComponentEndpoint<Protocol>>;
 
   struct Packet {
-    enum Type { NONE, OK, CHANNEL };
+    enum Type { NONE, OK, CHANNEL, DATA };
     Type type;
     union {
       char data[128];
