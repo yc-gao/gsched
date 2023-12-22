@@ -97,8 +97,10 @@ public:
                 endpoint->RegisterChannel(conn.channel);
               }
             }
-            // TODO: setup data callback
-
+            endpoint->OnData(
+                [this](const std::string &channel, std::size_t size) {
+                  return channel2buffer_.at(channel).Prepare(size, true);
+                });
             endpoint->StartRecv();
             node2endpoint_.emplace(inodes_[idx], std::move(endpoint));
             DoConnect(std::move(cb), idx + 1);

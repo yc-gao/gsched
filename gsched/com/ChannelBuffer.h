@@ -43,7 +43,7 @@ public:
   std::size_t size() const { return commited_.size(); }
   bool empty() const { return !size(); }
 
-  Slice Prepare(std::size_t size) {
+  Slice Prepare(std::size_t size, bool commit = false) {
     std::shared_ptr<ChunkImpl> chunk;
     auto iter = std::lower_bound(
         chunks_.begin(), chunks_.end(), size,
@@ -57,6 +57,13 @@ public:
       chunks_.emplace(chunk);
     }
     chunk->resize(size);
+    if (commit) {
+      chunk = std::shared_ptr<ChunkImpl>(
+          chunk.get(), [this, chunk = std::move(chunk)](void *) mutable {
+            chunks_.erase(chunk);
+            commited_.emplace_back(std::move(chunk));
+          });
+    }
     return {chunk};
   }
   void Commit(Slice slice) {

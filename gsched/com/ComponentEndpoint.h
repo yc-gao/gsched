@@ -18,7 +18,10 @@ class ComponentEndpoint
     Type type;
     union {
       char data[128];
-      char channel[128];
+      struct {
+        char channel[64];
+        std::size_t size;
+      };
     };
   };
 
@@ -33,6 +36,16 @@ public:
       const Packet *packet = reinterpret_cast<const Packet *>(data);
       if (packet->type == Packet::CHANNEL) {
         cb(std::string(packet->channel));
+        return true;
+      }
+      return false;
+    });
+  }
+  template <typename F> void OnData(F &&cb) {
+    OnMessage([cb = std::forward<F>(cb)](const void *data, std::size_t size) {
+      const Packet *packet = reinterpret_cast<const Packet *>(data);
+      if (packet->type == Packet::DATA) {
+        cb(std::string(packet->channel), packet->size);
         return true;
       }
       return false;
