@@ -23,6 +23,9 @@ class IOComponent::ComImpl {
 
   std::vector<std::string> inodes_;
 
+  std::unordered_map<
+      std::string, std::set<std::shared_ptr<com::ComponentEndpoint<Protocol>>>>
+      channel2endpoints_;
   std::unordered_map<std::string,
                      std::shared_ptr<com::ComponentEndpoint<Protocol>>>
       node2endpoint_;
@@ -59,14 +62,17 @@ public:
   void Sync(std::function<void()> cb) { cb(); }
 
   void DoAccept() {
-    acceptor_.async_accept([](const boost::system::error_code &ec,
-                              typename Protocol::socket peer) {
+    acceptor_.async_accept([this](const boost::system::error_code &ec,
+                                  typename Protocol::socket peer) {
       if (ec == boost::asio::error::operation_aborted) {
         return;
       }
       GSCHED_CHECK(!ec) << "accept error: " << ec.message();
       auto endpoint = com::ComponentEndpoint<Protocol>::Create(std::move(peer));
-      // TODO: setup channel
+      endpoint->OnChannel(
+          [this, endpoint = endpoint.get()](std::string channel) {
+            channel2endpoints_[channel].insert(endpoint->shared_from_this());
+          });
 
       endpoint->OnDisconnect(
           [endpoint = endpoint.get()]() { endpoint->Close(); });
