@@ -72,10 +72,12 @@ public:
       endpoint->OnConnect(
           [this, endpoint = endpoint.get()](const std::string &channel) {
             channel2endpoints_[channel].insert(endpoint->shared_from_this());
+            endpoint->OnDisconnect([this, endpoint]() {
+              endpoint->Close();
+              // TODO: earse endpoints
+            });
           });
 
-      endpoint->OnDisconnect(
-          [endpoint = endpoint.get()]() { endpoint->Close(); });
       endpoint->StartRecv();
     });
   }
