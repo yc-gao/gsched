@@ -12,7 +12,15 @@
             "parameters": {}
         }
     },
-    "conns": [],
+    "conns": [
+        {
+            "channel": "/num",
+            "src": "producer",
+            "dst": [
+                "consumer"
+            ]
+        }
+    ],
     "schedule": {
         "pipelines": {
             "main": {
