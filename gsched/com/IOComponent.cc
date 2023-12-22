@@ -124,7 +124,7 @@ public:
     slice = buffer.Data();
     for (auto &item : channel2endpoints_) {
       for (auto &endpoint : item.second) {
-        endpoint->SendData(slice);
+        endpoint->SendData(channel, slice);
       }
     }
   }
