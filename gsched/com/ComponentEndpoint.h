@@ -19,10 +19,15 @@ class ComponentEndpoint : public IOBase<Protocol, ComponentEndpoint<Protocol>> {
   using self_type = ComponentEndpoint<Protocol>;
 
   struct Header {
-    enum Type { NONE, DISCONNECT, CONNECT, DATA };
+    enum Type { NONE, DISCONNECT, CONNECT, DATA, SYNC };
     Type type;
-    char channel[64];
-    std::uint64_t size;
+    union {
+      struct {
+        char channel[64];
+        std::uint64_t size;
+      };
+      bool reply;
+    };
   };
 
   boost::asio::streambuf rbuf_;
@@ -34,6 +39,7 @@ class ComponentEndpoint : public IOBase<Protocol, ComponentEndpoint<Protocol>> {
   std::function<void()> disconnect_cb_{[]() {}};
   std::function<Slice(const std::string &, std::size_t)> prepare_cb_;
   std::function<void(const std::string &, Slice)> commit_cb_;
+  std::function<void()> sync_cb_;
 
   bool closed_{false};
 
@@ -73,6 +79,14 @@ public:
                  });
         }
       } break;
+      case Header::SYNC:
+        if (header.reply) {
+          sync_cb_();
+        } else {
+          SendSync(true);
+        }
+        StartRecv();
+        break;
       default:
         break;
       }
@@ -161,7 +175,6 @@ public:
     header.channel[channel.size()] = '\0';
     SendRaw(&header, sizeof(header));
   }
-
   void SendData(const std::string &channel, Slice slice) {
     slices_.emplace_back(slice);
 
@@ -172,7 +185,20 @@ public:
 
     SendRaw(&header, sizeof(header));
   }
+  void SendSync(bool reply) {
+    Header header{Header::SYNC};
+    header.reply = reply;
+    SendRaw(&header, sizeof(header));
+  }
 
+  template <typename F> void Sync(F &&cb) {
+    SendSync();
+    closed_ = true;
+    sync_cb_ = [this, cb = std::forward<F>(cb)]() {
+      closed_ = false;
+      cb();
+    };
+  }
   void Close() {
     SendDisconnect();
     closed_ = true;

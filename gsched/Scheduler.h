@@ -369,10 +369,13 @@ public:
     }
   }
   void HandleRun(Endpoint *channel) {
-    comp_->RunOnce();
     if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
-      iocomp->Sync([channel]() { channel->SendAskRun(); });
+      iocomp->Sync([channel, iocomp]() {
+        iocomp->RunOnce();
+        channel->SendAskRun();
+      });
     } else {
+      comp_->RunOnce();
       channel->SendAskRun();
     }
   }
