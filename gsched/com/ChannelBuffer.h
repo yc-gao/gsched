@@ -111,10 +111,10 @@ public:
     // TODO: check later
     if (consume) {
       commited_.pop_front();
-      chunk = std::shared_ptr<ChunkImpl>(
-          chunk.get(), [this, chunk = std::move(chunk)](void *) mutable {
-            chunks_.insert(std::move(chunk));
-          });
+      chunk = std::shared_ptr<ChunkImpl>(chunk.get(),
+                                         [this, chunk = chunk](void *) mutable {
+                                           chunks_.insert(std::move(chunk));
+                                         });
     }
     return {chunk};
   }

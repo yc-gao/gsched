@@ -2,11 +2,16 @@
 #include "gsched/logging.h"
 
 class ProducerComponent : public gsched::IOComponent {
-  int num_{0};
 
 public:
   void RunOnce() override {
-    GSCHED_LOG(INFO) << "consumer, num: " << num_++ << std::endl;
+    auto buf = Fetch("/num");
+    if (buf) {
+      int n = *reinterpret_cast<const int *>(buf.data());
+      GSCHED_LOG(INFO) << "consumer, recv num: " << n << std::endl;
+    } else {
+      GSCHED_LOG(INFO) << "consumer, empty read buffer" << std::endl;
+    }
   }
 };
 

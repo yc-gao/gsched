@@ -122,10 +122,19 @@ public:
   void Sync(std::function<void()> cb) { cb(); }
 
   com::Slice Prepare(const std::string &channel, std::size_t size) {
-    return {};
+    return channel2buffer_[channel].Prepare(size);
   }
-  void Commit(const std::string &channel, com::Slice slice) {}
-  com::Slice Fetch(const std::string &channel, bool consume) { return {}; }
+  void Commit(const std::string &channel, com::Slice slice) {
+    auto &buffer = channel2buffer_[channel];
+    buffer.Commit(std::move(slice));
+    auto tmp = buffer.Data();
+    for (auto &endpoint : channel2endpoints_[channel]) {
+      endpoint->SendData(channel, tmp);
+    }
+  }
+  com::Slice Fetch(const std::string &channel, bool consume) {
+    return channel2buffer_[channel].Data(consume);
+  }
 };
 
 IOComponent::IOComponent() = default;

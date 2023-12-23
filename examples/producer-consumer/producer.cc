@@ -6,6 +6,10 @@ class ProducerComponent : public gsched::IOComponent {
 
 public:
   void RunOnce() override {
+    auto buf = Prepare("/num", sizeof(num_));
+    std::memcpy(buf.data(), &num_, sizeof(num_));
+    Commit("/num", std::move(buf));
+
     GSCHED_LOG(INFO) << "producer, num: " << num_++ << std::endl;
   }
 };
