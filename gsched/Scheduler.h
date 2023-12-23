@@ -8,9 +8,10 @@
 #include "boost/asio/io_context.hpp"
 #include "boost/asio/local/stream_protocol.hpp"
 #include "boost/asio/steady_timer.hpp"
+#include "boost/asio/streambuf.hpp"
 
 #include "AppConfig.h"
-#include "com/MessageLoop.h"
+#include "com/IOBase.h"
 #include "common.h"
 #include "gsched/Component.h"
 #include "gsched/com/IOComponent.h"
@@ -20,61 +21,112 @@ namespace gsched {
 
 template <typename Protocol>
 class SchedulerEndpoint
-    : public MessageLoop<Protocol, SchedulerEndpoint<Protocol>> {
-  using base_type = MessageLoop<Protocol, SchedulerEndpoint<Protocol>>;
+    : public com::IOBase<Protocol, SchedulerEndpoint<Protocol>> {
+  using base_type = com::IOBase<Protocol, SchedulerEndpoint<Protocol>>;
+  using self_type = SchedulerEndpoint<Protocol>;
 
   struct Packet {
-    enum Type { NONE, OK, CONNECT, ASKRUN };
+    enum Type { NONE, CONNECT, DISCONNECT, OK, ASKRUN };
     Type type;
-    union {
-      char data[128];
-      char node[128];
-    };
+    char node[128];
   };
 
-  using base_type::base_type;
+  boost::asio::streambuf rbuf_;
+  boost::asio::streambuf wbuf_;
+
+  std::function<void(const std::string &)> connect_cb_;
+  std::function<void()> disconnect_cb_;
+  std::function<void()> ok_cb_;
+  std::function<void()> askrun_cb_;
+
+  bool closed_{false};
 
 public:
-  using base_type::OnMessage;
-  template <typename F> void OnConnect(F &&cb) {
-    OnMessage([cb = std::forward<F>(cb)](const void *data, std::size_t size) {
-      const Packet *packet = reinterpret_cast<const Packet *>(data);
-      if (packet->type == Packet::CONNECT) {
-        cb(std::string(packet->node));
-        return true;
+  using base_type::base_type;
+
+  using base_type::DoRecv;
+  using base_type::DoSend;
+  using base_type::Socket;
+
+  void StartRecv() {
+    if (rbuf_.size() >= sizeof(Packet)) {
+      Packet packet = *reinterpret_cast<const Packet *>(rbuf_.data().data());
+      rbuf_.consume(sizeof(Packet));
+
+      switch (packet.type) {
+      case Packet::CONNECT:
+        connect_cb_(std::string(packet.node));
+        StartRecv();
+        break;
+      case Packet::DISCONNECT:
+        disconnect_cb_();
+        break;
+      case Packet::OK:
+        ok_cb_();
+        StartRecv();
+        break;
+      case Packet::ASKRUN:
+        askrun_cb_();
+        StartRecv();
+        break;
+      default:
+        GSCHED_CHECK(false) << "unknown type: " << packet.type;
+        break;
       }
-      return false;
-    });
+    } else {
+      boost::asio::async_read(
+          Socket(), rbuf_,
+          boost::asio::transfer_at_least(sizeof(Packet) - rbuf_.size()),
+          [this,
+           self = this->shared_from_this()](const boost::system::error_code &ec,
+                                            std::size_t bytes_transferred) {
+            GSCHED_CHECK(!ec) << "asio read error: " << ec.message();
+            StartRecv();
+          });
+    }
   }
-  template <typename F> void OnAskRun(F &&cb) {
-    OnMessage([cb = std::forward<F>(cb)](const void *data, std::size_t size) {
-      const Packet *packet = reinterpret_cast<const Packet *>(data);
-      if (packet->type == Packet::ASKRUN) {
-        cb();
-        return true;
+  void StartSend() {
+    GSCHED_CHECK(wbuf_.size()) << "broken send buffer";
+    DoSend(wbuf_, [this]() {
+      if (wbuf_.size()) {
+        StartSend();
       }
-      return false;
-    });
-  }
-  template <typename F> void OnOk(F &&cb) {
-    OnMessage([cb = std::forward<F>(cb)](const void *data, std::size_t size) {
-      const Packet *packet = reinterpret_cast<const Packet *>(data);
-      if (packet->type == Packet::OK) {
-        cb();
-        return true;
-      }
-      return false;
     });
   }
 
-  using base_type::SendRaw;
+  template <typename F = decltype(connect_cb_)> void OnConnect(F &&cb = F()) {
+    connect_cb_ = std::forward<F>(cb);
+  }
+  template <typename F = decltype(disconnect_cb_)>
+  void OnDisconnect(F &&cb = F()) {
+    disconnect_cb_ = std::forward<F>(cb);
+  }
+  template <typename F = decltype(askrun_cb_)> void OnAskRun(F &&cb = F()) {
+    askrun_cb_ = std::forward<F>(cb);
+  }
+  template <typename F = decltype(ok_cb_)> void OnOk(F &&cb = F()) {
+    ok_cb_ = std::forward<F>(cb);
+  }
+
+  void SendRaw(const void *data, std::size_t size) {
+    GSCHED_CHECK(!closed_) << "send data on closed channel";
+    auto buf = wbuf_.prepare(size);
+    std::memcpy(buf.data(), data, size);
+    wbuf_.commit(size);
+    if (wbuf_.size() == size) {
+      StartSend();
+    }
+  }
   void SendConnect(const std::string &node) {
     GSCHED_CHECK(node.size() <= sizeof(Packet::node) - 1)
         << "node size overflow";
-    Packet packet;
-    packet.type = Packet::CONNECT;
+    Packet packet{Packet::CONNECT};
     std::memcpy(packet.node, node.data(), node.size());
     packet.node[node.size()] = '\0';
+    SendRaw(&packet, sizeof(packet));
+  }
+  void SendDisconnect() {
+    Packet packet{Packet::DISCONNECT};
     SendRaw(&packet, sizeof(packet));
   }
   void SendAskRun() {
@@ -84,6 +136,10 @@ public:
   void SendOk() {
     Packet packet{Packet::OK};
     SendRaw(&packet, sizeof(packet));
+  }
+  void Close() {
+    SendDisconnect();
+    closed_ = true;
   }
 };
 
@@ -270,7 +326,6 @@ public:
       auto channel = node2channel_.at(node);
       channel->Close();
       channel->OnDisconnect([this, channel = channel.get(), node]() {
-        channel->OnMessage();
         node2channel_.erase(node);
       });
     });
@@ -296,7 +351,7 @@ public:
 
   void HandleConnect(std::string node, Endpoint *channel) {
     GSCHED_CHECK(!node2channel_.count(node));
-    channel->OnMessage();
+    channel->OnConnect();
     channel->OnAskRun([this, node]() { policy_.AskRun(node); });
 
     node2channel_.emplace(node, channel->shared_from_this());
@@ -354,7 +409,6 @@ public:
   }
 
   void HandleConnect(Endpoint *channel) {
-    channel->OnMessage();
     channel->OnOk([this, channel]() { HandleRun(channel); });
     if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
       channel->OnDisconnect([this, channel, iocomp]() {

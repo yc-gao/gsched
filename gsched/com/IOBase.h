@@ -31,6 +31,16 @@ public:
           cb();
         });
   }
+  template <typename T, typename F> void DoSend(T &&buf, F &&cb) {
+    boost::asio::async_write(
+        sock_, std::forward<T>(buf),
+        [cb = std::forward<F>(cb),
+         self = this->shared_from_this()](const boost::system::error_code &ec,
+                                          std::size_t bytes_transferred) {
+          GSCHED_CHECK(!ec) << "asio write error: " << ec.message();
+          cb();
+        });
+  }
   template <typename F>
   void DoSend(const void *data, std::size_t size, F &&cb) {
     boost::asio::async_write(

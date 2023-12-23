@@ -137,7 +137,7 @@ public:
   void Commit(const std::string &channel, com::Slice slice) {
     auto &buffer = channel2buffer_[channel];
     buffer.Commit(std::move(slice));
-    auto tmp = buffer.Data();
+    auto tmp = buffer.Data(true);
     for (auto &endpoint : channel2endpoints_[channel]) {
       endpoint->SendData(channel, tmp);
     }

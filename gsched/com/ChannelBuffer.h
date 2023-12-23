@@ -103,7 +103,7 @@ public:
     commited_.emplace_back(std::move(chunk));
   }
 
-  Slice Data(bool consume = true) {
+  Slice Data(bool consume) {
     if (commited_.empty()) {
       return {};
     }
