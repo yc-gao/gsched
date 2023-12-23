@@ -89,6 +89,7 @@ public:
                 endpoint->SendConnect(conn.channel);
               }
             }
+            endpoint->OnDisconnect([] {});
             endpoint->OnPrepare(
                 [this](const std::string &channel, std::size_t size) {
                   return channel2buffer_[channel].Prepare(size);

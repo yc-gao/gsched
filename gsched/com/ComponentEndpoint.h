@@ -34,9 +34,8 @@ class ComponentEndpoint : public IOBase<Protocol, ComponentEndpoint<Protocol>> {
   boost::asio::streambuf wbuf_;
   std::deque<Slice> slices_;
 
-  std::function<void(const std::string &)> connect_cb_{
-      [](const std::string &) {}};
-  std::function<void()> disconnect_cb_{[]() {}};
+  std::function<void(const std::string &)> connect_cb_;
+  std::function<void()> disconnect_cb_;
   std::function<Slice(const std::string &, std::size_t)> prepare_cb_;
   std::function<void(const std::string &, Slice)> commit_cb_;
   std::function<void(bool)> sync_cb_;
@@ -120,36 +119,29 @@ public:
            });
   }
 
-  void OnDisconnect() {
-    disconnect_cb_ = []() {};
+  void OnDisconnect(std::function<void()> cb = std::function<void()>()) {
+    GSCHED_CHECK(!disconnect_cb_ || !cb) << "overwrite callback";
+    disconnect_cb_ = std::move(cb);
   }
-  template <typename F> void OnDisconnect(F &&cb) {
-    disconnect_cb_ = [prev = std::move(disconnect_cb_),
-                      cb = std::forward<F>(cb)]() {
-      prev();
-      cb();
-    };
+  void OnConnect(std::function<void(const std::string &)> cb =
+                     std::function<void(const std::string &)>()) {
+    GSCHED_CHECK(!connect_cb_ || !cb) << "overwrite callback";
+    connect_cb_ = std::move(cb);
   }
-  void OnConnect() {
-    connect_cb_ = [](const std::string &) {};
+  void OnPrepare(std::function<Slice(const std::string &, std::size_t)> cb =
+                     std::function<Slice(const std::string &, std::size_t)>()) {
+    GSCHED_CHECK(!prepare_cb_ || !cb) << "overwrite callback";
+    prepare_cb_ = std::move(cb);
   }
-  template <typename F> void OnConnect(F &&cb) {
-    connect_cb_ = [prev = std::move(connect_cb_),
-                   cb = std::forward<F>(cb)](const std::string &channel) {
-      prev(channel);
-      cb(channel);
-    };
+  void OnCommit(std::function<void(const std::string &, Slice)> &&cb =
+                    std::function<void(const std::string &, Slice)>()) {
+    GSCHED_CHECK(!commit_cb_ || !cb) << "overwrite callback";
+    commit_cb_ = std::move(cb);
   }
-  void OnPrepare() { prepare_cb_ = decltype(prepare_cb_)(); }
-  template <typename F> void OnPrepare(F &&cb) {
-    prepare_cb_ = std::forward<F>(cb);
+  void OnSync(std::function<void(bool)> &&cb = std::function<void(bool)>()) {
+    GSCHED_CHECK(!sync_cb_ || !cb) << "overwrite callback";
+    sync_cb_ = std::move(cb);
   }
-  void OnCommit() { commit_cb_ = decltype(commit_cb_)(); }
-  template <typename F> void OnCommit(F &&cb) {
-    commit_cb_ = std::forward<F>(cb);
-  }
-  void OnSync() { sync_cb_ = decltype(sync_cb_)(); }
-  template <typename F> void OnSync(F &&cb) { sync_cb_ = std::forward<F>(cb); }
 
   void SendRaw(const void *data, std::size_t size) {
     GSCHED_CHECK(!closed_) << "send data on closed channel";

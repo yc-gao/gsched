@@ -94,18 +94,22 @@ public:
     });
   }
 
-  template <typename F = decltype(connect_cb_)> void OnConnect(F &&cb = F()) {
-    connect_cb_ = std::forward<F>(cb);
+  void OnConnect(std::function<void(const std::string &)> cb =
+                     std::function<void(const std::string &)>()) {
+    GSCHED_CHECK(!connect_cb_ || !cb) << "overwrite callback";
+    connect_cb_ = std::move(cb);
   }
-  template <typename F = decltype(disconnect_cb_)>
-  void OnDisconnect(F &&cb = F()) {
-    disconnect_cb_ = std::forward<F>(cb);
+  void OnDisconnect(std::function<void()> cb = std::function<void()>()) {
+    GSCHED_CHECK(!disconnect_cb_ || !cb) << "overwrite callback";
+    disconnect_cb_ = std::move(cb);
   }
-  template <typename F = decltype(askrun_cb_)> void OnAskRun(F &&cb = F()) {
-    askrun_cb_ = std::forward<F>(cb);
+  void OnAskRun(std::function<void()> cb = std::function<void()>()) {
+    GSCHED_CHECK(!askrun_cb_ || !cb) << "overwrite callback";
+    askrun_cb_ = std::move(cb);
   }
-  template <typename F = decltype(ok_cb_)> void OnOk(F &&cb = F()) {
-    ok_cb_ = std::forward<F>(cb);
+  void OnOk(std::function<void()> cb = std::function<void()>()) {
+    GSCHED_CHECK(!ok_cb_ || !cb) << "overwrite callback";
+    ok_cb_ = std::move(cb);
   }
 
   void SendRaw(const void *data, std::size_t size) {
@@ -409,6 +413,7 @@ public:
   }
 
   void HandleConnect(Endpoint *channel) {
+    channel->OnOk();
     channel->OnOk([this, channel]() { HandleRun(channel); });
     if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
       channel->OnDisconnect([this, channel, iocomp]() {
