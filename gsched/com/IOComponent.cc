@@ -60,12 +60,12 @@ public:
       GSCHED_CHECK(!ec) << "accept error: " << ec.message();
       auto endpoint = Endpoint::Create(std::move(peer));
       // TODO: setup endpoint
+      endpoint->OnDisconnect(
+          [endpoint = endpoint.get()]() { endpoint->Close(); });
       endpoint->OnConnect(
           [this, endpoint = endpoint.get()](const std::string &channel) {
             channel2endpoints_[channel].insert(endpoint->shared_from_this());
           });
-      endpoint->OnDisconnect(
-          [endpoint = endpoint.get()]() { endpoint->Close(); });
       endpoint->StartRecv();
     });
   }
@@ -88,6 +88,16 @@ public:
                 endpoint->SendConnect(conn.channel);
               }
             }
+            endpoint->OnPrepare(
+                [this](const std::string &channel, std::size_t size) {
+                  return channel2buffer_[channel].Prepare(size);
+                });
+            endpoint->OnCommit(
+                [this](const std::string &channel, com::Slice slice) {
+                  auto &buffer = channel2buffer_[channel];
+                  buffer.clear();
+                  buffer.Commit(std::move(slice));
+                });
             endpoint->StartRecv();
             node2endpoint_.emplace(inodes_[idx], endpoint);
             DoConnect(std::move(cb), idx + 1);

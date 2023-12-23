@@ -21,17 +21,19 @@ class ComponentEndpoint : public IOBase<Protocol, ComponentEndpoint<Protocol>> {
   struct Header {
     enum Type { NONE, DISCONNECT, CONNECT, DATA };
     Type type;
-    union {
-      char channel[64];
-    };
+    char channel[64];
+    std::uint64_t size;
   };
 
   boost::asio::streambuf rbuf_;
   boost::asio::streambuf wbuf_;
+  std::deque<Slice> slices_;
 
   std::function<void(const std::string &)> connect_cb_{
       [](const std::string &) {}};
   std::function<void()> disconnect_cb_{[]() {}};
+  std::function<Slice(const std::string &, std::size_t)> prepare_cb_;
+  std::function<void(const std::string &, Slice)> commit_cb_;
 
   bool closed_{false};
 
@@ -57,6 +59,20 @@ public:
       case Header::DISCONNECT:
         disconnect_cb_();
         break;
+      case Header::DATA: {
+        if (!header.size) {
+          commit_cb_(std::string(header.channel), Slice());
+          StartRecv();
+        } else {
+          std::string channel(header.channel);
+          Slice slice = prepare_cb_(channel, header.size);
+          DoRecv(slice.data(), slice.size(),
+                 [this, channel = std::move(channel), slice]() {
+                   commit_cb_(channel, slice);
+                   StartRecv();
+                 });
+        }
+      } break;
       default:
         break;
       }
@@ -65,14 +81,45 @@ public:
   void StartSend() {
     GSCHED_CHECK(wbuf_.size() >= sizeof(Header)) << "broken send buffer";
     auto buf = wbuf_.data();
-    DoSend(buf.data(), buf.size(), [this]() {
-      wbuf_.consume(sizeof(Header));
-      if (wbuf_.size()) {
-        StartSend();
-      }
-    });
+    const Header *header = reinterpret_cast<const Header *>(buf.data());
+    if (header->type == Header::DATA) {
+      DoSend(buf.data(), buf.size(), [this]() {
+        wbuf_.consume(sizeof(Header));
+        Slice slice = slices_.front();
+        if (slice.size()) {
+          DoSend(slice.data(), slice.size(), [this]() {
+            slices_.pop_front();
+            if (wbuf_.size()) {
+              StartSend();
+            }
+          });
+        } else {
+          slices_.pop_front();
+          if (wbuf_.size()) {
+            StartSend();
+          }
+        }
+      });
+    } else {
+      DoSend(buf.data(), buf.size(), [this]() {
+        wbuf_.consume(sizeof(Header));
+        if (wbuf_.size()) {
+          StartSend();
+        }
+      });
+    }
   }
 
+  void OnDisconnect() {
+    disconnect_cb_ = []() {};
+  }
+  template <typename F> void OnDisconnect(F &&cb) {
+    disconnect_cb_ = [prev = std::move(disconnect_cb_),
+                      cb = std::forward<F>(cb)]() {
+      prev();
+      cb();
+    };
+  }
   void OnConnect() {
     connect_cb_ = [](const std::string &) {};
   }
@@ -83,15 +130,13 @@ public:
       cb(channel);
     };
   }
-  void OnDisconnect() {
-    disconnect_cb_ = []() {};
+  void OnPrepare() { prepare_cb_ = decltype(prepare_cb_)(); }
+  template <typename F> void OnPrepare(F &&cb) {
+    prepare_cb_ = std::forward<F>(cb);
   }
-  template <typename F> void OnDisconnect(F &&cb) {
-    disconnect_cb_ = [prev = std::move(disconnect_cb_),
-                      cb = std::forward<F>(cb)]() {
-      prev();
-      cb();
-    };
+  void OnCommit() { commit_cb_ = decltype(commit_cb_)(); }
+  template <typename F> void OnCommit(F &&cb) {
+    commit_cb_ = std::forward<F>(cb);
   }
 
   void SendRaw(const void *data, std::size_t size) {
@@ -104,6 +149,10 @@ public:
     }
   }
 
+  void SendDisconnect() {
+    Header header{Header::DISCONNECT};
+    SendRaw(&header, sizeof(header));
+  }
   void SendConnect(const std::string &channel) {
     GSCHED_CHECK(channel.size() <= sizeof(Header::channel) - 1)
         << "channel size overflow";
@@ -113,8 +162,14 @@ public:
     SendRaw(&header, sizeof(header));
   }
 
-  void SendDisconnect() {
-    Header header{Header::DISCONNECT};
+  void SendData(const std::string &channel, Slice slice) {
+    slices_.emplace_back(slice);
+
+    Header header{Header::DATA};
+    std::memcpy(header.channel, channel.data(), channel.size());
+    header.channel[channel.size()] = '\0';
+    header.size = slice.size();
+
     SendRaw(&header, sizeof(header));
   }
 
