@@ -10,7 +10,8 @@ public:
     std::memcpy(buf.data(), &num_, sizeof(num_));
     Commit("/num", std::move(buf));
 
-    GSCHED_LOG(INFO) << "producer, num: " << num_++ << std::endl;
+    GSCHED_LOG(INFO) << Param("role", "producer") << ", num: " << num_++
+                     << std::endl;
   }
 };
 

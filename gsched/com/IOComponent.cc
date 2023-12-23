@@ -154,6 +154,8 @@ IOComponent::~IOComponent() = default;
 void IOComponent::Init(boost::asio::io_context &ctx, NodeConfig node_cfg,
                        std::vector<ConnConfig> conns_cfg,
                        std::function<void()> cb) {
+  node_cfg_ = node_cfg;
+  conns_cfg_ = conns_cfg;
   impl_ = std::make_unique<IOComponent::ComImpl>(
       ctx, std::move(node_cfg), std::move(conns_cfg), std::move(cb));
 }

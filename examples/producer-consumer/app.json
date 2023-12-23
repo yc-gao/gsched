@@ -9,7 +9,16 @@
         "consumer": {
             "library": "libconsumer.so",
             "component": "consumer",
-            "parameters": {}
+            "parameters": {
+                "role": "consumer"
+            }
+        },
+        "consumer1": {
+            "library": "libconsumer.so",
+            "component": "consumer",
+            "parameters": {
+                "role": "consumer1"
+            }
         }
     },
     "conns": [
@@ -34,6 +43,14 @@
                     },
                     {
                         "node": "consumer",
+                        "frame": 1,
+                        "wcet": 10000000,
+                        "deps": [
+                            "producer"
+                        ]
+                    },
+                    {
+                        "node": "consumer1",
                         "frame": 1,
                         "wcet": 10000000,
                         "deps": [
