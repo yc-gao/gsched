@@ -26,7 +26,7 @@ public:
   com::Slice Prepare(const std::string &channel, std::size_t size);
   void Commit(const std::string &channel, com::Slice slice);
 
-  com::Slice Fetch(const std::string &channel, bool consume = true);
+  com::Slice Fetch(const std::string &channel, bool consume);
 };
 
 } // namespace gsched
