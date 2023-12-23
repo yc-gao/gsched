@@ -1,10 +1,12 @@
 #pragma once
 
-#include "Slice.h"
+#include <memory>
+
+#include "ChannelBuffer.h"
 #include "gsched/AppConfig.h"
 #include "gsched/Component.h"
-#include <boost/asio/io_context.hpp>
-#include <memory>
+
+#include "boost/asio/io_context.hpp"
 
 namespace gsched {
 
@@ -21,10 +23,10 @@ public:
   void Stop();
   void Sync(std::function<void()>);
 
-  Slice Prepare(const std::string &channel, std::size_t size);
-  void Commit(const std::string &channel, Slice slice);
+  com::Slice Prepare(const std::string &channel, std::size_t size);
+  void Commit(const std::string &channel, com::Slice slice);
 
-  Slice Fetch(const std::string &channel, bool consume = true);
+  com::Slice Fetch(const std::string &channel, bool consume = true);
 };
 
 } // namespace gsched
