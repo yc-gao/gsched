@@ -26,7 +26,8 @@
             "channel": "/num",
             "src": "producer",
             "dst": [
-                "consumer"
+                "consumer",
+                "consumer1"
             ]
         }
     ],
@@ -37,7 +38,7 @@
                 "epochs": [
                     {
                         "node": "producer",
-                        "frame": 5,
+                        "frame": 1,
                         "wcet": 10000000,
                         "deps": []
                     },

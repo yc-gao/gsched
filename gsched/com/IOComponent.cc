@@ -70,6 +70,7 @@ public:
         endpoint->SendSync(true);
       });
       endpoint->StartRecv();
+      DoAccept();
     });
   }
   void DoConnect(std::function<void()> cb, int idx = 0, int c = 0) {
@@ -126,8 +127,8 @@ public:
       cb();
       return;
     }
-    node2endpoint_.at(inodes_[idx])->Sync([this, cb = std::move(cb), idx]() {
-      DoSync(std::move(cb), idx + 1);
+    node2endpoint_.at(inodes_[idx])->Sync([this, cb, idx]() {
+      DoSync(cb, idx + 1);
     });
   }
   void Sync(std::function<void()> cb) { DoSync(std::move(cb)); }
