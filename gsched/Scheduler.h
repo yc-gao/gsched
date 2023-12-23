@@ -113,7 +113,7 @@ public:
   }
 
   void SendRaw(const void *data, std::size_t size) {
-    GSCHED_CHECK(!closed_) << "send data on closed channel";
+    GSCHED_CHECK(!closed_) << "send data on closed endpoint";
     auto buf = wbuf_.prepare(size);
     std::memcpy(buf.data(), data, size);
     wbuf_.commit(size);
@@ -318,20 +318,18 @@ class Scheduler {
   AppConfig cfg_;
   SchedulerPolicy policy_;
 
-  std::unordered_map<std::string, std::shared_ptr<Endpoint>> node2channel_;
+  std::unordered_map<std::string, std::shared_ptr<Endpoint>> node2endpoint_;
 
 public:
   Scheduler(boost::asio::io_context &ctx, AppConfig cfg)
       : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), cfg_(std::move(cfg)),
         policy_(ctx_, cfg_) {
     policy_.OnRun(
-        [this](const std::string &node) { node2channel_.at(node)->SendOk(); });
+        [this](const std::string &node) { node2endpoint_.at(node)->SendOk(); });
     policy_.OnStop([this](const std::string &node) {
-      auto channel = node2channel_.at(node);
-      channel->Close();
-      channel->OnDisconnect([this, channel = channel.get(), node]() {
-        node2channel_.erase(node);
-      });
+      auto endpoint = node2endpoint_.at(node);
+      endpoint->Close();
+      endpoint->OnDisconnect([this, node]() { node2endpoint_.erase(node); });
     });
     DoAccept();
   }
@@ -343,24 +341,24 @@ public:
                                      typename Protocol::socket peer) {
       GSCHED_CHECK(!ec) << "scheduler accept error: " << ec.message();
 
-      auto channel = Endpoint::Create(std::move(peer));
-      channel->OnConnect([this, channel = channel.get()](std::string node) {
-        HandleConnect(std::move(node), channel);
+      auto endpoint = Endpoint::Create(std::move(peer));
+      endpoint->OnConnect([this, endpoint = endpoint.get()](std::string node) {
+        HandleConnect(std::move(node), endpoint);
       });
 
-      channel->StartRecv();
+      endpoint->StartRecv();
       DoAccept(c + 1);
     });
   }
 
-  void HandleConnect(std::string node, Endpoint *channel) {
-    GSCHED_CHECK(!node2channel_.count(node));
-    channel->OnConnect();
-    channel->OnAskRun([this, node]() { policy_.AskRun(node); });
+  void HandleConnect(std::string node, Endpoint *endpoint) {
+    GSCHED_CHECK(!node2endpoint_.count(node));
+    endpoint->OnConnect();
+    endpoint->OnAskRun([this, node]() { policy_.AskRun(node); });
 
-    node2channel_.emplace(node, channel->shared_from_this());
-    if (node2channel_.size() == cfg_.nodes.size()) {
-      for (auto &item : node2channel_) {
+    node2endpoint_.emplace(node, endpoint->shared_from_this());
+    if (node2endpoint_.size() == cfg_.nodes.size()) {
+      for (auto &item : node2endpoint_) {
         item.second->SendOk();
       }
     }
@@ -392,19 +390,20 @@ public:
   }
   void DoConnect(int c = 0) {
     GSCHED_CHECK(c <= 10) << node_cfg_.node << " connect to master timeout";
-    auto channel = Endpoint::Create(Protocol::socket(ctx_));
-    channel->Socket().async_connect(
+    auto endpoint = Endpoint::Create(Protocol::socket(ctx_));
+    endpoint->Socket().async_connect(
         GSCHED_SERVER_PATH,
-        [this, c, channel](const boost::system::error_code &ec) {
+        [this, c, endpoint](const boost::system::error_code &ec) {
           if (!ec) {
-            channel->SendConnect(node_cfg_.node);
-            channel->OnOk(
-                [this, channel = channel.get()]() { HandleConnect(channel); });
-            channel->StartRecv();
+            endpoint->SendConnect(node_cfg_.node);
+            endpoint->OnOk([this, endpoint = endpoint.get()]() {
+              HandleConnect(endpoint);
+            });
+            endpoint->StartRecv();
           } else {
             timer_.expires_after(std::chrono::milliseconds(100));
             timer_.async_wait(
-                [this, c, channel](const boost::system::error_code &ec) {
+                [this, c, endpoint](const boost::system::error_code &ec) {
                   GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
                   DoConnect(c + 1);
                 });
@@ -412,30 +411,30 @@ public:
         });
   }
 
-  void HandleConnect(Endpoint *channel) {
-    channel->OnOk();
-    channel->OnOk([this, channel]() { HandleRun(channel); });
+  void HandleConnect(Endpoint *endpoint) {
+    endpoint->OnOk();
+    endpoint->OnOk([this, endpoint]() { HandleRun(endpoint); });
     if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
-      channel->OnDisconnect([this, channel, iocomp]() {
-        channel->Close();
+      endpoint->OnDisconnect([this, endpoint, iocomp]() {
+        endpoint->Close();
         iocomp->Stop();
       });
       iocomp->Init(ctx_, node_cfg_, conns_cfg_,
-                   [channel]() { channel->SendAskRun(); });
+                   [endpoint]() { endpoint->SendAskRun(); });
     } else {
-      channel->OnDisconnect([this, channel]() { channel->Close(); });
-      channel->SendAskRun();
+      endpoint->OnDisconnect([this, endpoint]() { endpoint->Close(); });
+      endpoint->SendAskRun();
     }
   }
-  void HandleRun(Endpoint *channel) {
+  void HandleRun(Endpoint *endpoint) {
     if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
-      iocomp->Sync([channel, iocomp]() {
+      iocomp->Sync([endpoint, iocomp]() {
         iocomp->RunOnce();
-        channel->SendAskRun();
+        endpoint->SendAskRun();
       });
     } else {
       comp_->RunOnce();
-      channel->SendAskRun();
+      endpoint->SendAskRun();
     }
   }
 };
