@@ -59,7 +59,6 @@ public:
       }
       GSCHED_CHECK(!ec) << "accept error: " << ec.message();
       auto endpoint = Endpoint::Create(std::move(peer));
-      // TODO: setup endpoint
       endpoint->OnDisconnect(
           [endpoint = endpoint.get()]() { endpoint->Close(); });
       endpoint->OnConnect(
@@ -85,8 +84,6 @@ public:
         [this, cb = std::move(cb), idx, c,
          endpoint](const boost::system::error_code &ec) {
           if (!ec) {
-            // TODO: setup endpoint
-            // ready for recv data
             for (auto &conn : conns_cfg_) {
               if (conn.src == inodes_[idx] && conn.dst.count(node_cfg_.node)) {
                 endpoint->SendConnect(conn.channel);
