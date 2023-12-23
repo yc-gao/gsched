@@ -13,6 +13,7 @@ namespace gsched {
 
 class IOComponent::ComImpl {
   using Protocol = boost::asio::local::stream_protocol;
+  using Endpoint = com::ComponentEndpoint<Protocol>;
 
   boost::asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
@@ -40,9 +41,65 @@ public:
                                        node_cfg.node + ".sock"),
         timer_(ctx_), node_cfg_(std::move(node_cfg)),
         conns_cfg_(std::move(conns_cfg)) {
-    cb();
+    std::set<std::string> inodes;
+    for (auto &conn : conns_cfg_) {
+      if (conn.dst.count(node_cfg_.node)) {
+        inodes.insert(conn.src);
+      }
+    }
+    std::move(inodes.begin(), inodes.end(), std::back_inserter(inodes_));
+    DoAccept();
+    DoConnect(std::move(cb));
   }
-  void Stop() { running_ = false; }
+  void DoAccept() {
+    acceptor_.async_accept([](const boost::system::error_code &ec,
+                              typename Protocol::socket peer) {
+      if (ec == boost::asio::error::operation_aborted) {
+        return;
+      }
+      GSCHED_CHECK(!ec) << "accept error: " << ec.message();
+      auto endpoint = Endpoint::Create(std::move(peer));
+      // TODO: setup endpoint
+      endpoint->OnDisconnect(
+          [endpoint = endpoint.get()]() { endpoint->Close(); });
+      endpoint->StartRecv();
+    });
+  }
+  void DoConnect(std::function<void()> cb, int idx = 0, int c = 0) {
+    if (idx >= inodes_.size()) {
+      cb();
+      return;
+    }
+    GSCHED_CHECK(c <= 10) << "connect timeout";
+    auto endpoint = Endpoint::Create(Protocol::socket(ctx_));
+    endpoint->Socket().async_connect(
+        std::string(GSCHED_PREFIX) + "/" + inodes_[idx] + ".sock",
+        [this, cb = std::move(cb), idx, c,
+         endpoint](const boost::system::error_code &ec) {
+          if (!ec) {
+            // TODO: setup endpoint
+            // ready for recv data
+            endpoint->StartRecv();
+            node2endpoint_.emplace(inodes_[idx], endpoint);
+            DoConnect(std::move(cb), idx + 1);
+          } else {
+            timer_.expires_after(std::chrono::milliseconds(100));
+            timer_.async_wait([this, cb = std::move(cb), idx,
+                               c](const boost::system::error_code &ec) {
+              GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
+              DoConnect(std::move(cb), idx, c + 1);
+            });
+          }
+        });
+  }
+
+  void Stop() {
+    running_ = false;
+    acceptor_.cancel();
+    for (auto &node : inodes_) {
+      node2endpoint_.at(node)->Close();
+    }
+  }
   void Sync(std::function<void()> cb) { cb(); }
 
   com::Slice Prepare(const std::string &channel, std::size_t size) {

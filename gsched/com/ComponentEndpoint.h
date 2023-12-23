@@ -4,9 +4,10 @@
 #include <deque>
 #include <functional>
 
+#include "boost/asio/streambuf.hpp"
+
 #include "ChannelBuffer.h"
 #include "IOBase.h"
-#include "MessageLoop.h"
 
 namespace gsched {
 namespace com {
