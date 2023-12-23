@@ -24,12 +24,12 @@ class IOComponent::ComImpl {
 
   std::vector<std::string> inodes_;
 
-  std::unordered_map<
-      std::string, std::set<std::shared_ptr<com::ComponentEndpoint<Protocol>>>>
-      channel2endpoints_;
   std::unordered_map<std::string,
                      std::shared_ptr<com::ComponentEndpoint<Protocol>>>
       node2endpoint_;
+  std::unordered_map<
+      std::string, std::set<std::shared_ptr<com::ComponentEndpoint<Protocol>>>>
+      channel2endpoints_;
   std::unordered_map<std::string, com::ChannelBuffer> channel2buffer_;
 
   bool running_{true};
@@ -52,14 +52,18 @@ public:
     DoConnect(std::move(cb));
   }
   void DoAccept() {
-    acceptor_.async_accept([](const boost::system::error_code &ec,
-                              typename Protocol::socket peer) {
+    acceptor_.async_accept([this](const boost::system::error_code &ec,
+                                  typename Protocol::socket peer) {
       if (ec == boost::asio::error::operation_aborted) {
         return;
       }
       GSCHED_CHECK(!ec) << "accept error: " << ec.message();
       auto endpoint = Endpoint::Create(std::move(peer));
       // TODO: setup endpoint
+      endpoint->OnConnect(
+          [this, endpoint = endpoint.get()](const std::string &channel) {
+            channel2endpoints_[channel].insert(endpoint->shared_from_this());
+          });
       endpoint->OnDisconnect(
           [endpoint = endpoint.get()]() { endpoint->Close(); });
       endpoint->StartRecv();
@@ -79,6 +83,11 @@ public:
           if (!ec) {
             // TODO: setup endpoint
             // ready for recv data
+            for (auto &conn : conns_cfg_) {
+              if (conn.src == inodes_[idx] && conn.dst.count(node_cfg_.node)) {
+                endpoint->SendConnect(conn.channel);
+              }
+            }
             endpoint->StartRecv();
             node2endpoint_.emplace(inodes_[idx], endpoint);
             DoConnect(std::move(cb), idx + 1);
