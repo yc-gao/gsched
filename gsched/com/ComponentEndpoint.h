@@ -39,7 +39,7 @@ class ComponentEndpoint : public IOBase<Protocol, ComponentEndpoint<Protocol>> {
   std::function<void()> disconnect_cb_{[]() {}};
   std::function<Slice(const std::string &, std::size_t)> prepare_cb_;
   std::function<void(const std::string &, Slice)> commit_cb_;
-  std::function<void()> sync_cb_;
+  std::function<void(bool)> sync_cb_;
 
   bool closed_{false};
 
@@ -79,15 +79,12 @@ public:
                  });
         }
       } break;
-      case Header::SYNC:
-        if (header.reply) {
-          sync_cb_();
-        } else {
-          SendSync(true);
-        }
+      case Header::SYNC: {
+        sync_cb_(header.reply);
         StartRecv();
-        break;
+      } break;
       default:
+        GSCHED_CHECK(false) << "unknown type: " << header.type;
         break;
       }
     });
@@ -95,33 +92,32 @@ public:
   void StartSend() {
     GSCHED_CHECK(wbuf_.size() >= sizeof(Header)) << "broken send buffer";
     auto buf = wbuf_.data();
-    const Header *header = reinterpret_cast<const Header *>(buf.data());
-    if (header->type == Header::DATA) {
-      DoSend(buf.data(), buf.size(), [this]() {
-        wbuf_.consume(sizeof(Header));
-        Slice slice = slices_.front();
-        if (slice.size()) {
-          DoSend(slice.data(), slice.size(), [this]() {
-            slices_.pop_front();
-            if (wbuf_.size()) {
-              StartSend();
-            }
-          });
-        } else {
-          slices_.pop_front();
-          if (wbuf_.size()) {
-            StartSend();
-          }
-        }
-      });
-    } else {
-      DoSend(buf.data(), buf.size(), [this]() {
-        wbuf_.consume(sizeof(Header));
-        if (wbuf_.size()) {
-          StartSend();
-        }
-      });
-    }
+    DoSend(buf.data(), sizeof(Header),
+           [this, header = *reinterpret_cast<const Header *>(buf.data())]() {
+             if (header.type == Header::DATA) {
+               Slice slice = slices_.front();
+               if (slice.size()) {
+                 DoSend(slice.data(), slice.size(), [this]() {
+                   wbuf_.consume(sizeof(Header));
+                   slices_.pop_front();
+                   if (wbuf_.size()) {
+                     StartSend();
+                   }
+                 });
+               } else {
+                 wbuf_.consume(sizeof(Header));
+                 slices_.pop_front();
+                 if (wbuf_.size()) {
+                   StartSend();
+                 }
+               }
+             } else {
+               wbuf_.consume(sizeof(Header));
+               if (wbuf_.size()) {
+                 StartSend();
+               }
+             }
+           });
   }
 
   void OnDisconnect() {
@@ -152,6 +148,8 @@ public:
   template <typename F> void OnCommit(F &&cb) {
     commit_cb_ = std::forward<F>(cb);
   }
+  void OnSync() { sync_cb_ = decltype(sync_cb_)(); }
+  template <typename F> void OnSync(F &&cb) { sync_cb_ = std::forward<F>(cb); }
 
   void SendRaw(const void *data, std::size_t size) {
     GSCHED_CHECK(!closed_) << "send data on closed channel";
@@ -185,19 +183,21 @@ public:
 
     SendRaw(&header, sizeof(header));
   }
-  void SendSync(bool reply) {
+  void SendSync(bool reply = false) {
     Header header{Header::SYNC};
     header.reply = reply;
     SendRaw(&header, sizeof(header));
   }
 
   template <typename F> void Sync(F &&cb) {
+    OnSync([this, cb = std::forward<F>(cb)](bool reply) {
+      GSCHED_CHECK(reply) << "recv unexcept unreply sync";
+      closed_ = false;
+      OnSync();
+      cb();
+    });
     SendSync();
     closed_ = true;
-    sync_cb_ = [this, cb = std::forward<F>(cb)]() {
-      closed_ = false;
-      cb();
-    };
   }
   void Close() {
     SendDisconnect();

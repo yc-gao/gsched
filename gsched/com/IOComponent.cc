@@ -66,6 +66,10 @@ public:
           [this, endpoint = endpoint.get()](const std::string &channel) {
             channel2endpoints_[channel].insert(endpoint->shared_from_this());
           });
+      endpoint->OnSync([this, endpoint = endpoint.get()](bool reply) {
+        GSCHED_CHECK(!reply) << "recv unexcept reply sync";
+        endpoint->SendSync(true);
+      });
       endpoint->StartRecv();
     });
   }
@@ -119,7 +123,16 @@ public:
       node2endpoint_.at(node)->Close();
     }
   }
-  void Sync(std::function<void()> cb) { cb(); }
+  void DoSync(std::function<void()> cb, int idx = 0) {
+    if (idx >= inodes_.size()) {
+      cb();
+      return;
+    }
+    node2endpoint_.at(inodes_[idx])->Sync([this, cb = std::move(cb), idx]() {
+      DoSync(std::move(cb), idx + 1);
+    });
+  }
+  void Sync(std::function<void()> cb) { DoSync(std::move(cb)); }
 
   com::Slice Prepare(const std::string &channel, std::size_t size) {
     return channel2buffer_[channel].Prepare(size);
