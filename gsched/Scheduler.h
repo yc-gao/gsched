@@ -343,7 +343,6 @@ public:
     });
   }
 
-  void HandleDisconnect(Endpoint *endpoint) { endpoint->OnDisconnect(); }
   void HandleConnect(std::string node, Endpoint *endpoint) {
     GSCHED_CHECK(!node2endpoint_.count(node));
     endpoint->OnConnect();
@@ -357,8 +356,9 @@ public:
         auto endpoint = node2endpoint_.at(node);
         node2endpoint_.erase(node);
         endpoint->Close();
-        endpoint->OnDisconnect(
-            [this, endpoint = endpoint.get()] { HandleDisconnect(endpoint); });
+        endpoint->OnDisconnect([this, endpoint = endpoint.get()] {
+          [](Endpoint *endpoint) {}(endpoint->OnDisconnect(););
+        });
       });
       for (auto &item : node2endpoint_) {
         item.second->OnAskRun(
