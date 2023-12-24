@@ -59,8 +59,13 @@ public:
       }
       GSCHED_CHECK(!ec) << "accept error: " << ec.message();
       auto endpoint = Endpoint::Create(std::move(peer));
-      endpoint->OnDisconnect(
-          [endpoint = endpoint.get()]() { endpoint->Close(); });
+      endpoint->OnDisconnect([this, endpoint = endpoint.get()]() {
+        auto tmp = endpoint->shared_from_this();
+        for (auto &item : channel2endpoints_) {
+          item.second.erase(tmp);
+        }
+        endpoint->Close();
+      });
       endpoint->OnConnect(
           [this, endpoint = endpoint.get()](const std::string &channel) {
             channel2endpoints_[channel].insert(endpoint->shared_from_this());
@@ -85,7 +90,6 @@ public:
         [this, cb = std::move(cb), idx, c,
          endpoint](const asio::error_code &ec) {
           if (!ec) {
-            endpoint->OnDisconnect([] {});
             endpoint->OnPrepare(
                 [this](const std::string &channel, std::size_t size) {
                   return channel2buffer_[channel].Prepare(size);
@@ -119,7 +123,9 @@ public:
     running_ = false;
     acceptor_.cancel();
     for (auto &node : inodes_) {
-      node2endpoint_.at(node)->Close();
+      auto endpoint = node2endpoint_.at(node);
+      endpoint->OnDisconnect([] {});
+      endpoint->Close();
     }
   }
   void DoSync(std::function<void()> cb, int idx = 0) {
