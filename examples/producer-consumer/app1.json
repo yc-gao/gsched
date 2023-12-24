@@ -36,7 +36,9 @@
             "producer": {
                 "cpus": [
                     "0"
-                ]
+                ],
+                "policy": "--fifo",
+                "priority": 99
             },
             "consumer": {
                 "cpus": [

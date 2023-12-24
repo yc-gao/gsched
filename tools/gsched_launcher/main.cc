@@ -79,11 +79,20 @@ int main(int argc, char *argv[]) {
         auto iter = cfg.schedule.resources.find(node.node);
         if (iter != cfg.schedule.resources.end() &&
             !iter->second.cpus.empty()) {
-          return Launch(
-              ctx, exit_handler, "taskset", "--cpu-list",
-              gsched::StrJoin(",", iter->second.cpus), "gsched_loader",
-              "--node", gsched::NodeConfig::Dump(node), "--conns",
-              gsched::BaseConfig<decltype(cfg.conns)>::Dump(cfg.conns));
+          if (iter->second.policy.empty()) {
+            return Launch(
+                ctx, exit_handler, "taskset", "--cpu-list",
+                gsched::StrJoin(",", iter->second.cpus), "gsched_loader",
+                "--node", gsched::NodeConfig::Dump(node), "--conns",
+                gsched::BaseConfig<decltype(cfg.conns)>::Dump(cfg.conns));
+          } else {
+            return Launch(
+                ctx, exit_handler, "chrt", iter->second.policy,
+                std::to_string(iter->second.priority), "taskset", "--cpu-list",
+                gsched::StrJoin(",", iter->second.cpus), "gsched_loader",
+                "--node", gsched::NodeConfig::Dump(node), "--conns",
+                gsched::BaseConfig<decltype(cfg.conns)>::Dump(cfg.conns));
+          }
         } else {
           return Launch(
               ctx, exit_handler, "gsched_loader", "--node",

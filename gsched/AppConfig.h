@@ -47,7 +47,10 @@ struct ConnConfig : public BaseConfig<ConnConfig> {
 struct SchedulerConfig {
   struct ResourceEntry {
     std::vector<std::string> cpus;
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE(ResourceEntry, cpus)
+    std::string policy;
+    int priority;
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ResourceEntry, cpus, policy,
+                                                priority)
   };
   struct PipelineEntry {
     struct EpochEntry {
