@@ -418,16 +418,18 @@ public:
 
   void HandleConnect(Endpoint *endpoint) {
     endpoint->OnOk();
-    endpoint->OnOk([this, endpoint]() { HandleRun(endpoint); });
     if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
-      endpoint->OnDisconnect([this, endpoint, iocomp]() {
-        endpoint->Close();
-        iocomp->Stop();
+      iocomp->Init(ctx_, node_cfg_, conns_cfg_, [this, iocomp, endpoint]() {
+        endpoint->OnDisconnect([endpoint, iocomp]() {
+          endpoint->Close();
+          iocomp->Stop();
+        });
+        endpoint->OnOk([this, endpoint]() { HandleRun(endpoint); });
+        endpoint->SendAskRun();
       });
-      iocomp->Init(ctx_, node_cfg_, conns_cfg_,
-                   [endpoint]() { endpoint->SendAskRun(); });
     } else {
-      endpoint->OnDisconnect([this, endpoint]() { endpoint->Close(); });
+      endpoint->OnDisconnect([endpoint]() { endpoint->Close(); });
+      endpoint->OnOk([this, endpoint]() { HandleRun(endpoint); });
       endpoint->SendAskRun();
     }
   }
