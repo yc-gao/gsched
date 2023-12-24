@@ -26,9 +26,10 @@ class SchedulerEndpoint
   using self_type = SchedulerEndpoint<Protocol>;
 
   struct Packet {
-    enum Type { NONE, CONNECT, DISCONNECT, OK, ASKRUN };
+    enum Type { NONE, CONNECT, DISCONNECT, OK, ASKRUN, BARRIER };
     Type type;
     char node[128];
+    bool reply;
   };
 
   asio::streambuf rbuf_;
@@ -38,6 +39,7 @@ class SchedulerEndpoint
   std::function<void()> disconnect_cb_;
   std::function<void()> ok_cb_;
   std::function<void()> askrun_cb_;
+  std::function<void(bool)> barrier_cb;
 
   bool closed_{false};
 
@@ -67,6 +69,10 @@ public:
         break;
       case Packet::ASKRUN:
         askrun_cb_();
+        StartRecv();
+        break;
+      case Packet::BARRIER:
+        barrier_cb(packet.reply);
         StartRecv();
         break;
       default:
@@ -110,6 +116,10 @@ public:
     GSCHED_CHECK(!ok_cb_ || !cb) << "overwrite callback";
     ok_cb_ = std::move(cb);
   }
+  void OnBarrier(std::function<void(bool)> cb = std::function<void(bool)>()) {
+    GSCHED_CHECK(!barrier_cb || !cb) << "overwrite callback";
+    barrier_cb = std::move(cb);
+  }
 
   void SendRaw(const void *data, std::size_t size) {
     GSCHED_CHECK(!closed_) << "send data on closed endpoint";
@@ -139,6 +149,21 @@ public:
   void SendOk() {
     Packet packet{Packet::OK};
     SendRaw(&packet, sizeof(packet));
+  }
+  void SendBarrier(bool reply = false) {
+    Packet packet{Packet::BARRIER};
+    packet.reply = reply;
+    SendRaw(&packet, sizeof(packet));
+  }
+  template <typename F> void Barrier(F &&cb) {
+    OnBarrier();
+    OnBarrier([this, cb = std::forward<F>(cb)](bool reply) mutable {
+      GSCHED_CHECK(reply) << "recv unexcepted unreply barrier";
+      closed_ = false;
+      cb();
+    });
+    SendBarrier();
+    closed_ = true;
   }
   void Close() {
     SendDisconnect();
@@ -319,10 +344,20 @@ class Scheduler {
 
   std::unordered_map<std::string, std::shared_ptr<Endpoint>> node2endpoint_;
 
+  int barrier_counter_{0};
+
 public:
   Scheduler(asio::io_context &ctx, AppConfig cfg)
       : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), cfg_(std::move(cfg)),
         policy_(ctx_, cfg_) {
+    policy_.OnRun(
+        [this](const std::string &node) { node2endpoint_.at(node)->SendOk(); });
+    policy_.OnStop([this](const std::string &node) {
+      auto endpoint = node2endpoint_.at(node);
+      node2endpoint_.erase(node);
+      endpoint->OnDisconnect([] {});
+      endpoint->Close();
+    });
     DoAccept();
   }
   void DoAccept(int c = 0) {
@@ -345,23 +380,20 @@ public:
 
   void HandleConnect(std::string node, Endpoint *endpoint) {
     GSCHED_CHECK(!node2endpoint_.count(node));
-    endpoint->OnConnect();
-
     node2endpoint_.emplace(node, endpoint->shared_from_this());
-    if (node2endpoint_.size() == cfg_.nodes.size()) {
-      policy_.OnRun([this](const std::string &node) {
-        node2endpoint_.at(node)->SendOk();
-      });
-      policy_.OnStop([this](const std::string &node) {
-        auto endpoint = node2endpoint_.at(node);
-        node2endpoint_.erase(node);
-        endpoint->Close();
-        endpoint->OnDisconnect([] {});
-      });
+
+    endpoint->OnBarrier(
+        [this, endpoint](bool reply) { HandleBarrier(endpoint, reply); });
+    endpoint->OnAskRun([this, node]() { policy_.AskRun(node); });
+  }
+
+  void HandleBarrier(Endpoint *endpoint, bool reply) {
+    GSCHED_CHECK(!reply);
+    if (++barrier_counter_ == cfg_.nodes.size()) {
+      barrier_counter_ = 0;
+      GSCHED_CHECK(cfg_.nodes.size() == node2endpoint_.size());
       for (auto &item : node2endpoint_) {
-        item.second->OnAskRun(
-            [this, node = item.first]() { policy_.AskRun(node); });
-        item.second->SendOk();
+        item.second->SendBarrier(true);
       }
     }
   }
@@ -391,12 +423,14 @@ public:
     DoConnect();
   }
   void DoConnect(int c = 0) {
-    GSCHED_CHECK(c <= 10) << node_cfg_.node << " connect to master timeout";
+    GSCHED_CHECK(c <= 100) << node_cfg_.node << " connect to master timeout";
     auto endpoint = Endpoint::Create(Protocol::socket(ctx_));
     endpoint->Socket().async_connect(
         GSCHED_SERVER_PATH, [this, c, endpoint](const asio::error_code &ec) {
           if (!ec) {
-            PreConnect(endpoint.get());
+            endpoint->SendConnect(node_cfg_.node);
+            endpoint->Barrier(
+                [this, endpoint = endpoint.get()]() { DoInit(endpoint); });
             endpoint->StartRecv();
           } else {
             timer_.expires_after(std::chrono::milliseconds(100));
@@ -407,26 +441,24 @@ public:
           }
         });
   }
-  void PreConnect(Endpoint *endpoint) {
+  void DoInit(Endpoint *endpoint) {
     if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
-      iocomp->Init(ctx_, node_cfg_, conns_cfg_, [this, iocomp, endpoint]() {
-        endpoint->SendConnect(node_cfg_.node);
-        endpoint->OnOk([this, endpoint]() { HandleConnect(endpoint); });
+      iocomp->Init(ctx_, node_cfg_, conns_cfg_, [this, endpoint]() {
+        endpoint->Barrier([this, endpoint]() { DoRun(endpoint); });
       });
     } else {
-      endpoint->SendConnect(node_cfg_.node);
-      endpoint->OnOk([this, endpoint]() { HandleConnect(endpoint); });
+      endpoint->Barrier([this, endpoint]() { DoRun(endpoint); });
     }
   }
-  void HandleConnect(Endpoint *endpoint) {
-    endpoint->OnOk();
-    endpoint->OnDisconnect([this, endpoint]() {
-      if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
+  void DoRun(Endpoint *endpoint) {
+    if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
+      endpoint->OnDisconnect([iocomp, endpoint]() {
         iocomp->Stop();
-      }
-
-      endpoint->Close();
-    });
+        endpoint->Close();
+      });
+    } else {
+      endpoint->OnDisconnect([endpoint]() { endpoint->Close(); });
+    }
     endpoint->OnOk([this, endpoint]() { HandleRun(endpoint); });
     endpoint->SendAskRun();
   }
