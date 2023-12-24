@@ -85,11 +85,6 @@ public:
         [this, cb = std::move(cb), idx, c,
          endpoint](const boost::system::error_code &ec) {
           if (!ec) {
-            for (auto &conn : conns_cfg_) {
-              if (conn.src == inodes_[idx] && conn.dst.count(node_cfg_.node)) {
-                endpoint->SendConnect(conn.channel);
-              }
-            }
             endpoint->OnDisconnect([] {});
             endpoint->OnPrepare(
                 [this](const std::string &channel, std::size_t size) {
@@ -101,6 +96,11 @@ public:
                   buffer.clear();
                   buffer.Commit(std::move(slice));
                 });
+            for (auto &conn : conns_cfg_) {
+              if (conn.src == inodes_[idx] && conn.dst.count(node_cfg_.node)) {
+                endpoint->SendConnect(conn.channel);
+              }
+            }
             endpoint->StartRecv();
             node2endpoint_.emplace(inodes_[idx], endpoint);
             DoConnect(std::move(cb), idx + 1);
@@ -127,9 +127,10 @@ public:
       cb();
       return;
     }
-    node2endpoint_.at(inodes_[idx])->Sync([this, cb, idx]() {
-      DoSync(cb, idx + 1);
-    });
+    node2endpoint_.at(inodes_[idx])
+        ->Sync([this, cb = std::move(cb), idx]() mutable {
+          DoSync(std::move(cb), idx + 1);
+        });
   }
   void Sync(std::function<void()> cb) { DoSync(std::move(cb)); }
 
