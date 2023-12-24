@@ -106,11 +106,11 @@ public:
             DoConnect(std::move(cb), idx + 1);
           } else {
             timer_.expires_after(std::chrono::milliseconds(100));
-            timer_.async_wait([this, cb = std::move(cb), idx,
-                               c](const asio::error_code &ec) {
-              GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
-              DoConnect(std::move(cb), idx, c + 1);
-            });
+            timer_.async_wait(
+                [this, cb = std::move(cb), idx, c](const asio::error_code &ec) {
+                  GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
+                  DoConnect(std::move(cb), idx, c + 1);
+                });
           }
         });
   }

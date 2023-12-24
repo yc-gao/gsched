@@ -77,9 +77,8 @@ public:
       asio::async_read(
           Socket(), rbuf_,
           asio::transfer_at_least(sizeof(Packet) - rbuf_.size()),
-          [this,
-           self = this->shared_from_this()](const asio::error_code &ec,
-                                            std::size_t bytes_transferred) {
+          [this, self = this->shared_from_this()](
+              const asio::error_code &ec, std::size_t bytes_transferred) {
             GSCHED_CHECK(!ec) << "asio read error: " << ec.message();
             StartRecv();
           });
@@ -397,18 +396,16 @@ public:
     GSCHED_CHECK(c <= 10) << node_cfg_.node << " connect to master timeout";
     auto endpoint = Endpoint::Create(Protocol::socket(ctx_));
     endpoint->Socket().async_connect(
-        GSCHED_SERVER_PATH,
-        [this, c, endpoint](const asio::error_code &ec) {
+        GSCHED_SERVER_PATH, [this, c, endpoint](const asio::error_code &ec) {
           if (!ec) {
             PreConnect(endpoint.get());
             endpoint->StartRecv();
           } else {
             timer_.expires_after(std::chrono::milliseconds(100));
-            timer_.async_wait(
-                [this, c, endpoint](const asio::error_code &ec) {
-                  GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
-                  DoConnect(c + 1);
-                });
+            timer_.async_wait([this, c, endpoint](const asio::error_code &ec) {
+              GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
+              DoConnect(c + 1);
+            });
           }
         });
   }
