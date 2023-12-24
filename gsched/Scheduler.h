@@ -350,8 +350,10 @@ public:
   Scheduler(asio::io_context &ctx, AppConfig cfg)
       : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), cfg_(std::move(cfg)),
         policy_(ctx_, cfg_) {
-    policy_.OnRun(
-        [this](const std::string &node) { node2endpoint_.at(node)->SendOk(); });
+    policy_.OnRun([this](const std::string &node) {
+      GSCHED_DINFO << node << " dispatch run";
+      node2endpoint_.at(node)->SendOk();
+    });
     policy_.OnStop([this](const std::string &node) {
       auto endpoint = node2endpoint_.at(node);
       node2endpoint_.erase(node);
@@ -384,7 +386,10 @@ public:
 
     endpoint->OnBarrier(
         [this, endpoint](bool reply) { HandleBarrier(endpoint, reply); });
-    endpoint->OnAskRun([this, node]() { policy_.AskRun(node); });
+    endpoint->OnAskRun([this, node]() {
+      GSCHED_DINFO << node << " ask run";
+      policy_.AskRun(node);
+    });
   }
 
   void HandleBarrier(Endpoint *endpoint, bool reply) {
@@ -463,13 +468,18 @@ public:
     endpoint->SendAskRun();
   }
   void HandleRun(Endpoint *endpoint) {
+    GSCHED_DINFO << node_cfg_.node << " prepare run";
     if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
-      iocomp->Sync([endpoint, iocomp]() {
+      iocomp->Sync([this, endpoint, iocomp]() {
+        GSCHED_DINFO << node_cfg_.node << " start run";
         iocomp->RunOnce();
+        GSCHED_DINFO << node_cfg_.node << " end run";
         endpoint->SendAskRun();
       });
     } else {
+      GSCHED_DINFO << node_cfg_.node << " start run";
       comp_->RunOnce();
+      GSCHED_DINFO << node_cfg_.node << " end run";
       endpoint->SendAskRun();
     }
   }
