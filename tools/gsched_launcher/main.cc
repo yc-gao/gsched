@@ -2,10 +2,7 @@
 
 #include <functional>
 
-#include "gsched/AppConfig.h"
-#include "gsched/common.h"
 #include "gsched/gsched.h"
-#include "gsched/logging.h"
 
 #include "boost/asio/io_service.hpp"
 #include "boost/format.hpp"

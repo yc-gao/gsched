@@ -2,10 +2,7 @@
 
 #include "asio/io_context.hpp"
 
-#include "gsched/AppConfig.h"
-#include "gsched/Scheduler.h"
 #include "gsched/gsched.h"
-#include "gsched/logging.h"
 
 DEFINE_string(node, "{}", "node config");
 DEFINE_string(conns, "[]", "conn config");

@@ -1,9 +1,6 @@
 #include <csignal>
 
-#include "gsched/AppConfig.h"
-#include "gsched/Scheduler.h"
 #include "gsched/gsched.h"
-#include "gsched/logging.h"
 
 #include "asio/io_context.hpp"
 #include "asio/signal_set.hpp"
