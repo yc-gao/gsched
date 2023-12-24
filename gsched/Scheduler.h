@@ -5,10 +5,10 @@
 #include <unordered_map>
 #include <vector>
 
-#include "boost/asio/io_context.hpp"
-#include "boost/asio/local/stream_protocol.hpp"
-#include "boost/asio/steady_timer.hpp"
-#include "boost/asio/streambuf.hpp"
+#include "asio/io_context.hpp"
+#include "asio/local/stream_protocol.hpp"
+#include "asio/steady_timer.hpp"
+#include "asio/streambuf.hpp"
 
 #include "AppConfig.h"
 #include "com/IOBase.h"
@@ -31,8 +31,8 @@ class SchedulerEndpoint
     char node[128];
   };
 
-  boost::asio::streambuf rbuf_;
-  boost::asio::streambuf wbuf_;
+  asio::streambuf rbuf_;
+  asio::streambuf wbuf_;
 
   std::function<void(const std::string &)> connect_cb_;
   std::function<void()> disconnect_cb_;
@@ -74,11 +74,11 @@ public:
         break;
       }
     } else {
-      boost::asio::async_read(
+      asio::async_read(
           Socket(), rbuf_,
-          boost::asio::transfer_at_least(sizeof(Packet) - rbuf_.size()),
+          asio::transfer_at_least(sizeof(Packet) - rbuf_.size()),
           [this,
-           self = this->shared_from_this()](const boost::system::error_code &ec,
+           self = this->shared_from_this()](const asio::error_code &ec,
                                             std::size_t bytes_transferred) {
             GSCHED_CHECK(!ec) << "asio read error: " << ec.message();
             StartRecv();
@@ -158,8 +158,8 @@ class SchedulerPolicy {
       bool ready{false};
     };
 
-    boost::asio::io_context &ctx_;
-    boost::asio::steady_timer timer_;
+    asio::io_context &ctx_;
+    asio::steady_timer timer_;
 
     SchedulerConfig::PipelineEntry pipeline_;
     std::uint64_t period_;
@@ -176,7 +176,7 @@ class SchedulerPolicy {
     bool running_{true};
 
   public:
-    PipelineScheduler(boost::asio::io_context &ctx,
+    PipelineScheduler(asio::io_context &ctx,
                       SchedulerConfig::PipelineEntry pipeline)
         : ctx_(ctx), timer_(ctx_), pipeline_(std::move(pipeline)),
           period_(pipeline_.period) {
@@ -239,7 +239,7 @@ class SchedulerPolicy {
             if ((tm_ed - tm_st) < period_) {
               timer_.expires_after(
                   std::chrono::nanoseconds(period_ - tm_ed + tm_st));
-              timer_.async_wait([this](const boost::system::error_code &ec) {
+              timer_.async_wait([this](const asio::error_code &ec) {
                 GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
                 Restart();
               });
@@ -271,7 +271,7 @@ class SchedulerPolicy {
     void Stop() { running_ = false; }
   };
 
-  boost::asio::io_context &ctx_;
+  asio::io_context &ctx_;
   AppConfig cfg_;
 
   std::vector<PipelineScheduler> schedulers_;
@@ -281,7 +281,7 @@ class SchedulerPolicy {
   std::function<void(const std::string &)> stop_cb_;
 
 public:
-  SchedulerPolicy(boost::asio::io_context &ctx, AppConfig cfg)
+  SchedulerPolicy(asio::io_context &ctx, AppConfig cfg)
       : ctx_(ctx), cfg_(std::move(cfg)) {
     for (auto &pipeline : cfg_.schedule.pipelines) {
       for (auto &epoch : pipeline.epochs) {
@@ -309,10 +309,10 @@ public:
 };
 
 class Scheduler {
-  using Protocol = boost::asio::local::stream_protocol;
+  using Protocol = asio::local::stream_protocol;
   using Endpoint = SchedulerEndpoint<Protocol>;
 
-  boost::asio::io_context &ctx_;
+  asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
 
   AppConfig cfg_;
@@ -321,7 +321,7 @@ class Scheduler {
   std::unordered_map<std::string, std::shared_ptr<Endpoint>> node2endpoint_;
 
 public:
-  Scheduler(boost::asio::io_context &ctx, AppConfig cfg)
+  Scheduler(asio::io_context &ctx, AppConfig cfg)
       : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), cfg_(std::move(cfg)),
         policy_(ctx_, cfg_) {
     DoAccept();
@@ -330,7 +330,7 @@ public:
     if (c >= cfg_.nodes.size()) {
       return;
     }
-    acceptor_.async_accept([this, c](const boost::system::error_code &ec,
+    acceptor_.async_accept([this, c](const asio::error_code &ec,
                                      typename Protocol::socket peer) {
       GSCHED_CHECK(!ec) << "scheduler accept error: " << ec.message();
 
@@ -373,11 +373,11 @@ public:
 };
 
 class SchedulerClient {
-  using Protocol = boost::asio::local::stream_protocol;
+  using Protocol = asio::local::stream_protocol;
   using Endpoint = SchedulerEndpoint<Protocol>;
 
-  boost::asio::io_context &ctx_;
-  boost::asio::steady_timer timer_;
+  asio::io_context &ctx_;
+  asio::steady_timer timer_;
 
   NodeConfig node_cfg_;
   std::vector<ConnConfig> conns_cfg_;
@@ -385,7 +385,7 @@ class SchedulerClient {
   std::unique_ptr<Component> comp_;
 
 public:
-  SchedulerClient(boost::asio::io_context &ctx, NodeConfig node_cfg,
+  SchedulerClient(asio::io_context &ctx, NodeConfig node_cfg,
                   std::vector<ConnConfig> conns_cfg)
       : ctx_(ctx), timer_(ctx_), node_cfg_(std::move(node_cfg)),
         conns_cfg_(std::move(conns_cfg)),
@@ -398,14 +398,14 @@ public:
     auto endpoint = Endpoint::Create(Protocol::socket(ctx_));
     endpoint->Socket().async_connect(
         GSCHED_SERVER_PATH,
-        [this, c, endpoint](const boost::system::error_code &ec) {
+        [this, c, endpoint](const asio::error_code &ec) {
           if (!ec) {
             PreConnect(endpoint.get());
             endpoint->StartRecv();
           } else {
             timer_.expires_after(std::chrono::milliseconds(100));
             timer_.async_wait(
-                [this, c, endpoint](const boost::system::error_code &ec) {
+                [this, c, endpoint](const asio::error_code &ec) {
                   GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
                   DoConnect(c + 1);
                 });

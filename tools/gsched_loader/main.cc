@@ -1,6 +1,6 @@
 #include <csignal>
 
-#include "boost/asio/io_context.hpp"
+#include "asio/io_context.hpp"
 
 #include "gsched/AppConfig.h"
 #include "gsched/Scheduler.h"
@@ -23,7 +23,7 @@ int main(int argc, char *argv[]) {
 
   GSCHED_LOG(INFO) << "node config:\n" << gsched::NodeConfig::Dump(node, 2);
 
-  boost::asio::io_context ctx;
+  asio::io_context ctx;
   gsched::SchedulerClient s(ctx, std::move(node), std::move(conns));
 
   ctx.run();

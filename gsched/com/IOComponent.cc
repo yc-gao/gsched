@@ -3,7 +3,7 @@
 #include <set>
 #include <unordered_map>
 
-#include "boost/asio/local/stream_protocol.hpp"
+#include "asio/local/stream_protocol.hpp"
 #include "boost/system/error_code.hpp"
 
 #include "ChannelBuffer.h"
@@ -12,12 +12,12 @@
 namespace gsched {
 
 class IOComponent::ComImpl {
-  using Protocol = boost::asio::local::stream_protocol;
+  using Protocol = asio::local::stream_protocol;
   using Endpoint = com::ComponentEndpoint<Protocol>;
 
-  boost::asio::io_context &ctx_;
+  asio::io_context &ctx_;
   Protocol::acceptor acceptor_;
-  boost::asio::steady_timer timer_;
+  asio::steady_timer timer_;
 
   NodeConfig node_cfg_;
   std::vector<ConnConfig> conns_cfg_;
@@ -35,7 +35,7 @@ class IOComponent::ComImpl {
   bool running_{true};
 
 public:
-  ComImpl(boost::asio::io_context &ctx, NodeConfig node_cfg,
+  ComImpl(asio::io_context &ctx, NodeConfig node_cfg,
           std::vector<ConnConfig> conns_cfg, std::function<void()> cb)
       : ctx_(ctx), acceptor_(ctx_, std::string(GSCHED_PREFIX) + "/" +
                                        node_cfg.node + ".sock"),
@@ -52,9 +52,9 @@ public:
     DoConnect(std::move(cb));
   }
   void DoAccept() {
-    acceptor_.async_accept([this](const boost::system::error_code &ec,
+    acceptor_.async_accept([this](const asio::error_code &ec,
                                   typename Protocol::socket peer) {
-      if (ec == boost::asio::error::operation_aborted) {
+      if (ec == asio::error::operation_aborted) {
         return;
       }
       GSCHED_CHECK(!ec) << "accept error: " << ec.message();
@@ -83,7 +83,7 @@ public:
     endpoint->Socket().async_connect(
         std::string(GSCHED_PREFIX) + "/" + inodes_[idx] + ".sock",
         [this, cb = std::move(cb), idx, c,
-         endpoint](const boost::system::error_code &ec) {
+         endpoint](const asio::error_code &ec) {
           if (!ec) {
             endpoint->OnDisconnect([] {});
             endpoint->OnPrepare(
@@ -107,7 +107,7 @@ public:
           } else {
             timer_.expires_after(std::chrono::milliseconds(100));
             timer_.async_wait([this, cb = std::move(cb), idx,
-                               c](const boost::system::error_code &ec) {
+                               c](const asio::error_code &ec) {
               GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
               DoConnect(std::move(cb), idx, c + 1);
             });
@@ -153,7 +153,7 @@ public:
 IOComponent::IOComponent() = default;
 IOComponent::~IOComponent() = default;
 
-void IOComponent::Init(boost::asio::io_context &ctx, NodeConfig node_cfg,
+void IOComponent::Init(asio::io_context &ctx, NodeConfig node_cfg,
                        std::vector<ConnConfig> conns_cfg,
                        std::function<void()> cb) {
   node_cfg_ = node_cfg;

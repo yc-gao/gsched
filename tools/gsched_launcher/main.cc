@@ -7,6 +7,7 @@
 #include "gsched/gsched.h"
 #include "gsched/logging.h"
 
+#include "boost/asio/io_service.hpp"
 #include "boost/format.hpp"
 #include "boost/process.hpp"
 #include "boost/process/extend.hpp"
@@ -31,7 +32,7 @@ struct ExitHandler : boost::process::extend::async_handler {
 };
 
 template <typename F, typename... Args>
-boost::process::child Launch(boost::asio::io_context &ctx, F handler,
+boost::process::child Launch(boost::asio::io_service &ctx, F handler,
                              std::string exe, Args &&...args) {
   ((GSCHED_LOG(INFO) << "launch process: " << exe)
    << ... << (boost::format(" '%1%'") % args));
@@ -49,7 +50,7 @@ int main(int argc, char *argv[]) {
 
   gsched::AppConfig cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
 
-  boost::asio::io_context ctx;
+  boost::asio::io_service ctx;
   std::vector<boost::process::child> childen;
 
   boost::asio::signal_set signals(ctx, SIGINT, SIGTERM);

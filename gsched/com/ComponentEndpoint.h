@@ -5,7 +5,7 @@
 #include <deque>
 #include <functional>
 
-#include "boost/asio/streambuf.hpp"
+#include "asio/streambuf.hpp"
 
 #include "ChannelBuffer.h"
 #include "IOBase.h"
@@ -30,8 +30,8 @@ class ComponentEndpoint : public IOBase<Protocol, ComponentEndpoint<Protocol>> {
     };
   };
 
-  boost::asio::streambuf rbuf_;
-  boost::asio::streambuf wbuf_;
+  asio::streambuf rbuf_;
+  asio::streambuf wbuf_;
   std::deque<Slice> slices_;
 
   std::function<void(const std::string &)> connect_cb_;

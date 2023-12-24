@@ -6,7 +6,7 @@
 #include "gsched/AppConfig.h"
 #include "gsched/Component.h"
 
-#include "boost/asio/io_context.hpp"
+#include "asio/io_context.hpp"
 
 namespace gsched {
 
@@ -22,7 +22,7 @@ public:
   IOComponent();
   ~IOComponent();
 
-  void Init(boost::asio::io_context &, NodeConfig, std::vector<ConnConfig>,
+  void Init(asio::io_context &, NodeConfig, std::vector<ConnConfig>,
             std::function<void()>);
   void Stop();
   void Sync(std::function<void()>);
