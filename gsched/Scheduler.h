@@ -357,7 +357,7 @@ public:
         node2endpoint_.erase(node);
         endpoint->Close();
         endpoint->OnDisconnect([this, endpoint = endpoint.get()] {
-          [](Endpoint *endpoint) {}(endpoint->OnDisconnect(););
+          [](Endpoint *endpoint) { endpoint->OnDisconnect(); }(endpoint);
         });
       });
       for (auto &item : node2endpoint_) {
