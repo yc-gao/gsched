@@ -4,20 +4,15 @@
         "producer": {
             "library": "libproducer.so",
             "component": "producer",
-            "parameters": {}
+            "parameters": {
+                "role": "producer"
+            }
         },
         "consumer": {
             "library": "libconsumer.so",
             "component": "consumer",
             "parameters": {
                 "role": "consumer"
-            }
-        },
-        "consumer1": {
-            "library": "libconsumer.so",
-            "component": "consumer",
-            "parameters": {
-                "role": "consumer1"
             }
         }
     },
@@ -26,8 +21,7 @@
             "channel": "/num",
             "src": "producer",
             "dst": [
-                "consumer",
-                "consumer1"
+                "consumer"
             ]
         }
     ],
@@ -44,14 +38,6 @@
                     },
                     {
                         "node": "consumer",
-                        "frame": 1,
-                        "wcet": 10000000,
-                        "deps": [
-                            "producer"
-                        ]
-                    },
-                    {
-                        "node": "consumer1",
                         "frame": 1,
                         "wcet": 10000000,
                         "deps": [
