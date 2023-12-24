@@ -324,13 +324,6 @@ public:
   Scheduler(boost::asio::io_context &ctx, AppConfig cfg)
       : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), cfg_(std::move(cfg)),
         policy_(ctx_, cfg_) {
-    policy_.OnRun(
-        [this](const std::string &node) { node2endpoint_.at(node)->SendOk(); });
-    policy_.OnStop([this](const std::string &node) {
-      auto endpoint = node2endpoint_.at(node);
-      endpoint->Close();
-      endpoint->OnDisconnect([this, node]() { node2endpoint_.erase(node); });
-    });
     DoAccept();
   }
   void DoAccept(int c = 0) {
@@ -351,14 +344,26 @@ public:
     });
   }
 
+  void HandleDisconnect(Endpoint *endpoint) { endpoint->OnDisconnect(); }
   void HandleConnect(std::string node, Endpoint *endpoint) {
     GSCHED_CHECK(!node2endpoint_.count(node));
     endpoint->OnConnect();
-    endpoint->OnAskRun([this, node]() { policy_.AskRun(node); });
 
     node2endpoint_.emplace(node, endpoint->shared_from_this());
     if (node2endpoint_.size() == cfg_.nodes.size()) {
+      policy_.OnRun([this](const std::string &node) {
+        node2endpoint_.at(node)->SendOk();
+      });
+      policy_.OnStop([this](const std::string &node) {
+        auto endpoint = node2endpoint_.at(node);
+        node2endpoint_.erase(node);
+        endpoint->Close();
+        endpoint->OnDisconnect(
+            [this, endpoint = endpoint.get()] { HandleDisconnect(endpoint); });
+      });
       for (auto &item : node2endpoint_) {
+        item.second->OnAskRun(
+            [this, node = item.first]() { policy_.AskRun(node); });
         item.second->SendOk();
       }
     }
