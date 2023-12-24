@@ -3,6 +3,7 @@
 #include <functional>
 
 #include "gsched/gsched.h"
+#include "gsched/utils.h"
 
 #include "boost/asio/io_service.hpp"
 #include "boost/format.hpp"
@@ -75,9 +76,20 @@ int main(int argc, char *argv[]) {
   std::transform(
       cfg.nodes.begin(), cfg.nodes.end(), std::back_inserter(childen),
       [&](const auto &node) {
-        return Launch(ctx, exit_handler, "gsched_loader", "--node",
-                      gsched::NodeConfig::Dump(node), "--conns",
-                      gsched::BaseConfig<decltype(cfg.conns)>::Dump(cfg.conns));
+        auto iter = cfg.schedule.resources.find(node.node);
+        if (iter != cfg.schedule.resources.end() &&
+            !iter->second.cpus.empty()) {
+          return Launch(
+              ctx, exit_handler, "taskset", "--cpu-list",
+              gsched::StrJoin(",", iter->second.cpus), "gsched_loader",
+              "--node", gsched::NodeConfig::Dump(node), "--conns",
+              gsched::BaseConfig<decltype(cfg.conns)>::Dump(cfg.conns));
+        } else {
+          return Launch(
+              ctx, exit_handler, "gsched_loader", "--node",
+              gsched::NodeConfig::Dump(node), "--conns",
+              gsched::BaseConfig<decltype(cfg.conns)>::Dump(cfg.conns));
+        }
       });
 
   ctx.run();

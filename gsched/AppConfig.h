@@ -45,6 +45,10 @@ struct ConnConfig : public BaseConfig<ConnConfig> {
 };
 
 struct SchedulerConfig {
+  struct ResourceEntry {
+    std::vector<std::string> cpus;
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE(ResourceEntry, cpus)
+  };
   struct PipelineEntry {
     struct EpochEntry {
       std::string node;
@@ -62,9 +66,10 @@ struct SchedulerConfig {
     NLOHMANN_DEFINE_TYPE_INTRUSIVE(PipelineEntry, name, period, epochs)
   };
 
+  std::unordered_map<std::string, ResourceEntry> resources;
   std::vector<PipelineEntry> pipelines;
 
-  NLOHMANN_DEFINE_TYPE_INTRUSIVE(SchedulerConfig, pipelines)
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE(SchedulerConfig, resources, pipelines)
 };
 
 struct AppConfig : public BaseConfig<AppConfig> {

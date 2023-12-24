@@ -32,6 +32,23 @@
         }
     ],
     "schedule": {
+        "resources": {
+            "producer": {
+                "cpus": [
+                    "0"
+                ]
+            },
+            "consumer": {
+                "cpus": [
+                    "1"
+                ]
+            },
+            "consumer1": {
+                "cpus": [
+                    "2"
+                ]
+            }
+        },
         "pipelines": {
             "main": {
                 "period": 1000000000,
@@ -63,4 +80,3 @@
         }
     }
 }
-
