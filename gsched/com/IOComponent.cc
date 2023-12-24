@@ -78,7 +78,7 @@ public:
       Sync(std::move(cb));
       return;
     }
-    GSCHED_CHECK(c <= 10) << "connect timeout";
+    GSCHED_CHECK(c <= 10000) << "connect timeout";
     auto endpoint = Endpoint::Create(Protocol::socket(ctx_));
     endpoint->Socket().async_connect(
         std::string(GSCHED_PREFIX) + "/" + inodes_[idx] + ".sock",
