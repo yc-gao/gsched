@@ -38,7 +38,7 @@
                 "epochs": [
                     {
                         "node": "producer",
-                        "frame": 1,
+                        "frame": 3,
                         "wcet": 10000000,
                         "deps": []
                     },

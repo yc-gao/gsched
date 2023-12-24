@@ -400,10 +400,7 @@ public:
         GSCHED_SERVER_PATH,
         [this, c, endpoint](const boost::system::error_code &ec) {
           if (!ec) {
-            endpoint->SendConnect(node_cfg_.node);
-            endpoint->OnOk([this, endpoint = endpoint.get()]() {
-              HandleConnect(endpoint);
-            });
+            PreConnect(endpoint.get());
             endpoint->StartRecv();
           } else {
             timer_.expires_after(std::chrono::milliseconds(100));
@@ -415,23 +412,28 @@ public:
           }
         });
   }
-
-  void HandleConnect(Endpoint *endpoint) {
-    endpoint->OnOk();
+  void PreConnect(Endpoint *endpoint) {
     if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
       iocomp->Init(ctx_, node_cfg_, conns_cfg_, [this, iocomp, endpoint]() {
-        endpoint->OnDisconnect([endpoint, iocomp]() {
-          endpoint->Close();
-          iocomp->Stop();
-        });
-        endpoint->OnOk([this, endpoint]() { HandleRun(endpoint); });
-        endpoint->SendAskRun();
+        endpoint->SendConnect(node_cfg_.node);
+        endpoint->OnOk([this, endpoint]() { HandleConnect(endpoint); });
       });
     } else {
-      endpoint->OnDisconnect([endpoint]() { endpoint->Close(); });
-      endpoint->OnOk([this, endpoint]() { HandleRun(endpoint); });
-      endpoint->SendAskRun();
+      endpoint->SendConnect(node_cfg_.node);
+      endpoint->OnOk([this, endpoint]() { HandleConnect(endpoint); });
     }
+  }
+  void HandleConnect(Endpoint *endpoint) {
+    endpoint->OnOk();
+    endpoint->OnDisconnect([this, endpoint]() {
+      if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {
+        iocomp->Stop();
+      }
+
+      endpoint->Close();
+    });
+    endpoint->OnOk([this, endpoint]() { HandleRun(endpoint); });
+    endpoint->SendAskRun();
   }
   void HandleRun(Endpoint *endpoint) {
     if (IOComponent *iocomp = dynamic_cast<IOComponent *>(comp_.get())) {

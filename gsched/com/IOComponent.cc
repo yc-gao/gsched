@@ -75,7 +75,7 @@ public:
   }
   void DoConnect(std::function<void()> cb, int idx = 0, int c = 0) {
     if (idx >= inodes_.size()) {
-      cb();
+      Sync(std::move(cb));
       return;
     }
     GSCHED_CHECK(c <= 10) << "connect timeout";
