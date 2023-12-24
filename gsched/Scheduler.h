@@ -356,9 +356,7 @@ public:
         auto endpoint = node2endpoint_.at(node);
         node2endpoint_.erase(node);
         endpoint->Close();
-        endpoint->OnDisconnect([this, endpoint = endpoint.get()] {
-          [](Endpoint *endpoint) { endpoint->OnDisconnect(); }(endpoint);
-        });
+        endpoint->OnDisconnect([] {});
       });
       for (auto &item : node2endpoint_) {
         item.second->OnAskRun(

@@ -182,13 +182,11 @@ public:
   }
 
   template <typename F> void Sync(F &&cb) {
+    OnSync();
     OnSync([this, cb = std::forward<F>(cb)](bool reply) mutable {
-      GSCHED_CHECK(reply) << "recv unexcept unreply sync";
-      [](ComponentEndpoint *endpoint, F &&cb) {
-        endpoint->closed_ = false;
-        cb();
-        endpoint->OnSync();
-      }(this, std::move(cb));
+      GSCHED_CHECK(reply) << "recv unexcepted unreply sync";
+      closed_ = false;
+      cb();
     });
     SendSync();
     closed_ = true;
