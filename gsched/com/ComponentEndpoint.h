@@ -46,23 +46,21 @@ public:
 
   void StartRecv() {
     DoRecv(&rheader_, sizeof(rheader_), [this]() {
-      Header &header = rheader_;
-
-      switch (header.type) {
+      switch (rheader_.type) {
       case Header::CONNECT:
-        connect_cb_(std::string(header.channel));
+        connect_cb_(std::string(rheader_.channel));
         StartRecv();
         break;
       case Header::DISCONNECT:
         disconnect_cb_();
         break;
       case Header::DATA: {
-        if (!header.size) {
-          commit_cb_(std::string(header.channel), Slice());
+        if (!rheader_.size) {
+          commit_cb_(std::string(rheader_.channel), Slice());
           StartRecv();
         } else {
-          std::string channel(header.channel);
-          Slice slice = prepare_cb_(channel, header.size);
+          std::string channel(rheader_.channel);
+          Slice slice = prepare_cb_(channel, rheader_.size);
           DoRecv(slice.data(), slice.size(),
                  [this, channel = std::move(channel), slice]() {
                    commit_cb_(channel, slice);
@@ -71,11 +69,15 @@ public:
         }
       } break;
       case Header::SYNC: {
-        sync_cb_(header.reply);
+        if (rheader_.reply) {
+          sync_cb_(rheader_.reply);
+        } else {
+          SendSync(true);
+        }
         StartRecv();
       } break;
       default:
-        GSCHED_CHECK(false) << "unknown type: " << header.type;
+        GSCHED_CHECK(false) << "unknown type: " << rheader_.type;
         break;
       }
     });
@@ -146,29 +148,33 @@ public:
   }
 
   void SendDisconnect() {
-    Header header{Header::DISCONNECT};
+    Header header;
+    header.type = Header::DISCONNECT;
     SendRaw(&header, sizeof(header));
   }
   void SendConnect(const std::string &channel) {
     GSCHED_CHECK(channel.size() <= sizeof(Header::channel) - 1)
         << "channel size overflow";
-    Header header{Header::CONNECT};
+    Header header;
+    header.type = Header::CONNECT;
     std::memcpy(header.channel, channel.data(), channel.size());
     header.channel[channel.size()] = '\0';
     SendRaw(&header, sizeof(header));
   }
   void SendData(const std::string &channel, Slice slice) {
-    slices_.emplace_back(slice);
-
-    Header header{Header::DATA};
+    Header header;
+    header.type = Header::DATA;
     std::memcpy(header.channel, channel.data(), channel.size());
     header.channel[channel.size()] = '\0';
     header.size = slice.size();
 
+    slices_.emplace_back(std::move(slice));
+
     SendRaw(&header, sizeof(header));
   }
   void SendSync(bool reply = false) {
-    Header header{Header::SYNC};
+    Header header;
+    header.type = Header::SYNC;
     header.reply = reply;
     SendRaw(&header, sizeof(header));
   }

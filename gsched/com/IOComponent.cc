@@ -70,10 +70,6 @@ public:
           [this, endpoint = endpoint.get()](const std::string &channel) {
             channel2endpoints_[channel].insert(endpoint->shared_from_this());
           });
-      endpoint->OnSync([this, endpoint = endpoint.get()](bool reply) {
-        GSCHED_CHECK(!reply) << "recv unexcept reply sync";
-        endpoint->SendSync(true);
-      });
       endpoint->StartRecv();
       DoAccept();
     });
@@ -147,7 +143,7 @@ public:
     auto &buffer = channel2buffer_[channel];
     buffer.Commit(std::move(slice));
     auto tmp = buffer.Data(true);
-    for (auto &endpoint : channel2endpoints_[channel]) {
+    for (auto &endpoint : channel2endpoints_.at(channel)) {
       endpoint->SendData(channel, tmp);
     }
   }
