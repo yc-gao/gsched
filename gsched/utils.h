@@ -1,12 +1,28 @@
 #pragma once
 
+#include <iomanip>
 #include <sys/syscall.h>
 #include <unistd.h>
 
+#include <ostream>
 #include <sstream>
 #include <string>
 
 namespace gsched {
+
+inline void DumpMem(std::ostream &os, const void *data, std::size_t size) {
+  std::size_t idx = 0;
+  while (idx < size) {
+    os << std::hex << std::setw(16) << std::setfill('0')
+       << reinterpret_cast<const void *>(reinterpret_cast<const char *>(data) +
+                                         idx);
+    for (int i = 0; i < 16 && idx < size; i++, idx++) {
+      os << " " << std::hex << std::setw(2) << std::setfill('0')
+         << (int)reinterpret_cast<const char *>(data)[idx];
+    }
+    os << '\n';
+  }
+}
 
 template <typename T> std::string StrJoin(const std::string &deli, T &&strs) {
   std::stringstream ss;
