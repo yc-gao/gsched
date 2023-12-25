@@ -27,8 +27,10 @@ class SchedulerEndpoint
   struct Packet {
     enum Type { NONE, CONNECT, DISCONNECT, OK, ASKRUN, BARRIER };
     Type type;
-    char node[128];
-    bool reply;
+    union {
+      char node[128];
+      bool reply;
+    };
   };
 
   std::deque<std::unique_ptr<Packet>> ppools_;

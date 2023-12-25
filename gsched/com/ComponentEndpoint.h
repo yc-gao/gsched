@@ -20,9 +20,13 @@ class ComponentEndpoint : public IOBase<Protocol, ComponentEndpoint<Protocol>> {
   struct Header {
     enum Type { NONE, DISCONNECT, CONNECT, DATA, SYNC, COUNT };
     Type type;
-    char channel[64];
-    std::uint64_t size;
-    bool reply;
+    union {
+      struct {
+        char channel[64];
+        std::uint64_t size;
+      };
+      bool reply;
+    };
   };
 
   std::deque<std::unique_ptr<Header>> hpools_;
