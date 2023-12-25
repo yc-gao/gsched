@@ -1,6 +1,6 @@
 #pragma once
 
-#include <sched.h>
+#include <linux/getcpu.h>
 
 #include <sstream>
 #include <string>
@@ -24,7 +24,7 @@ template <typename T> std::string StrJoin(const std::string &deli, T &&strs) {
 
 inline int CoreId() {
   unsigned int n;
-  if (!getcpu(&n, NULL)) {
+  if (!getcpu(&n, NULL, NULL)) {
     return n;
   }
   return -1;
