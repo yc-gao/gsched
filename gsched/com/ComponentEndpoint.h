@@ -85,35 +85,33 @@ public:
   }
   void StartSend() {
     GSCHED_CHECK(wbuf_.size() >= sizeof(Header)) << "broken send buffer";
-    auto buf = wbuf_.data();
-    DoSend(buf.data(), sizeof(Header),
-           [this, header = *reinterpret_cast<const Header *>(buf.data())]() {
-             GSCHED_CHECK(header.type < Header::COUNT)
-                 << "unknown send header type: " << header.type;
-             if (header.type == Header::DATA) {
-               Slice slice = slices_.front();
-               if (slice.size()) {
-                 DoSend(slice.data(), slice.size(), [this]() {
-                   wbuf_.consume(sizeof(Header));
-                   slices_.pop_front();
-                   if (wbuf_.size()) {
-                     StartSend();
-                   }
-                 });
-               } else {
-                 wbuf_.consume(sizeof(Header));
-                 slices_.pop_front();
-                 if (wbuf_.size()) {
-                   StartSend();
-                 }
-               }
-             } else {
-               wbuf_.consume(sizeof(Header));
-               if (wbuf_.size()) {
-                 StartSend();
-               }
-             }
-           });
+    const Header *header =
+        reinterpret_cast<const Header *>(wbuf_.data().data());
+    DoSend(header, sizeof(Header), [this, header]() {
+      if (header->type == Header::DATA) {
+        Slice slice = slices_.front();
+        if (slice.size()) {
+          DoSend(slice.data(), slice.size(), [this]() {
+            wbuf_.consume(sizeof(Header));
+            slices_.pop_front();
+            if (wbuf_.size()) {
+              StartSend();
+            }
+          });
+        } else {
+          wbuf_.consume(sizeof(Header));
+          slices_.pop_front();
+          if (wbuf_.size()) {
+            StartSend();
+          }
+        }
+      } else {
+        wbuf_.consume(sizeof(Header));
+        if (wbuf_.size()) {
+          StartSend();
+        }
+      }
+    });
   }
 
   void OnDisconnect(std::function<void()> cb = std::function<void()>()) {
