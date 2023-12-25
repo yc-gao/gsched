@@ -1,6 +1,7 @@
 #pragma once
 
-#include <linux/getcpu.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 
 #include <sstream>
 #include <string>
@@ -20,6 +21,12 @@ template <typename T> std::string StrJoin(const std::string &deli, T &&strs) {
     ss << *beg;
   }
   return ss.str();
+}
+
+inline int getcpu(unsigned *cpu, unsigned *node, struct getcpu_cache *tcache) {
+  int ret;
+  ret = syscall(__NR_getcpu, cpu, node, tcache);
+  return ret;
 }
 
 inline int CoreId() {
