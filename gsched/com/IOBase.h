@@ -24,18 +24,18 @@ public:
     asio::async_read(
         sock_, asio::buffer(data, size), asio::transfer_exactly(size),
         [cb = std::forward<F>(cb), self = this->shared_from_this()](
-            const asio::error_code &ec, std::size_t bytes_transferred) {
+            const asio::error_code &ec, std::size_t bytes_transferred) mutable {
           GSCHED_CHECK(!ec) << "asio read error: " << ec.message();
-          cb();
+          std::forward<F>(cb)();
         });
   }
   template <typename T, typename F> void DoSend(T &&buf, F &&cb) {
     asio::async_write(
         sock_, std::forward<T>(buf),
         [cb = std::forward<F>(cb), self = this->shared_from_this()](
-            const asio::error_code &ec, std::size_t bytes_transferred) {
+            const asio::error_code &ec, std::size_t bytes_transferred) mutable {
           GSCHED_CHECK(!ec) << "asio write error: " << ec.message();
-          cb();
+          std::forward<F>(cb)();
         });
   }
   template <typename F>
@@ -43,9 +43,9 @@ public:
     asio::async_write(
         sock_, asio::buffer(data, size), asio::transfer_exactly(size),
         [cb = std::forward<F>(cb), self = this->shared_from_this()](
-            const asio::error_code &ec, std::size_t bytes_transferred) {
+            const asio::error_code &ec, std::size_t bytes_transferred) mutable {
           GSCHED_CHECK(!ec) << "asio write error: " << ec.message();
-          cb();
+          std::forward<F>(cb)();
         });
   }
 
