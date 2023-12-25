@@ -87,7 +87,8 @@ int main(int argc, char *argv[]) {
                 gsched::BaseConfig<decltype(cfg.conns)>::Dump(cfg.conns));
           } else {
             return Launch(
-                ctx, exit_handler, "chrt", iter->second.policy,
+                ctx, exit_handler, "chrt",
+                std::string("--") + iter->second.policy,
                 std::to_string(iter->second.priority), "taskset", "--cpu-list",
                 gsched::StrJoin(",", iter->second.cpus), "gsched_loader",
                 "--node", gsched::NodeConfig::Dump(node), "--conns",
