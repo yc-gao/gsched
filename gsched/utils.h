@@ -18,7 +18,7 @@ inline void DumpMem(std::ostream &os, const void *data, std::size_t size) {
                                          idx);
     for (int i = 0; i < 16 && idx < size; i++, idx++) {
       os << " " << std::hex << std::setw(2) << std::setfill('0')
-         << (int)reinterpret_cast<const char *>(data)[idx];
+         << (0xff & (int)reinterpret_cast<const char *>(data)[idx]);
     }
     os << '\n';
   }
