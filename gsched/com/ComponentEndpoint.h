@@ -4,8 +4,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
-
-#include "asio/streambuf.hpp"
+#include <memory>
 
 #include "ChannelBuffer.h"
 #include "IOBase.h"
@@ -26,8 +25,10 @@ class ComponentEndpoint : public IOBase<Protocol, ComponentEndpoint<Protocol>> {
     bool reply;
   };
 
+  std::deque<std::unique_ptr<Header>> hpools_;
+
   Header rheader_;
-  asio::streambuf wbuf_;
+  std::deque<std::unique_ptr<Header>> wheader_;
   std::deque<Slice> slices_;
 
   std::function<void(const std::string &)> connect_cb_;
@@ -84,30 +85,32 @@ public:
     });
   }
   void StartSend() {
-    GSCHED_CHECK(wbuf_.size() >= sizeof(Header)) << "broken send buffer";
-    const Header *header =
-        reinterpret_cast<const Header *>(wbuf_.data().data());
+    GSCHED_CHECK(wheader_.size()) << "broken send buffer";
+    const Header *header = wheader_.front().get();
     DoSend(header, sizeof(Header), [this, header]() {
       if (header->type == Header::DATA) {
         Slice slice = slices_.front();
         if (slice.size()) {
           DoSend(slice.data(), slice.size(), [this]() {
-            wbuf_.consume(sizeof(Header));
+            hpools_.emplace_back(std::move(wheader_.front()));
+            wheader_.pop_front();
             slices_.pop_front();
-            if (wbuf_.size()) {
+            if (wheader_.size()) {
               StartSend();
             }
           });
         } else {
-          wbuf_.consume(sizeof(Header));
+          hpools_.emplace_back(std::move(wheader_.front()));
+          wheader_.pop_front();
           slices_.pop_front();
-          if (wbuf_.size()) {
+          if (wheader_.size()) {
             StartSend();
           }
         }
       } else {
-        wbuf_.consume(sizeof(Header));
-        if (wbuf_.size()) {
+        hpools_.emplace_back(std::move(wheader_.front()));
+        wheader_.pop_front();
+        if (wheader_.size()) {
           StartSend();
         }
       }
@@ -138,12 +141,21 @@ public:
     sync_cb_ = std::move(cb);
   }
 
+  std::unique_ptr<Header> GetHeader() {
+    if (hpools_.size()) {
+      auto tmp = std::move(hpools_.front());
+      hpools_.pop_front();
+      return tmp;
+    }
+    return std::make_unique<Header>();
+  }
+
   void SendRaw(const void *data, std::size_t size) {
     GSCHED_CHECK(!closed_) << "send data on closed channel";
-    auto buf = wbuf_.prepare(size);
-    std::memcpy(buf.data(), data, size);
-    wbuf_.commit(size);
-    if (wbuf_.size() == size) {
+    auto header = GetHeader();
+    std::memcpy(header.get(), data, size);
+    wheader_.emplace_back(std::move(header));
+    if (wheader_.size() == 1) {
       StartSend();
     }
   }
