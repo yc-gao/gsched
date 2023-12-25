@@ -19,7 +19,7 @@ class ComponentEndpoint : public IOBase<Protocol, ComponentEndpoint<Protocol>> {
   using self_type = ComponentEndpoint<Protocol>;
 
   struct Header {
-    enum Type { NONE, DISCONNECT, CONNECT, DATA, SYNC };
+    enum Type { NONE, DISCONNECT, CONNECT, DATA, SYNC, COUNT };
     Type type;
     char channel[64];
     std::uint64_t size;
@@ -77,7 +77,8 @@ public:
         StartRecv();
       } break;
       default:
-        GSCHED_CHECK(false) << "unknown type: " << rheader_.type;
+        DumpMem(GSCHED_FATAL << "unknown type: " << rheader_.type << "\n",
+                &rheader_, sizeof(rheader_));
         break;
       }
     });
@@ -87,6 +88,8 @@ public:
     auto buf = wbuf_.data();
     DoSend(buf.data(), sizeof(Header),
            [this, header = *reinterpret_cast<const Header *>(buf.data())]() {
+             GSCHED_CHECK(header.type < Header::COUNT)
+                 << "unknown send header type: " << header.type;
              if (header.type == Header::DATA) {
                Slice slice = slices_.front();
                if (slice.size()) {
