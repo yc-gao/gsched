@@ -5,7 +5,7 @@
 - gflags
 - glog
 - asio
-- boost(for signal2)
+- boost
 
 ## launch
 
@@ -22,6 +22,7 @@ cmake \
 
 rm -rf /tmp/gsched \
     && mkdir -p /tmp/gsched \
-    && gsched_launcher --cfg examples/com/com.json
+    && gsched_launcher --cfg examples/producer-consumer/app.json
 ```
+
 

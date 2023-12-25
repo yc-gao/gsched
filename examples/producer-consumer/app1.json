@@ -1,0 +1,84 @@
+{
+    "name": "producer-consumer",
+    "nodes": {
+        "producer": {
+            "library": "libproducer.so",
+            "component": "producer",
+            "parameters": {}
+        },
+        "consumer": {
+            "library": "libconsumer.so",
+            "component": "consumer",
+            "parameters": {
+                "role": "consumer"
+            }
+        },
+        "consumer1": {
+            "library": "libconsumer.so",
+            "component": "consumer",
+            "parameters": {
+                "role": "consumer1"
+            }
+        }
+    },
+    "conns": [
+        {
+            "channel": "/num",
+            "src": "producer",
+            "dst": [
+                "consumer",
+                "consumer1"
+            ]
+        }
+    ],
+    "schedule": {
+        "resources": {
+            "producer": {
+                "cpus": [
+                    "0"
+                ],
+                "policy": "fifo",
+                "priority": 99
+            },
+            "consumer": {
+                "cpus": [
+                    "1"
+                ]
+            },
+            "consumer1": {
+                "cpus": [
+                    "2"
+                ]
+            }
+        },
+        "pipelines": {
+            "main": {
+                "period": 1000000000,
+                "epochs": [
+                    {
+                        "node": "producer",
+                        "frame": 3,
+                        "wcet": 10000000,
+                        "deps": []
+                    },
+                    {
+                        "node": "consumer",
+                        "frame": 1,
+                        "wcet": 10000000,
+                        "deps": [
+                            "producer"
+                        ]
+                    },
+                    {
+                        "node": "consumer1",
+                        "frame": 1,
+                        "wcet": 10000000,
+                        "deps": [
+                            "producer"
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}
