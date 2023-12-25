@@ -140,11 +140,18 @@ public:
     return channel2buffer_[channel].Prepare(size);
   }
   void Commit(const std::string &channel, com::Slice slice) {
-    auto &buffer = channel2buffer_[channel];
-    buffer.Commit(std::move(slice));
-    auto tmp = buffer.Data(true);
-    for (auto &endpoint : channel2endpoints_.at(channel)) {
-      endpoint->SendData(channel, tmp);
+    auto iter = channel2endpoints_.find(channel);
+    if (iter != channel2endpoints_.end()) {
+      auto &buffer = channel2buffer_[channel];
+      buffer.Commit(std::move(slice));
+      auto tmp = buffer.Data(true);
+      for (auto &endpoint : iter->second) {
+        endpoint->SendData(channel, tmp);
+      }
+
+    } else {
+      GSCHED_WARNING << node_cfg_.node << " commit " << channel
+                     << " failed, no node sub";
     }
   }
   com::Slice Fetch(const std::string &channel, bool consume) {
