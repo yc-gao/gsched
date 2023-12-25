@@ -351,7 +351,7 @@ public:
       : ctx_(ctx), acceptor_(ctx_, GSCHED_SERVER_PATH), cfg_(std::move(cfg)),
         policy_(ctx_, cfg_) {
     policy_.OnRun([this](const std::string &node) {
-      GSCHED_DINFO << node << " dispatch run";
+      GSCHED_DINFO << "[master] launch " << node;
       node2endpoint_.at(node)->SendOk();
     });
     policy_.OnStop([this](const std::string &node) {
@@ -387,7 +387,7 @@ public:
     endpoint->OnBarrier(
         [this, endpoint](bool reply) { HandleBarrier(endpoint, reply); });
     endpoint->OnAskRun([this, node]() {
-      GSCHED_DINFO << node << " ask run";
+      GSCHED_DINFO << "[master] recv askrun from " << node;
       policy_.AskRun(node);
     });
   }
