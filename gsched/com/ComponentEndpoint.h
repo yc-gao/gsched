@@ -87,7 +87,7 @@ public:
   void StartSend() {
     GSCHED_CHECK(wheader_.size()) << "broken send buffer";
     const Header *header = wheader_.front().get();
-    DoSend(header, sizeof(Header), [this, header]() {
+    DoSend(header, sizeof(*header), [this, header]() {
       if (header->type == Header::DATA) {
         Slice slice = slices_.front();
         if (slice.size()) {

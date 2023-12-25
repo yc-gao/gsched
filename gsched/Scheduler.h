@@ -8,7 +8,6 @@
 #include "asio/io_context.hpp"
 #include "asio/local/stream_protocol.hpp"
 #include "asio/steady_timer.hpp"
-#include "asio/streambuf.hpp"
 
 #include "AppConfig.h"
 #include "com/IOBase.h"
@@ -32,8 +31,10 @@ class SchedulerEndpoint
     bool reply;
   };
 
-  asio::streambuf rbuf_;
-  asio::streambuf wbuf_;
+  std::deque<std::unique_ptr<Packet>> ppools_;
+
+  Packet rpacket_;
+  std::deque<std::unique_ptr<Packet>> wpacket_;
 
   std::function<void(const std::string &)> connect_cb_;
   std::function<void()> disconnect_cb_;
@@ -51,13 +52,10 @@ public:
   using base_type::Socket;
 
   void StartRecv() {
-    if (rbuf_.size() >= sizeof(Packet)) {
-      Packet packet = *reinterpret_cast<const Packet *>(rbuf_.data().data());
-      rbuf_.consume(sizeof(Packet));
-
-      switch (packet.type) {
+    DoRecv(&rpacket_, sizeof(rpacket_), [this]() {
+      switch (rpacket_.type) {
       case Packet::CONNECT:
-        connect_cb_(std::string(packet.node));
+        connect_cb_(std::string(rpacket_.node));
         StartRecv();
         break;
       case Packet::DISCONNECT:
@@ -72,28 +70,22 @@ public:
         StartRecv();
         break;
       case Packet::BARRIER:
-        barrier_cb(packet.reply);
+        barrier_cb(rpacket_.reply);
         StartRecv();
         break;
       default:
-        GSCHED_CHECK(false) << "unknown type: " << packet.type;
+        GSCHED_CHECK(false) << "unknown type: " << rpacket_.type;
         break;
       }
-    } else {
-      asio::async_read(
-          Socket(), rbuf_,
-          asio::transfer_at_least(sizeof(Packet) - rbuf_.size()),
-          [this, self = this->shared_from_this()](
-              const asio::error_code &ec, std::size_t bytes_transferred) {
-            GSCHED_CHECK(!ec) << "asio read error: " << ec.message();
-            StartRecv();
-          });
-    }
+    });
   }
   void StartSend() {
-    GSCHED_CHECK(wbuf_.size()) << "broken send buffer";
-    DoSend(wbuf_, [this]() {
-      if (wbuf_.size()) {
+    GSCHED_CHECK(wpacket_.size()) << "broken send buffer";
+    const Packet *packet = wpacket_.front().get();
+    DoSend(packet, sizeof(*packet), [this]() {
+      ppools_.emplace_back(std::move(wpacket_.front()));
+      wpacket_.pop_front();
+      if (wpacket_.size()) {
         StartSend();
       }
     });
@@ -121,12 +113,20 @@ public:
     barrier_cb = std::move(cb);
   }
 
+  std::unique_ptr<Packet> GetPacket() {
+    if (ppools_.size()) {
+      auto tmp = std::move(ppools_.front());
+      ppools_.pop_front();
+      return tmp;
+    }
+    return std::make_unique<Packet>();
+  }
   void SendRaw(const void *data, std::size_t size) {
     GSCHED_CHECK(!closed_) << "send data on closed endpoint";
-    auto buf = wbuf_.prepare(size);
-    std::memcpy(buf.data(), data, size);
-    wbuf_.commit(size);
-    if (wbuf_.size() == size) {
+    auto packet = GetPacket();
+    std::memcpy(packet.get(), data, size);
+    wpacket_.emplace_back(std::move(packet));
+    if (wpacket_.size() == 1) {
       StartSend();
     }
   }
