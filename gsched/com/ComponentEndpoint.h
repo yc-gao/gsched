@@ -21,16 +21,12 @@ class ComponentEndpoint : public IOBase<Protocol, ComponentEndpoint<Protocol>> {
   struct Header {
     enum Type { NONE, DISCONNECT, CONNECT, DATA, SYNC };
     Type type;
-    union {
-      struct {
-        char channel[64];
-        std::uint64_t size;
-      };
-      bool reply;
-    };
+    char channel[64];
+    std::uint64_t size;
+    bool reply;
   };
 
-  asio::streambuf rbuf_;
+  Header rheader_;
   asio::streambuf wbuf_;
   std::deque<Slice> slices_;
 
@@ -49,12 +45,8 @@ public:
   using base_type::DoSend;
 
   void StartRecv() {
-    GSCHED_CHECK(!rbuf_.size()) << "broken recv buffer";
-    auto buf = rbuf_.prepare(sizeof(Header));
-    DoRecv(buf.data(), buf.size(), [this]() {
-      rbuf_.commit(sizeof(Header));
-      Header header = *reinterpret_cast<const Header *>(rbuf_.data().data());
-      rbuf_.consume(sizeof(Header));
+    DoRecv(&rheader_, sizeof(rheader_), [this]() {
+      Header &header = rheader_;
 
       switch (header.type) {
       case Header::CONNECT:
@@ -186,7 +178,7 @@ public:
     OnSync([this, cb = std::forward<F>(cb)](bool reply) mutable {
       GSCHED_CHECK(reply) << "recv unexcepted unreply sync";
       closed_ = false;
-      cb();
+      std::forward<F>(cb)();
     });
     SendSync();
     closed_ = true;
