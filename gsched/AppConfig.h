@@ -65,9 +65,10 @@ struct SchedulerConfig {
 
     std::string name;
     std::size_t period;
+    std::vector<EpochEntry> startup;
     std::vector<EpochEntry> epochs;
 
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE(PipelineEntry, name, period, epochs)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE(PipelineEntry, name, period, startup, epochs)
   };
 
   std::unordered_map<std::string, ResourceEntry> resources;

@@ -203,7 +203,7 @@ class SchedulerPolicy {
     std::set<EpochDesc *> wset_;
     std::unordered_map<std::string, EpochDesc *> rmap_;
 
-    std::uint64_t tm_st{0};
+    std::uint64_t pipeline_tm{0};
 
     std::function<void(const std::string &)> run_cb_;
     std::function<void(const std::string &)> stop_cb_;
@@ -307,12 +307,12 @@ class SchedulerPolicy {
           auto cur = std::chrono::duration_cast<std::chrono::nanoseconds>(
                          std::chrono::steady_clock::now().time_since_epoch())
                          .count();
-          if ((cur - tm_st) < period_) {
+          if ((cur - pipeline_tm) < period_) {
             timer_.expires_after(
-                std::chrono::nanoseconds(period_ - cur + tm_st));
+                std::chrono::nanoseconds(period_ - cur + pipeline_tm));
             timer_.async_wait([this](const asio::error_code &ec) {
               GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
-              tm_st = std::chrono::duration_cast<std::chrono::nanoseconds>(
+              pipeline_tm = std::chrono::duration_cast<std::chrono::nanoseconds>(
                           std::chrono::steady_clock::now().time_since_epoch())
                           .count();
               Reset();
@@ -322,7 +322,7 @@ class SchedulerPolicy {
             });
           } else {
             GSCHED_WARNING << "pipeline timeout, period " << period_
-                           << ", spend " << cur - tm_st << '\n';
+                           << ", spend " << cur - pipeline_tm << '\n';
             for (auto &item : node_timing_) {
               GSCHED_WARNING << item.first << ":";
               for (auto tm : item.second) {
@@ -332,7 +332,7 @@ class SchedulerPolicy {
             }
             GSCHED_WARNING << '\n';
 
-            tm_st = cur;
+            pipeline_tm = cur;
             Reset();
             for (auto &desc : descs_) {
               AskRun(&desc);
