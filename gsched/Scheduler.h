@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -197,12 +198,12 @@ class SchedulerPolicy {
     std::vector<EpochDesc> descs_;
     std::unordered_map<std::string, EpochDesc *> epoch2desc_;
 
+    std::unordered_map<std::string, std::deque<std::uint64_t>> node_timing_;
     std::set<std::string> rnodes_;
     std::set<EpochDesc *> wset_;
     std::unordered_map<std::string, EpochDesc *> rmap_;
 
     std::uint64_t tm_st{0};
-    std::uint64_t tm_ed{0};
 
     std::function<void(const std::string &)> run_cb_;
     std::function<void(const std::string &)> stop_cb_;
@@ -265,6 +266,13 @@ class SchedulerPolicy {
         wset_.erase(desc);
         rmap_.emplace(desc->Node(), desc);
         rnodes_.erase(desc->Node());
+
+        // maintain node_timing_
+        auto cur = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                       std::chrono::steady_clock::now().time_since_epoch())
+                       .count();
+        node_timing_[desc->Node()].push_back(cur);
+        // maintain end
       }
     }
 
@@ -278,6 +286,15 @@ class SchedulerPolicy {
         for (auto &rdep : desc->rdeps) {
           AskRun(rdep);
         }
+        // maintain node_timing_
+        auto cur = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                       std::chrono::steady_clock::now().time_since_epoch())
+                       .count();
+        auto &timing = node_timing_.at(desc->Node());
+        auto dur = cur - timing.back();
+        timing.pop_back();
+        timing.push_back(dur);
+        // maintain end
       } else {
         auto iter = std::find_if(wset_.begin(), wset_.end(), [&](auto &desc) {
           return desc->Node() == node;
@@ -287,21 +304,35 @@ class SchedulerPolicy {
       }
       if (wset_.empty() && rmap_.empty()) {
         if (running_) {
-          tm_ed = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                      std::chrono::steady_clock::now().time_since_epoch())
-                      .count();
-          if ((tm_ed - tm_st) < period_) {
+          auto cur = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                         std::chrono::steady_clock::now().time_since_epoch())
+                         .count();
+          if ((cur - tm_st) < period_) {
             timer_.expires_after(
-                std::chrono::nanoseconds(period_ - tm_ed + tm_st));
+                std::chrono::nanoseconds(period_ - cur + tm_st));
             timer_.async_wait([this](const asio::error_code &ec) {
               GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
+              tm_st = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                          std::chrono::steady_clock::now().time_since_epoch())
+                          .count();
               Reset();
               for (auto &desc : descs_) {
                 AskRun(&desc);
               }
             });
           } else {
-            tm_st = tm_ed;
+            GSCHED_WARNING << "pipeline timeout, period " << period_
+                           << ", spend " << cur - tm_st << '\n';
+            for (auto &item : node_timing_) {
+              GSCHED_WARNING << item.first << ":";
+              for (auto tm : item.second) {
+                GSCHED_WARNING << " " << tm;
+              }
+              GSCHED_WARNING << '\n';
+            }
+            GSCHED_WARNING << '\n';
+
+            tm_st = cur;
             Reset();
             for (auto &desc : descs_) {
               AskRun(&desc);
@@ -329,6 +360,9 @@ class SchedulerPolicy {
       std::transform(descs_.begin(), descs_.end(),
                      std::inserter(wset_, wset_.end()),
                      [](auto &tmp) { return &tmp; });
+      // maintain node_timing_
+      node_timing_.clear();
+      // end maintain
     }
 
     template <typename F> void OnRun(F &&f) { run_cb_ = std::forward<F>(f); }
