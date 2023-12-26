@@ -356,6 +356,7 @@ class SchedulerPolicy {
                   Reset(descs_, true);
                 });
               } else {
+                pipeline_tm = cur;
                 Reset(descs_, true);
               }
             } else {
