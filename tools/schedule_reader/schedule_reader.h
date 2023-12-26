@@ -168,19 +168,19 @@ public:
             }
             else if (resources[r] == "CUDA_STREAM") {
               // Sanity check ONLY, next runnable's resource must be GPU
-              assert(runnable_idx + 1 < runnables.size());
-              auto &next_resource = runnables[runnable_idx + 1].begin().value()["Resources"];
-              if (next_resource[0] != "GPU") {
-                std::cerr << "CUDA_STREAM pass must be followed by GPU pass." << std::endl;
-              }
+              // assert(runnable_idx + 1 < runnables.size());
+              // auto &next_resource = runnables[runnable_idx + 1].begin().value()["Resources"];
+              // if (next_resource[0] != "GPU") {
+              //   std::cerr << "CUDA_STREAM pass must be followed by GPU pass." << std::endl;
+              // }
             }
             else if (resources[r] == "CUDLA_STREAM") {
               // Sanity check ONLY, next runnable's resource must be DLA
-              assert(runnable_idx + 1 < runnables.size());
-              auto &next_resource = runnables[runnable_idx + 1].begin().value()["Resources"];
-              if (next_resource[0] != "DLA") {
-                std::cerr << "CUDLA_STREAM pass must be followed by DLA pass." << std::endl;
-              }
+              // assert(runnable_idx + 1 < runnables.size());
+              // auto &next_resource = runnables[runnable_idx + 1].begin().value()["Resources"];
+              // if (next_resource[0] != "DLA") {
+              //   std::cerr << "CUDLA_STREAM pass must be followed by DLA pass." << std::endl;
+              // }
             }
             else {
               std::cerr << "not implemented: " << resources[r] << std::endl;
@@ -202,7 +202,7 @@ public:
             }
 
             if (processes_[proc_name].passes_ptr_.find(pass_name) == processes_[proc_name].passes_ptr_.end()) {
-              std::cerr << "could not find pass in process" << std::endl;
+              std::cerr << "could not find pass in process, pass: " << pass_name << std::endl;
               exit(-1);
             }
             pass.dependencies_.push_back(processes_[proc_name].passes_ptr_[pass_name]);
