@@ -54,12 +54,13 @@ struct SchedulerConfig {
   };
   struct PipelineEntry {
     struct EpochEntry {
+      std::string epoch;
       std::string node;
       std::size_t frame;
       std::size_t wcet;
       std::vector<std::string> deps;
 
-      NLOHMANN_DEFINE_TYPE_INTRUSIVE(EpochEntry, node, frame, wcet, deps)
+      NLOHMANN_DEFINE_TYPE_INTRUSIVE(EpochEntry, epoch, node, frame, wcet, deps)
     };
 
     std::string name;
