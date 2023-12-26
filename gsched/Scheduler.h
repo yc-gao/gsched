@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -201,6 +202,7 @@ class SchedulerPolicy {
     std::set<std::string> rnodes_;
     std::set<EpochDesc *> wqueue_;
     std::unordered_map<std::string, EpochDesc *> rqueue_;
+    std::unordered_map<std::string, std::deque<std::uint64_t>> node_timing_;
 
     std::function<void(const std::string &)> run_cb_;
     std::function<void(const std::string &)> stop_cb_;
@@ -306,6 +308,9 @@ class SchedulerPolicy {
       } else {
         Reset(descs_);
       }
+      // timing
+      node_timing_.clear();
+      // end timing
     }
 
     void AskRun(EpochDesc *desc) {
@@ -315,6 +320,11 @@ class SchedulerPolicy {
         wqueue_.erase(desc);
         rqueue_.emplace(desc->Node(), desc);
         run_cb_(desc->Node());
+
+        // timing
+        auto &timing = node_timing_[desc->Node()];
+        timing.push_back(CurrentTimeStamp());
+        // end timing
       }
     }
 
@@ -332,27 +342,36 @@ class SchedulerPolicy {
             AskRun(rdep);
           }
         }
+        // timing
+        auto &timing = node_timing_[desc->Node()];
+        auto prev = timing.back();
+        timing.pop_back();
+        timing.push_back(CurrentTimeStamp() - prev);
+        // end timing
         if (rqueue_.empty() && wqueue_.empty()) {
           if (stage_ == 2) {
             Shutdown();
           } else if (stage_ == 1) {
-            auto cur = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                           std::chrono::steady_clock::now().time_since_epoch())
-                           .count();
+            auto cur = CurrentTimeStamp();
             auto dur = cur - pipeline_tm;
             if (dur >= period_) {
               GSCHED_WARNING << "pipeline timeout, duration: " << dur
                              << ", period: " << period_;
+              for (auto &item : node_timing_) {
+                GSCHED_WARNING << item.first << ": ";
+                for (auto tm : item.second) {
+                  GSCHED_WARNING << "  " << tm;
+                }
+                GSCHED_WARNING << '\n';
+              }
+              GSCHED_WARNING << '\n';
             }
             if (running_) {
               if (dur < period_) {
                 timer_.expires_after(std::chrono::nanoseconds(period_ - dur));
                 timer_.async_wait([this](const asio::error_code &ec) {
                   GSCHED_CHECK(!ec) << "timer error: " << ec.message();
-                  pipeline_tm =
-                      std::chrono::duration_cast<std::chrono::nanoseconds>(
-                          std::chrono::steady_clock::now().time_since_epoch())
-                          .count();
+                  pipeline_tm = CurrentTimeStamp();
                   Reset(descs_, true);
                 });
               } else {
@@ -369,10 +388,7 @@ class SchedulerPolicy {
             }
           } else if (stage_ == 0) {
             if (running_) {
-              pipeline_tm =
-                  std::chrono::duration_cast<std::chrono::nanoseconds>(
-                      std::chrono::steady_clock::now().time_since_epoch())
-                      .count();
+              pipeline_tm = CurrentTimeStamp();
               stage_ = 1;
               Reset(descs_, true);
             } else {

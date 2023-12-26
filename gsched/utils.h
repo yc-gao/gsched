@@ -1,14 +1,23 @@
 #pragma once
 
-#include <iomanip>
 #include <sys/syscall.h>
 #include <unistd.h>
+
+#include <chrono>
+#include <cstdint>
+#include <iomanip>
 
 #include <ostream>
 #include <sstream>
 #include <string>
 
 namespace gsched {
+
+inline std::uint64_t CurrentTimeStamp() {
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
 
 inline void DumpMem(std::ostream &os, const void *data, std::size_t size) {
   std::size_t idx = 0;
