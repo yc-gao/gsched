@@ -263,13 +263,33 @@ class SchedulerPolicy {
       for (auto &desc : descs) {
         desc.finished = false;
       }
-      std::transform(descs.begin(), descs.end(),
-                     std::inserter(wqueue_, wqueue_.end()),
-                     [](auto &desc) { return &desc; });
-      if (tryrun) {
-        for (auto &desc : descs) {
-          AskRun(&desc);
+      for (auto &desc : descs) {
+        if (desc.deps.empty()) {
+          wqueue_.insert(&desc);
         }
+      }
+      if (tryrun) {
+        auto tmp = wqueue_;
+        for (auto desc : tmp) {
+          AskRun(desc);
+        }
+      }
+    }
+
+    void Shutdown() {
+      GSCHED_CHECK(!running_);
+      std::set<std::string> nodes;
+      std::transform(pipeline_.startup.begin(), pipeline_.startup.end(),
+                     std::inserter(nodes, nodes.end()),
+                     [](auto &epoch) { return epoch.node; });
+      std::transform(pipeline_.epochs.begin(), pipeline_.epochs.end(),
+                     std::inserter(nodes, nodes.end()),
+                     [](auto &epoch) { return epoch.node; });
+      std::transform(pipeline_.shutdown.begin(), pipeline_.shutdown.end(),
+                     std::inserter(nodes, nodes.end()),
+                     [](auto &epoch) { return epoch.node; });
+      for (auto &node : nodes) {
+        stop_cb_(node);
       }
     }
 
@@ -281,13 +301,16 @@ class SchedulerPolicy {
       InitDesc(startup_descs_, pipeline_.startup);
       InitDesc(descs_, pipeline_.epochs);
       InitDesc(shutdown_descs_, pipeline_.shutdown);
-      Reset(startup_descs_);
+      if (startup_descs_.size()) {
+        Reset(startup_descs_);
+      } else {
+        Reset(descs_);
+      }
     }
 
     void AskRun(EpochDesc *desc) {
       GSCHED_CHECK(!desc->finished);
-      if (std::all_of(desc->deps.begin(), desc->deps.end(),
-                      [](auto desc) { return desc->finished; })) {
+      if (rnodes_.count(desc->Node())) {
         rnodes_.erase(desc->Node());
         wqueue_.erase(desc);
         rqueue_.emplace(desc->Node(), desc);
@@ -303,24 +326,15 @@ class SchedulerPolicy {
         rqueue_.erase(iter);
         desc->finished = true;
         for (auto &rdep : desc->rdeps) {
-          AskRun(rdep);
+          if (std::all_of(rdep->deps.begin(), rdep->deps.end(),
+                          [](auto dep) { return dep->finished; })) {
+            wqueue_.insert(rdep);
+            AskRun(rdep);
+          }
         }
         if (rqueue_.empty() && wqueue_.empty()) {
           if (stage_ == 2) {
-            GSCHED_CHECK(!running_);
-            std::set<std::string> nodes;
-            std::transform(pipeline_.startup.begin(), pipeline_.startup.end(),
-                           std::inserter(nodes, nodes.end()),
-                           [](auto &epoch) { return epoch.node; });
-            std::transform(pipeline_.epochs.begin(), pipeline_.epochs.end(),
-                           std::inserter(nodes, nodes.end()),
-                           [](auto &epoch) { return epoch.node; });
-            std::transform(pipeline_.shutdown.begin(), pipeline_.shutdown.end(),
-                           std::inserter(nodes, nodes.end()),
-                           [](auto &epoch) { return epoch.node; });
-            for (auto &node : nodes) {
-              stop_cb_(node);
-            }
+            Shutdown();
           } else if (stage_ == 1) {
             auto cur = std::chrono::duration_cast<std::chrono::nanoseconds>(
                            std::chrono::steady_clock::now().time_since_epoch())
@@ -346,7 +360,11 @@ class SchedulerPolicy {
               }
             } else {
               stage_ = 2;
-              Reset(shutdown_descs_, true);
+              if (shutdown_descs_.empty()) {
+                Shutdown();
+              } else {
+                Reset(shutdown_descs_, true);
+              }
             }
           } else if (stage_ == 0) {
             if (running_) {
