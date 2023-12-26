@@ -193,8 +193,7 @@ class SchedulerPolicy {
     std::vector<EpochDesc> descs_;
     std::unordered_map<std::string, EpochDesc *> node2desc_;
 
-    std::uint64_t tm_st{0};
-    std::uint64_t tm_ed{0};
+    std::uint64_t pipeline_tm{0};
 
     std::function<void(const std::string &)> run_cb_;
     std::function<void(const std::string &)> stop_cb_;
@@ -259,18 +258,22 @@ class SchedulerPolicy {
               return desc.ready && desc.fidx == desc.epoch->frame;
             })) {
           if (running_) {
-            tm_ed = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                        std::chrono::steady_clock::now().time_since_epoch())
-                        .count();
-            if ((tm_ed - tm_st) < period_) {
+            auto cur = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                           std::chrono::steady_clock::now().time_since_epoch())
+                           .count();
+            if ((cur - pipeline_tm) < period_) {
               timer_.expires_after(
-                  std::chrono::nanoseconds(period_ - tm_ed + tm_st));
+                  std::chrono::nanoseconds(period_ - cur + pipeline_tm));
               timer_.async_wait([this](const asio::error_code &ec) {
                 GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
+                pipeline_tm =
+                    std::chrono::duration_cast<std::chrono::nanoseconds>(
+                        std::chrono::steady_clock::now().time_since_epoch())
+                        .count();
                 Restart();
               });
             } else {
-              tm_st = tm_ed;
+              pipeline_tm = cur;
               Restart();
             }
           } else {
