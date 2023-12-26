@@ -30,6 +30,14 @@
         "pipelines": {
             "main": {
                 "period": 1000000000,
+                "startup": [
+                    {
+                        "node": "producer",
+                        "frame": 1,
+                        "wcet": 10000000,
+                        "deps": []
+                    }
+                ],
                 "epochs": [
                     {
                         "epoch": "producer",
@@ -46,7 +54,9 @@
                         "deps": [
                             "producer"
                         ]
-                    },
+                    }
+                ],
+                "shutdown": [
                     {
                         "node": "producer",
                         "frame": 1,
