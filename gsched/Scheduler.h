@@ -176,12 +176,15 @@ public:
 class SchedulerPolicy {
   class PipelineScheduler {
     struct EpochDesc {
-      const SchedulerConfig::PipelineEntry::EpochEntry *epoch;
+      SchedulerConfig::PipelineEntry::EpochEntry *epoch;
       std::set<EpochDesc *> deps;
       std::set<EpochDesc *> rdeps;
 
-      int fidx{0};
-      bool ready{false};
+      bool finished{false};
+
+      const std::string &Epoch() const { return epoch->epoch; }
+      const std::string &Node() const { return epoch->node; }
+      const std::size_t &Frame() const { return epoch->frame; }
     };
 
     asio::io_context &ctx_;
@@ -191,106 +194,154 @@ class SchedulerPolicy {
     std::uint64_t period_;
 
     std::vector<EpochDesc> descs_;
-    std::unordered_map<std::string, EpochDesc *> node2desc_;
 
     std::uint64_t pipeline_tm{0};
+    std::set<std::string> rnodes_;
+    std::set<EpochDesc *> wqueue_;
+    std::unordered_map<std::string, EpochDesc *> rqueue_;
 
     std::function<void(const std::string &)> run_cb_;
     std::function<void(const std::string &)> stop_cb_;
 
     bool running_{true};
 
+    void
+    InitDesc(std::vector<EpochDesc> &descs,
+             std::vector<SchedulerConfig::PipelineEntry::EpochEntry> &epochs) {
+      // setup descs_
+      for (auto &epoch : epochs) {
+        for (int i = 0; i < epoch.frame; i++) {
+          descs.emplace_back(EpochDesc{&epoch});
+        }
+      }
+
+      {
+        int idx = 0;
+        std::unordered_map<std::string, EpochDesc *> last_desc;
+        for (auto &epoch : epochs) {
+          if (last_desc.count(epoch.node)) {
+            descs[idx].deps.insert(last_desc[epoch.node]);
+            last_desc[epoch.node]->rdeps.insert(&descs[idx]);
+          }
+          for (int i = 1; i < epoch.frame; i++) {
+            auto prev = &descs[idx + i - 1];
+            auto cur = &descs[idx + i];
+            cur->deps.insert(prev);
+            prev->rdeps.insert(cur);
+          }
+          idx += epoch.frame;
+          last_desc[epoch.node] = &descs[idx - 1];
+        }
+      }
+
+      std::unordered_map<std::string, EpochDesc *> epoch2desc;
+      {
+        int idx = 0;
+        for (auto &epoch : epochs) {
+          if (!descs[idx].Epoch().empty()) {
+            GSCHED_CHECK(
+                epoch2desc.emplace(descs[idx].Epoch(), &descs[idx]).second);
+          }
+          idx += epoch.frame;
+        }
+      }
+
+      // setup deps & rdeps
+      for (auto &desc : descs) {
+        for (auto &dep : desc.epoch->deps) {
+          auto dep_desc = epoch2desc.at(dep);
+          desc.deps.insert(dep_desc);
+          dep_desc->rdeps.insert(&desc);
+        }
+      }
+    }
+
+    void Reset(std::vector<EpochDesc> &descs, bool tryrun = false) {
+      for (auto &desc : descs) {
+        desc.finished = false;
+      }
+      std::transform(descs.begin(), descs.end(),
+                     std::inserter(wqueue_, wqueue_.end()),
+                     [](auto &desc) { return &desc; });
+      if (tryrun) {
+        for (auto &desc : descs) {
+          AskRun(&desc);
+        }
+      }
+    }
+
   public:
     PipelineScheduler(asio::io_context &ctx,
                       SchedulerConfig::PipelineEntry pipeline)
         : ctx_(ctx), timer_(ctx_), pipeline_(std::move(pipeline)),
           period_(pipeline_.period) {
-      // setup descs_
-      std::transform(pipeline_.epochs.begin(), pipeline_.epochs.end(),
-                     std::back_inserter(descs_),
-                     [](const auto &epoch) { return EpochDesc{&epoch}; });
-      // setup node2desc_
-      for (auto &desc : descs_) {
-        node2desc_.emplace(desc.epoch->node, &desc);
-      }
-      // setup deps
-      for (auto &desc : descs_) {
-        for (auto &dep : desc.epoch->deps) {
-          desc.deps.insert(node2desc_.at(dep));
-          node2desc_.at(dep)->rdeps.insert(&desc);
-        }
-      }
+      InitDesc(descs_, pipeline_.epochs);
+      Reset(descs_);
     }
 
-    bool AskRun(EpochDesc *desc) {
-      bool flag = false;
-      if (desc->fidx == 1) {
-        for (EpochDesc *rdep : desc->rdeps) {
-          if (rdep->ready) {
-            flag = AskRun(rdep) || flag;
-          }
-        }
+    void AskRun(EpochDesc *desc) {
+      GSCHED_CHECK(!desc->finished);
+      if (std::all_of(desc->deps.begin(), desc->deps.end(),
+                      [](auto desc) { return desc->finished; })) {
+        rnodes_.erase(desc->Node());
+        wqueue_.erase(desc);
+        rqueue_.emplace(desc->Node(), desc);
+        run_cb_(desc->Node());
       }
-
-      if (desc->fidx < desc->epoch->frame) {
-        if (desc->fidx || std::all_of(desc->deps.begin(), desc->deps.end(),
-                                      [](EpochDesc *dep) {
-                                        if (dep->ready) {
-                                          return dep->fidx >= 1;
-                                        }
-                                        return dep->fidx > 1;
-                                      })) {
-          desc->ready = false;
-          desc->fidx++;
-          run_cb_(desc->epoch->node);
-          flag = true;
-        }
-      }
-      return flag;
     }
 
     void AskRun(const std::string &node) {
-      EpochDesc *desc = node2desc_.at(node);
-      GSCHED_CHECK(!desc->ready);
-      desc->ready = true;
-      if (!AskRun(desc)) {
-        if (std::all_of(descs_.begin(), descs_.end(), [](EpochDesc &desc) {
-              return desc.ready && desc.fidx == desc.epoch->frame;
-            })) {
+      GSCHED_CHECK(rnodes_.insert(node).second);
+
+      if (auto iter = rqueue_.find(node); iter != rqueue_.end()) {
+        EpochDesc *desc = iter->second;
+        rqueue_.erase(iter);
+        desc->finished = true;
+        for (auto &rdep : desc->rdeps) {
+          AskRun(rdep);
+        }
+        if (rqueue_.empty() && wqueue_.empty()) {
+          auto cur = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                         std::chrono::steady_clock::now().time_since_epoch())
+                         .count();
+          auto dur = cur - pipeline_tm;
+          if (dur >= period_) {
+            pipeline_tm = dur;
+            GSCHED_WARNING << "pipeline timeout, duration: " << dur
+                           << ", period: " << period_;
+          }
           if (running_) {
-            auto cur = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                           std::chrono::steady_clock::now().time_since_epoch())
-                           .count();
-            if ((cur - pipeline_tm) < period_) {
-              timer_.expires_after(
-                  std::chrono::nanoseconds(period_ - cur + pipeline_tm));
+            if (dur < period_) {
+              timer_.expires_after(std::chrono::nanoseconds(period_ - dur));
               timer_.async_wait([this](const asio::error_code &ec) {
-                GSCHED_CHECK(!ec) << "timer wait error: " << ec.message();
+                GSCHED_CHECK(!ec) << "timer error: " << ec.message();
                 pipeline_tm =
                     std::chrono::duration_cast<std::chrono::nanoseconds>(
                         std::chrono::steady_clock::now().time_since_epoch())
                         .count();
-                Restart();
+                Reset(descs_, true);
               });
             } else {
-              pipeline_tm = cur;
-              Restart();
+              Reset(descs_, true);
             }
           } else {
-            for (auto &desc : descs_) {
-              stop_cb_(desc.epoch->node);
+            std::set<std::string> nodes;
+            std::transform(pipeline_.epochs.begin(), pipeline_.epochs.end(),
+                           std::inserter(nodes, nodes.end()),
+                           [](auto &epoch) { return epoch.node; });
+            for (auto &node : nodes) {
+              stop_cb_(node);
             }
           }
         }
-      }
-    }
-
-    void Restart() {
-      for (auto &desc : descs_) {
-        desc.fidx = 0;
-      }
-      for (auto &desc : descs_) {
-        AskRun(&desc);
+      } else if (auto iter = std::find_if(
+                     wqueue_.begin(), wqueue_.end(),
+                     [&](auto desc) { return desc->Node() == node; });
+                 iter != wqueue_.end()) {
+        EpochDesc *desc = *iter;
+        AskRun(desc);
+      } else {
+        GSCHED_FATAL << "unexcepted askrun " << node;
       }
     }
 

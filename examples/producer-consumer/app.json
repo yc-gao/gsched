@@ -46,6 +46,12 @@
                         "deps": [
                             "producer"
                         ]
+                    },
+                    {
+                        "node": "producer",
+                        "frame": 1,
+                        "wcet": 10000000,
+                        "deps": []
                     }
                 ]
             }
