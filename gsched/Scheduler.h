@@ -262,6 +262,9 @@ class SchedulerPolicy {
     }
 
     void Reset(std::vector<EpochDesc> &descs, bool tryrun = false) {
+      // timing
+      node_timing_.clear();
+      // end timing
       for (auto &desc : descs) {
         desc.finished = false;
       }
@@ -308,9 +311,6 @@ class SchedulerPolicy {
       } else {
         Reset(descs_);
       }
-      // timing
-      node_timing_.clear();
-      // end timing
     }
 
     void AskRun(EpochDesc *desc) {
