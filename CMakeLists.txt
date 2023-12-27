@@ -21,7 +21,11 @@ find_package(Boost REQUIRED COMPONENTS filesystem)
 file(GLOB_RECURSE SRCS gsched/*.cc)
 add_library(gsched SHARED ${SRCS})
 target_include_directories(gsched PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(gsched PUBLIC dl pthread glog gflags nlohmann_json::nlohmann_json asio Boost::boost Boost::filesystem)
+target_link_libraries(gsched PUBLIC
+    dl pthread
+    glog gflags
+    nlohmann_json::nlohmann_json asio Boost::boost Boost::filesystem
+    )
 install(TARGETS gsched)
 
 add_subdirectory(tests)
