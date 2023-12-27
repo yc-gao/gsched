@@ -54,19 +54,24 @@ struct SchedulerConfig {
   };
   struct PipelineEntry {
     struct EpochEntry {
+      std::string epoch;
       std::string node;
       std::size_t frame;
       std::size_t wcet;
       std::vector<std::string> deps;
 
-      NLOHMANN_DEFINE_TYPE_INTRUSIVE(EpochEntry, node, frame, wcet, deps)
+      NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(EpochEntry, epoch, node,
+                                                  frame, wcet, deps)
     };
 
     std::string name;
     std::size_t period;
+    std::vector<EpochEntry> startup;
     std::vector<EpochEntry> epochs;
+    std::vector<EpochEntry> shutdown;
 
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE(PipelineEntry, name, period, epochs)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineEntry, name, period,
+                                                startup, epochs, shutdown)
   };
 
   std::unordered_map<std::string, ResourceEntry> resources;
