@@ -177,7 +177,7 @@ public:
 class SchedulerPolicy {
   class PipelineScheduler {
     struct EpochDesc {
-      SchedulerConfig::PipelineEntry::EpochEntry *epoch;
+      const SchedulerConfig::PipelineEntry::EpochEntry *epoch;
       std::set<EpochDesc *> deps;
       std::set<EpochDesc *> rdeps;
 
@@ -192,16 +192,17 @@ class SchedulerPolicy {
     asio::steady_timer timer_;
 
     SchedulerConfig::PipelineEntry pipeline_;
+    std::string name_;
     std::uint64_t period_;
 
     std::vector<EpochDesc> startup_descs_;
     std::vector<EpochDesc> descs_;
     std::vector<EpochDesc> shutdown_descs_;
 
-    std::uint64_t pipeline_tm{0};
     std::set<std::string> rnodes_;
     std::set<EpochDesc *> wqueue_;
     std::unordered_map<std::string, EpochDesc *> rqueue_;
+    std::uint64_t pipeline_tm{0};
     std::unordered_map<std::string, std::deque<std::uint64_t>> node_timing_;
 
     std::function<void(const std::string &)> run_cb_;
@@ -220,22 +221,20 @@ class SchedulerPolicy {
         }
       }
 
+      // setup deps&rdeps for same node
       {
         int idx = 0;
         std::unordered_map<std::string, EpochDesc *> last_desc;
         for (auto &epoch : epochs) {
-          if (last_desc.count(epoch.node)) {
-            descs[idx].deps.insert(last_desc[epoch.node]);
-            last_desc[epoch.node]->rdeps.insert(&descs[idx]);
-          }
-          for (int i = 1; i < epoch.frame; i++) {
-            auto prev = &descs[idx + i - 1];
-            auto cur = &descs[idx + i];
-            cur->deps.insert(prev);
-            prev->rdeps.insert(cur);
+          for (int i = 0; i < epoch.frame; i++) {
+            auto iter = last_desc.find(epoch.node);
+            if (iter != last_desc.end()) {
+              descs[idx + i].deps.insert(iter->second);
+              iter->second->rdeps.insert(&descs[idx + i]);
+            }
+            last_desc[epoch.node] = &descs[idx + i];
           }
           idx += epoch.frame;
-          last_desc[epoch.node] = &descs[idx - 1];
         }
       }
 
@@ -274,9 +273,11 @@ class SchedulerPolicy {
         }
       }
       if (tryrun) {
-        auto tmp = wqueue_;
-        for (auto desc : tmp) {
-          AskRun(desc);
+        for (auto &desc : descs) {
+          if (desc.deps.empty()) {
+            wqueue_.insert(&desc);
+            AskRun(&desc);
+          }
         }
       }
     }
@@ -302,7 +303,7 @@ class SchedulerPolicy {
     PipelineScheduler(asio::io_context &ctx,
                       SchedulerConfig::PipelineEntry pipeline)
         : ctx_(ctx), timer_(ctx_), pipeline_(std::move(pipeline)),
-          period_(pipeline_.period) {
+          name_(pipeline_.name), period_(pipeline_.period) {
       InitDesc(startup_descs_, pipeline_.startup);
       InitDesc(descs_, pipeline_.epochs);
       InitDesc(shutdown_descs_, pipeline_.shutdown);
@@ -322,8 +323,7 @@ class SchedulerPolicy {
         run_cb_(desc->Node());
 
         // timing
-        auto &timing = node_timing_[desc->Node()];
-        timing.push_back(CurrentTimeStamp());
+        node_timing_[desc->Node()].push_back(CurrentTimeStamp());
         // end timing
       }
     }
@@ -335,6 +335,12 @@ class SchedulerPolicy {
         EpochDesc *desc = iter->second;
         rqueue_.erase(iter);
         desc->finished = true;
+        // timing
+        auto &timing = node_timing_.at(desc->Node());
+        auto prev = timing.back();
+        timing.pop_back();
+        timing.push_back(CurrentTimeStamp() - prev);
+        // end timing
         for (auto &rdep : desc->rdeps) {
           if (std::all_of(rdep->deps.begin(), rdep->deps.end(),
                           [](auto dep) { return dep->finished; })) {
@@ -342,12 +348,6 @@ class SchedulerPolicy {
             AskRun(rdep);
           }
         }
-        // timing
-        auto &timing = node_timing_[desc->Node()];
-        auto prev = timing.back();
-        timing.pop_back();
-        timing.push_back(CurrentTimeStamp() - prev);
-        // end timing
         if (rqueue_.empty() && wqueue_.empty()) {
           if (stage_ == 2) {
             Shutdown();
@@ -393,7 +393,11 @@ class SchedulerPolicy {
               Reset(descs_, true);
             } else {
               stage_ = 2;
-              Reset(shutdown_descs_, true);
+              if (shutdown_descs_.empty()) {
+                Shutdown();
+              } else {
+                Reset(shutdown_descs_, true);
+              }
             }
           } else {
             GSCHED_FATAL << "unexpected stage " << stage_;
