@@ -200,7 +200,7 @@ class SchedulerPolicy {
     std::vector<EpochDesc> shutdown_descs_;
 
     std::set<std::string> rnodes_;
-    std::set<EpochDesc *> wqueue_;
+    std::unordered_map<std::string, EpochDesc *> wqueue_;
     std::unordered_map<std::string, EpochDesc *> rqueue_;
     std::uint64_t pipeline_tm{0};
     std::unordered_map<std::string, std::deque<std::uint64_t>> node_timing_;
@@ -269,7 +269,7 @@ class SchedulerPolicy {
       }
       for (auto &desc : descs) {
         if (desc.deps.empty()) {
-          wqueue_.insert(&desc);
+          GSCHED_CHECK(wqueue_.emplace(desc.Node(), &desc).second);
         }
       }
       if (tryrun) {
@@ -317,7 +317,7 @@ class SchedulerPolicy {
       GSCHED_CHECK(!desc->finished);
       if (rnodes_.count(desc->Node())) {
         rnodes_.erase(desc->Node());
-        wqueue_.erase(desc);
+        wqueue_.erase(desc->Node());
         rqueue_.emplace(desc->Node(), desc);
         run_cb_(desc->Node());
 
@@ -343,7 +343,7 @@ class SchedulerPolicy {
         for (auto &rdep : desc->rdeps) {
           if (std::all_of(rdep->deps.begin(), rdep->deps.end(),
                           [](auto dep) { return dep->finished; })) {
-            wqueue_.insert(rdep);
+            GSCHED_CHECK(wqueue_.emplace(rdep->Node(), rdep).second);
             AskRun(rdep);
           }
         }
@@ -402,12 +402,8 @@ class SchedulerPolicy {
             GSCHED_FATAL << "unexpected stage " << stage_;
           }
         }
-      } else if (auto iter = std::find_if(
-                     wqueue_.begin(), wqueue_.end(),
-                     [&](auto desc) { return desc->Node() == node; });
-                 iter != wqueue_.end()) {
-        EpochDesc *desc = *iter;
-        AskRun(desc);
+      } else if (auto iter = wqueue_.find(node); iter != wqueue_.end()) {
+        AskRun(iter->second);
       } else {
         // GSCHED_FATAL << "unexcepted askrun " << node;
       }
