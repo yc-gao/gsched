@@ -275,7 +275,6 @@ class SchedulerPolicy {
       if (tryrun) {
         for (auto &desc : descs) {
           if (desc.deps.empty()) {
-            wqueue_.insert(&desc);
             AskRun(&desc);
           }
         }
