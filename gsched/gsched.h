@@ -1,13 +1,13 @@
 #pragma once
 
-#include "comp/Component.h"
-#include "comp/IOComponent.h"
-#include "config/config.h"
-#include "scheduler/scheduler.h"
-#include "support/logging.h"
+#include "AppConfig.h"
+#include "Component.h"
+#include "Scheduler.h"
+#include "com/IOComponent.h"
+#include "logging.h"
 
 namespace gsched {
 
 void Init(int argc, char *argv[]);
 
-} // namespace gsched
+}

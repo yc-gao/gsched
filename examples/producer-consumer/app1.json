@@ -1,58 +1,53 @@
 {
-    "name": "com",
+    "name": "producer-consumer",
     "nodes": {
         "producer": {
             "library": "libproducer.so",
             "component": "producer",
             "parameters": {}
         },
+        "consumer": {
+            "library": "libconsumer.so",
+            "component": "consumer",
+            "parameters": {
+                "role": "consumer"
+            }
+        },
         "consumer1": {
             "library": "libconsumer.so",
             "component": "consumer",
-            "parameters": {}
-        },
-        "consumer2": {
-            "library": "libconsumer.so",
-            "component": "consumer",
-            "parameters": {}
-        },
-        "consumer3": {
-            "library": "libconsumer.so",
-            "component": "consumer",
-            "parameters": {}
+            "parameters": {
+                "role": "consumer1"
+            }
         }
     },
-    "connections": [
+    "conns": [
         {
             "channel": "/num",
             "src": "producer",
             "dst": [
-                "consumer1",
-                "consumer2",
-                "consumer3"
+                "consumer",
+                "consumer1"
             ]
         }
     ],
     "schedule": {
-        "binding": {
+        "resources": {
             "producer": {
-                "cpu": [
+                "cpus": [
                     "0"
-                ]
+                ],
+                "policy": "fifo",
+                "priority": 99
             },
-            "consumer1": {
-                "cpu": [
+            "consumer": {
+                "cpus": [
                     "1"
                 ]
             },
-            "consumer2": {
-                "cpu": [
+            "consumer1": {
+                "cpus": [
                     "2"
-                ]
-            },
-            "consumer3": {
-                "cpu": [
-                    "3"
                 ]
             }
         },
@@ -62,31 +57,24 @@
                 "epochs": [
                     {
                         "node": "producer",
+                        "frame": 3,
+                        "wcet": 10000000,
+                        "deps": []
+                    },
+                    {
+                        "node": "consumer",
                         "frame": 1,
-                        "wcet": 10000000
+                        "wcet": 10000000,
+                        "deps": [
+                            "producer"
+                        ]
                     },
                     {
                         "node": "consumer1",
-                        "frame": 2,
+                        "frame": 1,
                         "wcet": 10000000,
                         "deps": [
                             "producer"
-                        ]
-                    },
-                    {
-                        "node": "consumer2",
-                        "frame": 2,
-                        "wcet": 10000000,
-                        "deps": [
-                            "consumer1",
-                            "producer"
-                        ]
-                    },
-                    {
-                        "node": "consumer3",
-                        "wcet": 10000000,
-                        "deps": [
-                            "consumer2"
                         ]
                     }
                 ]
