@@ -211,6 +211,7 @@ SchedResult LineFilling::Trace() {
     for (int i = 0; i < (int)res_used.size(); i++) {
       // res id
       auto& res = res_used[i];
+      NodePtr pre_node = nullptr;
       for (auto& R : res) {
         // what pass runs here
         auto node = nodes_[R.id];
@@ -219,9 +220,13 @@ SchedResult LineFilling::Trace() {
           result.pass_info.push_back({node, R.l, {}});
         }
         auto& res = result.pass_info[node_index[node]];
+        if (pre_node != nullptr) {
+          res.ex_depends.push_back(pre_node);
+        }
         for (auto x : node_res[R.id][k]) {
           res.resource[k].push_back(x);
         }
+        pre_node = node;
       }
     }
   }

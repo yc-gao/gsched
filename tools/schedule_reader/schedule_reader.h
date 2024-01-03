@@ -307,6 +307,7 @@ public:
     for (auto eps : hyperepoch_) {
       for (auto ep : eps.second.epochs_ptr_) {
         epochs_period_[ep.first] = ep.second->period_;
+        epochs_frame_[ep.first] = ep.second->frame_;
       }
     }
   }
@@ -317,6 +318,8 @@ public:
   // SOC name -> ResourceType -> Resources
   std::unordered_map<std::string, std::unordered_map<ResourceType, std::vector<Resource>>> resources_;
   std::unordered_map<std::string,int64_t> epochs_period_;
+  std::unordered_map<std::string,int64_t> epochs_frame_;
+
 };
 
 class ScheduleReader {
