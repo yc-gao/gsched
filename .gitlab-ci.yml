@@ -1,0 +1,20 @@
+build:x86:
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-dr1.0-6.0.6.0-0004-arm64
+  artifacts:
+    paths:
+      - build
+  before_script:
+    - apt update
+  script:
+    - cmake -B build
+    - cmake --build build
+
+build:aarch64:
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-dr1.0-6.0.6.0-0004-arm64
+  artifacts:
+    paths:
+      - build
+  script:
+    - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake
+    - cmake --build build
+
