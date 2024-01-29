@@ -9,11 +9,19 @@ namespace gsched {
 template <typename T> struct BaseConfig {
   virtual ~BaseConfig() = default;
 
-  std::string ToString() {
+  std::string ToString(const int indent = 2) {
     nlohmann::json j = dynamic_cast<const T &>(*this);
-    return j.dump(2);
+    return j.dump(indent);
+  }
+  void ToFile(const std::string &fname) {
+    std::ofstream of(fname);
+    nlohmann::json j = dynamic_cast<const T &>(*this);
+    of << j;
   }
 
+  static T FromString(const std::string &str) {
+    return nlohmann::json::parse(str);
+  }
   static T FromFile(const std::string &fname) {
     std::ifstream fs(fname);
     return nlohmann::json::parse(fs);
