@@ -1,0 +1,92 @@
+#pragma once
+#include <functional>
+#include <memory>
+#include <string>
+#include <system_error>
+#include <unordered_map>
+
+#include <dlfcn.h>
+
+#include "common.h"
+
+namespace gsched {
+
+struct Component {
+  virtual void RunOnce() = 0;
+};
+
+class ComponentRegistry {
+  struct LibraryDeleter {
+    void operator()(void *ptr) const {
+      if (dlclose(ptr)) {
+        throw std::runtime_error(dlerror());
+      }
+    }
+  };
+
+  std::unordered_map<std::string, std::unique_ptr<void, LibraryDeleter>>
+      name2library_;
+  std::unordered_map<std::string, std::function<std::unique_ptr<Component>()>>
+      name2builder_;
+
+public:
+  template <typename T> void RegisterComponent(std::string name) {
+    if (name2builder_.count(name)) {
+      throw std::logic_error("component " + name + " exists");
+    }
+    name2builder_.emplace(std::move(name),
+                          []() { return std::make_unique<T>(); });
+  }
+
+  void UnRegisterComponent(const std::string &name) {
+    if (!name2builder_.count(name)) {
+      throw std::logic_error("unknown component " + name);
+    }
+    name2builder_.erase(name);
+  }
+
+  void RegisterLibrary(std::string name, const std::string &library) {
+    if (name2library_.count(name)) {
+      throw std::logic_error("library" + name + " exists");
+    }
+    void *handler = dlopen(library.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (handler == NULL) {
+      throw std::runtime_error(dlerror());
+    }
+    name2library_.emplace(std::move(name),
+                          std::unique_ptr<void, LibraryDeleter>(handler));
+  }
+
+  void UnRegisterLibrary(const std::string &name) {
+    if (!name2library_.count(name)) {
+      throw std::logic_error("unknown library " + name);
+    }
+    name2library_.erase(name);
+  }
+
+  std::unique_ptr<Component> CreateComponent(const std::string &name) {
+    return name2builder_.at(name)();
+  }
+
+  GSCHED_DECLARE_SINGLETON(ComponentRegistry)
+};
+
+template <typename T> class ComponentRegister {
+  std::string name_;
+
+public:
+  ~ComponentRegister() {
+    ComponentRegistry::Instance()->UnRegisterComponent(name_);
+  }
+  ComponentRegister(std::string name) : name_(std::move(name)) {
+    ComponentRegistry::Instance()->RegisterComponent<T>(name_);
+  }
+};
+
+} // namespace gsched
+
+#define GSCHED_COMPONENT(name, cls)                                            \
+  namespace {                                                                  \
+  static ::gsched::ComponentRegister<cls> GSCHED_CAT(g_comp_register__,        \
+                                                     __COUNTER__)(name);       \
+  }

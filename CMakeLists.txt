@@ -11,13 +11,17 @@ set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O3")
 
 find_package(asio REQUIRED)
 find_package(json REQUIRED)
+find_package(gflags REQUIRED)
 find_package(glog REQUIRED)
 
 file(GLOB_RECURSE SRCS gsched/*.cc)
 add_library(gsched SHARED ${SRCS})
 target_include_directories(gsched PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(gsched PUBLIC
-    glog::glog
+    gflags glog::glog
     nlohmann_json::nlohmann_json asio::asio)
 install(TARGETS gsched)
+
+add_subdirectory(tools)
+add_subdirectory(examples)
 
