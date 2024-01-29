@@ -7,6 +7,13 @@
 
 namespace gsched {
 
+class SchedulerServer {
+public:
+  SchedulerServer(asio::io_context *ctx, gsched::AppConfig cfg) {
+    // TODO:
+  }
+};
+
 class SchedulerClient {
 public:
   SchedulerClient(asio::io_context *ctx, gsched::AppConfig cfg,
