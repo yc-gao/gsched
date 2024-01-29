@@ -5,6 +5,9 @@
   artifacts:
     paths:
       - build
+  before_script:
+    - sudo apt update
+    - sudo apt install -y libgflags-dev
 
 build:x86:
   extends: .build
