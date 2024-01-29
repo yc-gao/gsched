@@ -7,7 +7,7 @@
       - build
   before_script:
     - sudo apt update
-    - sudo apt install -y libgflags-dev
+    - sudo apt install -y libgflags-dev libgoogle-glog-dev
 
 build:x86:
   extends: .build
@@ -28,7 +28,7 @@ test:x86:
   image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-dr1.0-6.0.6.0-0004-arm64
   before_script:
     - sudo apt update
-    - sudo apt install -y libgflags-dev
+    - sudo apt install -y libgflags-dev libgoogle-glog-dev
   script:
     - GLOG_logtostderr=1 LD_LIBRARY_PATH="$PWD/build/install/lib:$LD_LIBRARY_PATH" ./build/tools/gsched-loader/gsched-loader -cfg examples/hello/hello.json -nodes hello
 
