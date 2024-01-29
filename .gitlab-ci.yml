@@ -12,12 +12,28 @@
 build:x86:
   extends: .build
   script:
-    - cmake -B build
+    - cmake -B build -DCMAKE_INSTALL_PREFIX=build/install
     - cmake --build build
+    - cmake --install build
 
 build:aarch64:
   extends: .build
   script:
-    - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake
+    - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=build/install
     - cmake --build build
+    - cmake --install build
+
+.test:
+  environment:
+    GLOG_logtostderr: 1
+    LD_LIBRARY_PATH: ./build/install/lib:$LD_LIBRARY_PATH
+    PATH: ./build/install/bin:$PATH
+
+test:x86:
+  extends: .test
+  needs:
+    - build:x86
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-dr1.0-6.0.6.0-0004-arm64
+  script:
+    - gsched-loader -cfg examples/hello/hello.json -nodes hello
 
