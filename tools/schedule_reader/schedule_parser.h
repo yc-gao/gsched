@@ -43,6 +43,7 @@ struct Node {
   std::string process_name;
   TimeType period;
   std::string hyperepochs = "others";
+  int frame;
 };
 struct Graph {
   std::vector<NodePtr> nodes;
@@ -63,6 +64,7 @@ struct SchedResult {
     NodePtr node;
     TimeType start;
     ResContainer resource;
+    std::vector<NodePtr> ex_depends;  // extra dependence for resource schedule
   };
   std::vector<PassInfo> pass_info;
   std::map<TimeType, TimeType> period;
@@ -76,11 +78,12 @@ struct Checker {
 struct Printer {
   std::string Parse(SchedAlgo::SchedResult const& sched_result, int row);
   std::string ParseJson(SchedAlgo::SchedResult const& sched_result, int row);
+  std::string ParseGsched(SchedAlgo::SchedResult const& sched_result);
 };
 
 class SchedAlgoParser {
  public:
-  static void Trace(std::string filename, std::string out_file, int row);
+  static void Trace(std::string filename, int row);
   static void LogMakespan(SchedAlgo::SchedResult const& result);
 };
 

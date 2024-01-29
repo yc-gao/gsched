@@ -49,6 +49,7 @@ Graph Parser::Parse(std::string filename) {
         node->process_name = pro.first;
         node->SOC = SOC_index[pro.second.SOC_name_];
         node->period = schedule.epochs_period_[pass_ptr->epochs_name_];
+        node->frame = schedule.epochs_frame_[pass_ptr->epochs_name_];
 
         node_map[pass.first] = node;
         graph.nodes.push_back(node);
@@ -221,8 +222,8 @@ std::string Printer::ParseJson(SchedAlgo::SchedResult const& sched_result,
         json_labels.insert(data.resource);
         // get the really predecessor
         for (auto p : node->predecessor) {
-          auto riter=json_datas.rbegin();
-          for(;riter!=json_datas.rend();riter++){
+          auto riter = json_datas.rbegin();
+          for (; riter != json_datas.rend(); riter++) {
             if (riter->name == p->pass_name &&
                 riter->start + riter->duration <= cur) {
               break;
@@ -253,6 +254,44 @@ std::string Printer::ParseJson(SchedAlgo::SchedResult const& sched_result,
   return Doc.dump();
 }
 
+std::string Printer::ParseGsched(SchedAlgo::SchedResult const& sched_result) {
+  json Doc;
+
+  json json_res;
+  for (auto& info : sched_result.pass_info) {
+    auto& resource = info.resource;
+    for (int j = 0; j < SchedAlgo::res_K; j++) {
+      if (resource[j].empty()) continue;
+      auto s = resource[j][0];
+      s = s.substr(3, s.size());
+      json_res[info.node->pass_name][SchedAlgo::Rstr[j]].push_back(s);
+    }
+  }
+
+  Doc["resources"] = json_res;
+
+  json epochs;
+  for (auto& info : sched_result.pass_info) {
+    json node;
+    node["node"] = info.node->pass_name;
+    node["frame"] = info.node->frame;
+    node["wcet"] = info.node->time;
+    std::set<std::string> deps;
+    for (auto p : info.node->predecessor) {
+      deps.insert(p->pass_name);
+    }
+    for (auto p : info.ex_depends) {
+      deps.insert(p->pass_name);
+    }
+    node["deps"] = deps;
+    epochs.push_back(node);
+  }
+
+  Doc["pipelines"]["main"]["epochs"] = epochs;
+
+  return Doc.dump();
+}
+
 void SchedAlgoParser::LogMakespan(SchedAlgo::SchedResult const& result) {
   using SchedAlgo::TimeType;
   std::map<std::string, TimeType> hyper_end;
@@ -277,8 +316,7 @@ void SchedAlgoParser::LogMakespan(SchedAlgo::SchedResult const& result) {
   }
 }
 
-void SchedAlgoParser::Trace(std::string filename, std::string out_file,
-                            int row) {
+void SchedAlgoParser::Trace(std::string filename, int row) {
   Printer printer;
   SchedAlgo::Parser parser;
   SchedAlgo::Graph graph = parser.Parse(filename);
@@ -295,14 +333,19 @@ void SchedAlgoParser::Trace(std::string filename, std::string out_file,
 
   // log for makespan check
   LogMakespan(result);
-  auto str = printer.ParseJson(result, row);
-  std::ofstream fout(out_file);
-  if (!fout.is_open()) {
-    std::cout << "Can not open " << out_file << std::endl;
-    exit(-1);
+  {  // for gsched
+    auto gsched = printer.ParseGsched(result);
+    std::ofstream fout("gsched.json");
+    fout << gsched;
+    fout.close();
   }
-  fout << str;
-  fout.close();
+
+  {  // visualize
+    auto str = printer.ParseJson(result, row);
+    std::ofstream fout("visual.json");
+    fout << str;
+    fout.close();
+  }
 }
 
 }  // namespace gsched
