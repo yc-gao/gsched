@@ -26,8 +26,8 @@ build:aarch64:
 .test:
   variables:
     GLOG_logtostderr: 1
-    LD_LIBRARY_PATH: ./build/install/lib:$LD_LIBRARY_PATH
-    PATH: ./build/install/bin:$PATH
+    LD_LIBRARY_PATH: ./build/install/lib:\$LD_LIBRARY_PATH
+    PATH: ./build/install/bin:\$PATH
 
 test:x86:
   extends: .test
