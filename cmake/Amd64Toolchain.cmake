@@ -7,7 +7,8 @@ set(CMAKE_C_COMPILER   /usr/bin/gcc)
 set(CMAKE_CXX_COMPILER /usr/bin/g++)
 
 # where is the target environment located
-set(CMAKE_FIND_ROOT_PATH /sysroot /sysroot/usr/lib/x86_64-linux-gnu)
+set(CMAKE_FIND_ROOT_PATH /sysroot)
+set(CMAKE_SYSROOT "/sysroot")
 
 # adjust the default behavior of the FIND_XXX() commands:
 # search programs in the host environment
