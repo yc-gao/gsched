@@ -1,23 +1,21 @@
 .build:
   tags:
     - compilation
-  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-dr1.0-6.0.6.0-0004-arm64
   artifacts:
     paths:
       - build
-  before_script:
-    - sudo apt update
-    - sudo apt install -y libgflags-dev libgoogle-glog-dev
 
 build:x86:
   extends: .build
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:dr1.0-6.0.6.0-0004-nca-eb1aec9e-sysroot
   script:
-    - cmake -B build -DCMAKE_INSTALL_PREFIX=build/install
+    - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/Amd64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=build/install
     - cmake --build build
     - cmake --install build
 
 build:aarch64:
   extends: .build
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:dr1.0-6.0.6.0-0004-nca-eb1aec9e-sysroot-arm64
   script:
     - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=build/install
     - cmake --build build
@@ -25,10 +23,7 @@ build:aarch64:
 
 test:x86:
   needs: ["build:x86"]
-  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-dr1.0-6.0.6.0-0004-arm64
-  before_script:
-    - sudo apt update
-    - sudo apt install -y libgflags-dev libgoogle-glog-dev
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:dr1.0-6.0.6.0-0004-nca-eb1aec9e-sysroot
   script:
     - GLOG_logtostderr=1 LD_LIBRARY_PATH="$PWD/build/install/lib:$LD_LIBRARY_PATH" ./build/tools/gsched-loader/gsched-loader -cfg examples/hello/hello.json -nodes hello
 
