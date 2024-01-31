@@ -23,7 +23,7 @@ struct Process {
   int exit_code{-1};
 };
 
-int main(int argc, char *argv[]) {
+int main(int argc, char *argv[], char **environ) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
 
   auto cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
@@ -48,7 +48,7 @@ int main(int argc, char *argv[]) {
     std::transform(p.argv.begin(), p.argv.end(), std::back_inserter(tmp),
                    [](std::string &arg) { return &arg.at(0); });
     tmp.push_back(NULL);
-    if (posix_spawnp(&p.pid, tmp[0], NULL, NULL, tmp.data(), NULL)) {
+    if (posix_spawnp(&p.pid, tmp[0], NULL, NULL, tmp.data(), environ)) {
       GSCHED_ERROR << "[gsched-launcher] spawn process failed, args: "
                    << gsched::util::StringJoin(" ", p.argv);
       std::raise(SIGTERM);
