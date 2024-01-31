@@ -67,8 +67,8 @@ public:
                   gsched::NodeConfig node)
       : ctx_(ctx), cfg_(std::move(cfg)), node_(std::move(node)),
         cilent_endpoint_(ctx_),
-        comp_(ComponentRegistry::Instance()->CreateComponent(node.library,
-                                                             node.component)) {
+        comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
+                                                             node_.component)) {
     cilent_endpoint_.StartClient();
   }
   void Stop() {
