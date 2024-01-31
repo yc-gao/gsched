@@ -3,6 +3,7 @@
 #include <sys/wait.h>
 
 #include <algorithm>
+#include <csignal>
 #include <vector>
 
 #include "asio/io_context.hpp"
@@ -48,15 +49,13 @@ int main(int argc, char *argv[]) {
                    [](std::string &arg) { return &arg.at(0); });
     tmp.push_back(NULL);
     if (posix_spawnp(&p.pid, tmp[0], NULL, NULL, tmp.data(), NULL)) {
-      GSCHED_ERROR << "[gsched-launcher] spawn process failed, args="
+      GSCHED_ERROR << "[gsched-launcher] spawn process failed, args: "
                    << gsched::util::StringJoin(" ", p.argv);
-      for (auto &p : processes) {
-        kill(p.pid, SIGTERM);
-      }
+      std::raise(SIGTERM);
       break;
     }
-    GSCHED_INFO << "[gsched-launcher] launch process pid=" << p.pid
-                << " argv=" << gsched::util::StringJoin(" ", p.argv);
+    GSCHED_INFO << "[gsched-launcher] launch process pid: " << p.pid
+                << " argv: " << gsched::util::StringJoin(" ", p.argv);
     processes.emplace_back(std::move(p));
   }
 
@@ -86,7 +85,7 @@ int main(int argc, char *argv[]) {
             p.exit_code = code;
             if (p.exit_code) {
               GSCHED_ERROR << "[gsched-launcher] process " << p.pid
-                           << " stopped code=" << p.exit_code;
+                           << " stopped, code: " << p.exit_code;
             }
             if (std::any_of(processes.begin(), processes.end(),
                             [](auto &p) { return p.exit_code == -1; })) {
