@@ -49,6 +49,10 @@ public:
     name2library_.erase(name);
   }
 
+  bool CheckLibrary(const std::string &name) const {
+    return name2library_.count(name);
+  }
+
   template <typename T> void RegisterComponent(std::string name) {
     if (name2builder_.count(name)) {
       throw std::logic_error("component " + name + " exists");
