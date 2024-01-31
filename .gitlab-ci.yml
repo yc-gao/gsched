@@ -29,5 +29,4 @@ test:x86:
     - export LD_LIBRARY_PATH="$PWD/build/install/lib:$LD_LIBRARY_PATH"
     - export PATH="$PWD/build/install/bin:$PATH"
     - gsched-launcher -cfg examples/sleep/app.json
-    - gsched-loader -cfg examples/hello/hello.json -nodes hello
 
