@@ -78,11 +78,10 @@ int main(int argc, char *argv[], char **environ) {
           } break;
           default: {
             int wstatus;
-            pid_t pid = wait(&wstatus);
-            int code = WEXITSTATUS(wstatus);
+            pid_t pid = waitpid(-1, &wstatus, WNOHANG);
             auto &p = *std::find_if(processes.begin(), processes.end(),
                                     [pid](auto &&p) { return p.pid == pid; });
-            p.exit_code = code;
+            p.exit_code = WEXITSTATUS(wstatus);
             if (p.exit_code) {
               GSCHED_ERROR << "[gsched-launcher] process " << p.pid
                            << " stopped, code: " << p.exit_code;
