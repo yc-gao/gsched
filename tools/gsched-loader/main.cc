@@ -1,6 +1,7 @@
 #include <regex>
 
 #include "asio/io_context.hpp"
+#include "asio/signal_set.hpp"
 #include "gflags/gflags.h"
 
 #include "gsched/gsched.h"
@@ -31,7 +32,25 @@ int main(int argc, char *argv[]) {
                  [&](const std::string &node) {
                    return gsched::SchedulerClient(&ctx, cfg, node);
                  });
-  // TODO: SIGINT, SIGTERM
+
+  asio::signal_set signals(ctx, SIGINT, SIGTERM);
+  signals.async_wait([&](const asio::error_code &err, int) {
+    if (!err) {
+      for (auto &client : clients) {
+        client.Stop();
+      }
+    }
+  });
+
+  for (auto &client : clients) {
+    client.OnStop([&]() {
+      if (std::all_of(clients.begin(), clients.end(),
+                      [](auto &client) { return client.Stopped(); })) {
+        signals.cancel();
+      }
+    });
+  }
+
   ctx.run();
   return 0;
 }

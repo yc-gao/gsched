@@ -12,6 +12,15 @@ public:
   SchedulerServer(asio::io_context *ctx, gsched::AppConfig cfg) {
     // TODO:
   }
+  void Stop() {
+    // TODO: impl
+  }
+  template <typename F> void OnStop(F &&cb) {
+    // TODO: impl
+  }
+  bool Stopped() const {
+    // TODO: impl
+  }
 };
 
 class SchedulerClient {
@@ -19,6 +28,15 @@ public:
   SchedulerClient(asio::io_context *ctx, gsched::AppConfig cfg,
                   std::string node) {
     // TODO:
+  }
+  void Stop() {
+    // TODO: impl
+  }
+  template <typename F> void OnStop(F &&cb) {
+    // TODO: impl
+  }
+  bool Stopped() const {
+    // TODO: impl
   }
 };
 

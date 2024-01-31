@@ -1,4 +1,5 @@
 #include "asio/io_context.hpp"
+#include "asio/signal_set.hpp"
 #include "gflags/gflags.h"
 
 #include "gsched/gsched.h"
@@ -14,8 +15,16 @@ int main(int argc, char *argv[]) {
   GSCHED_INFO << "[server] cfg: " << cfg.ToString() << std::endl;
 
   asio::io_context ctx;
-  gsched::SchedulerServer s(&ctx, std::move(cfg));
-  // TODO: SIGINT, SIGTERM
+  gsched::SchedulerServer server(&ctx, std::move(cfg));
+
+  asio::signal_set signals(ctx, SIGINT, SIGTERM);
+  signals.async_wait([&](const asio::error_code &err, int) {
+    if (!err) {
+      server.Stop();
+    }
+  });
+
+  server.OnStop([&]() { signals.cancel(); });
   ctx.run();
   return 0;
 }
