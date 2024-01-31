@@ -1,9 +1,11 @@
 #pragma once
+#include <memory>
 #include <string>
 
 #include "asio/io_context.hpp"
 
 #include "gsched/AppConfig.h"
+#include "gsched/Component.h"
 
 namespace gsched {
 
@@ -28,12 +30,15 @@ public:
 };
 
 class SchedulerClient {
+  std::unique_ptr<Component> comp_;
+
 public:
   SchedulerClient(asio::io_context *ctx, gsched::AppConfig cfg,
-                  std::string node) {
+                  gsched::NodeConfig node_cfg)
+      : comp_(ComponentRegistry::Instance()->CreateComponent(
+            node_cfg.library, node_cfg.component)) {
     (void)ctx;
     (void)cfg;
-    (void)node;
     // TODO:
   }
   void Stop() {

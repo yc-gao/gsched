@@ -30,7 +30,12 @@ int main(int argc, char *argv[]) {
   std::vector<gsched::SchedulerClient> clients;
   std::transform(nodes.begin(), nodes.end(), std::back_inserter(clients),
                  [&](const std::string &node) {
-                   return gsched::SchedulerClient(&ctx, cfg, node);
+                   return gsched::SchedulerClient(
+                       &ctx, cfg,
+                       *std::find_if(cfg.nodes.begin(), cfg.nodes.end(),
+                                     [&](const auto &node_cfg) {
+                                       return node_cfg.node == node;
+                                     }));
                  });
 
   asio::signal_set signals(ctx, SIGINT, SIGTERM);
