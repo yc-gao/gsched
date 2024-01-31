@@ -18,8 +18,20 @@ class SchedulerEndpoint
   asio::local::stream_protocol::socket sock_;
 
   SchedulerEndpoint(asio::local::stream_protocol::socket sock)
-      : sock_(std::move(sock)) {
-    // TODO:
+      : sock_(std::move(sock)) {}
+
+public:
+  asio::local::stream_protocol::socket &Socket() { return sock_; }
+
+  static std::shared_ptr<SchedulerEndpoint>
+  Create(asio::local::stream_protocol::socket sock) {
+    return std::shared_ptr<SchedulerEndpoint>(
+        new SchedulerEndpoint(std::move(sock)));
+  }
+
+  static std::shared_ptr<SchedulerEndpoint> Create(asio::io_context *ctx) {
+    return std::shared_ptr<SchedulerEndpoint>(
+        new SchedulerEndpoint(asio::local::stream_protocol::socket(*ctx)));
   }
 };
 
