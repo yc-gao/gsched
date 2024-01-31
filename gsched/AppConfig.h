@@ -44,9 +44,11 @@ struct ConnConfig : public BaseConfig<ConnConfig> {
 
 struct ProcessConfig : public BaseConfig<ProcessConfig> {
   std::string name;
-  std::string type;
+  std::vector<std::string> argv;
+  std::string type{"custom"};
   std::vector<std::string> nodes;
-  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ProcessConfig, name, type, nodes)
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ProcessConfig, name, argv, type,
+                                              nodes)
 };
 
 struct AppConfig : public BaseConfig<AppConfig> {

@@ -1,13 +1,101 @@
+#include <signal.h>
+#include <spawn.h>
+#include <sys/wait.h>
+
+#include <algorithm>
+#include <vector>
+
+#include "asio/io_context.hpp"
+#include "asio/signal_set.hpp"
 #include "gflags/gflags.h"
 
 #include "gsched/gsched.h"
+#include "gsched/utils/StringUtils.h"
 
 DEFINE_string(cfg, "", "app config");
+
+struct Process {
+  std::string name;
+  std::vector<std::string> argv;
+
+  pid_t pid;
+  int exit_code{-1};
+};
 
 int main(int argc, char *argv[]) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
 
   auto cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
-  // TODO:
+  std::vector<Process> processes;
+  for (auto &&p_cfg : cfg.processes) {
+    Process p;
+    p.name = p_cfg.name;
+    if (p_cfg.type == "master") {
+      p.argv.push_back("gsched-server");
+      p.argv.push_back("-cfg");
+      p.argv.push_back(FLAGS_cfg);
+    } else if (p_cfg.type == "client") {
+      p.argv.push_back("gsched-loader");
+      p.argv.push_back("-cfg");
+      p.argv.push_back(FLAGS_cfg);
+      p.argv.push_back("-nodes");
+      p.argv.push_back(gsched::util::StringJoin(",", p_cfg.nodes));
+    } else {
+      p.argv = p_cfg.argv;
+    }
+    std::vector<char *> tmp;
+    std::transform(p.argv.begin(), p.argv.end(), std::back_inserter(tmp),
+                   [](std::string &arg) { return &arg.at(0); });
+    tmp.push_back(NULL);
+    if (posix_spawnp(&p.pid, tmp[0], NULL, NULL, tmp.data(), NULL)) {
+      GSCHED_ERROR << "[gsched-launcher] spawn process failed, args: "
+                   << gsched::util::StringJoin(" ", p.argv);
+      for (auto &p : processes) {
+        kill(p.pid, SIGTERM);
+      }
+      break;
+    }
+    GSCHED_INFO << "[gsched-launcher] launch process pid=" << p.pid
+                << " argv=" << gsched::util::StringJoin(" ", p.argv);
+    processes.emplace_back(std::move(p));
+  }
+
+  asio::io_context ctx;
+  asio::signal_set signals(ctx, SIGINT, SIGTERM, SIGCHLD);
+
+  std::function<void(const asio::error_code &, int)> cb =
+      [&](const asio::error_code &err, int signal) {
+        if (!err) {
+          switch (signal) {
+          case SIGINT:
+          case SIGTERM: {
+            for (auto &p : processes) {
+              kill(p.pid, SIGTERM);
+            }
+            signals.async_wait(cb);
+          } break;
+          default: {
+            int wstatus;
+            pid_t pid = wait(&wstatus);
+            int code = WEXITSTATUS(wstatus);
+            auto &p = *std::find_if(processes.begin(), processes.end(),
+                                    [pid](auto &&p) { return p.pid == pid; });
+            p.exit_code = code;
+            if (std::any_of(processes.begin(), processes.end(),
+                            [](auto &p) { return p.exit_code == -1; })) {
+              signals.async_wait(cb);
+            }
+          } break;
+          }
+        }
+      };
+  if (processes.size()) {
+    signals.async_wait(cb);
+  }
+  ctx.run();
+  for (auto &p : processes) {
+    GSCHED_INFO << "[gsched-launcher] prepare to shutdown process " << p.pid;
+  }
+  GSCHED_INFO << "[gsched-launcher] all processes shutdown";
   return 0;
 }
