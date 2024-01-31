@@ -34,13 +34,15 @@ int main(int argc, char *argv[]) {
                  });
 
   asio::signal_set signals(ctx, SIGINT, SIGTERM);
-  signals.async_wait([&](const asio::error_code &err, int) {
-    if (!err) {
-      for (auto &client : clients) {
-        client.Stop();
+  if (clients.size()) {
+    signals.async_wait([&](const asio::error_code &err, int) {
+      if (!err) {
+        for (auto &client : clients) {
+          client.Stop();
+        }
       }
-    }
-  });
+    });
+  }
 
   for (auto &client : clients) {
     client.OnStop([&]() {
