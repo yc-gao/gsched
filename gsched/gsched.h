@@ -2,11 +2,11 @@
 
 #include "AppConfig.h"
 #include "Component.h"
-#include "logging.h"
 #include "Scheduler.h"
+#include "logging.h"
 
 namespace gsched {
 
-void Init(int argc, char *argv[]);
+void Init(const char *argv0);
 
 }

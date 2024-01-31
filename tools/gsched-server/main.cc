@@ -8,7 +8,7 @@ DEFINE_string(cfg, "", "app config");
 
 int main(int argc, char *argv[]) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
-  gsched::Init(argc, argv);
+  gsched::Init(argv[0]);
 
   auto cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
 

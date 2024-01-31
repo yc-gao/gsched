@@ -4,6 +4,6 @@
 
 namespace gsched {
 
-void Init(int argc, char *argv[]) { InitLogging(argv[0]); }
+void Init(const char *argv0) { InitLogging(argv0); }
 
 } // namespace gsched
