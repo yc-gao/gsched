@@ -77,7 +77,7 @@ public:
     if (!CheckLibrary(library)) {
       RegisterLibrary(library);
     }
-    return name2builder_.at(name)();
+    return CreateComponent(name);
   }
 
   GSCHED_DECLARE_SINGLETON(ComponentRegistry)
