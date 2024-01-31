@@ -38,7 +38,7 @@ public:
     if (handler == NULL) {
       throw std::runtime_error(dlerror());
     }
-    name2library_.emplace(std::move(library),
+    name2library_.emplace(library,
                           std::unique_ptr<void, LibraryDeleter>(handler));
   }
 
