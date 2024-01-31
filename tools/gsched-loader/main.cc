@@ -4,6 +4,7 @@
 #include "gflags/gflags.h"
 
 #include "gsched/gsched.h"
+#include "gsched/utils/StringUtils.h"
 
 DEFINE_string(cfg, "", "app config");
 DEFINE_string(nodes, "", "node list");
@@ -21,7 +22,8 @@ int main(int argc, char *argv[]) {
             std::sregex_token_iterator(), std::back_inserter(nodes));
 
   GSCHED_INFO << "[loader] cfg: " << cfg.ToString() << std::endl;
-  GSCHED_INFO << "[loader] nodes: " << FLAGS_nodes << std::endl;
+  GSCHED_INFO << "[loader] nodes: " << gsched::util::StringJoin(",", nodes)
+              << std::endl;
 
   asio::io_context ctx;
   std::vector<gsched::SchedulerClient> clients;
