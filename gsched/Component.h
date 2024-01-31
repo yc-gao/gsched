@@ -30,21 +30,6 @@ class ComponentRegistry {
       name2builder_;
 
 public:
-  template <typename T> void RegisterComponent(std::string name) {
-    if (name2builder_.count(name)) {
-      throw std::logic_error("component " + name + " exists");
-    }
-    name2builder_.emplace(std::move(name),
-                          []() { return std::make_unique<T>(); });
-  }
-
-  void UnRegisterComponent(const std::string &name) {
-    if (!name2builder_.count(name)) {
-      throw std::logic_error("unknown component " + name);
-    }
-    name2builder_.erase(name);
-  }
-
   void RegisterLibrary(std::string name, const std::string &library) {
     if (name2library_.count(name)) {
       throw std::logic_error("library" + name + " exists");
@@ -62,6 +47,21 @@ public:
       throw std::logic_error("unknown library " + name);
     }
     name2library_.erase(name);
+  }
+
+  template <typename T> void RegisterComponent(std::string name) {
+    if (name2builder_.count(name)) {
+      throw std::logic_error("component " + name + " exists");
+    }
+    name2builder_.emplace(std::move(name),
+                          []() { return std::make_unique<T>(); });
+  }
+
+  void UnRegisterComponent(const std::string &name) {
+    if (!name2builder_.count(name)) {
+      throw std::logic_error("unknown component " + name);
+    }
+    name2builder_.erase(name);
   }
 
   std::unique_ptr<Component> CreateComponent(const std::string &name) {
