@@ -48,7 +48,7 @@ int main(int argc, char *argv[]) {
                    [](std::string &arg) { return &arg.at(0); });
     tmp.push_back(NULL);
     if (posix_spawnp(&p.pid, tmp[0], NULL, NULL, tmp.data(), NULL)) {
-      GSCHED_ERROR << "[gsched-launcher] spawn process failed, args: "
+      GSCHED_ERROR << "[gsched-launcher] spawn process failed, args="
                    << gsched::util::StringJoin(" ", p.argv);
       for (auto &p : processes) {
         kill(p.pid, SIGTERM);
@@ -69,7 +69,10 @@ int main(int argc, char *argv[]) {
           switch (signal) {
           case SIGINT:
           case SIGTERM: {
+            GSCHED_INFO << "[gsched-launcher] recv signal " << signal
+                        << " prepare to shutdown";
             for (auto &p : processes) {
+              GSCHED_INFO << "[gsched-launcher] shutdown process " << p.pid;
               kill(p.pid, SIGTERM);
             }
             signals.async_wait(cb);
@@ -81,6 +84,10 @@ int main(int argc, char *argv[]) {
             auto &p = *std::find_if(processes.begin(), processes.end(),
                                     [pid](auto &&p) { return p.pid == pid; });
             p.exit_code = code;
+            if (p.exit_code) {
+              GSCHED_ERROR << "[gsched-launcher] process " << p.pid
+                           << " stopped code=" << p.exit_code;
+            }
             if (std::any_of(processes.begin(), processes.end(),
                             [](auto &p) { return p.exit_code == -1; })) {
               signals.async_wait(cb);
@@ -93,9 +100,6 @@ int main(int argc, char *argv[]) {
     signals.async_wait(cb);
   }
   ctx.run();
-  for (auto &p : processes) {
-    GSCHED_INFO << "[gsched-launcher] prepare to shutdown process " << p.pid;
-  }
   GSCHED_INFO << "[gsched-launcher] all processes shutdown";
   return 0;
 }
