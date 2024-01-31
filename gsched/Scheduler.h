@@ -3,26 +3,22 @@
 #include <string>
 
 #include "asio/io_context.hpp"
+#include "asio/local/stream_protocol.hpp"
 
 #include "gsched/AppConfig.h"
 #include "gsched/Component.h"
+#include "gsched/common.h"
 
 namespace gsched {
 
 namespace scheduler_detail {
 
-class SchedulerEndpoint {
-  asio::io_context *ctx_;
+class SchedulerEndpoint
+    : public std::enable_shared_from_this<SchedulerEndpoint> {
+  asio::local::stream_protocol::socket sock_;
 
-public:
-  SchedulerEndpoint(asio::io_context *ctx) : ctx_(ctx) {
-    // TODO:
-  }
-
-  void StartClient() {
-    // TODO:
-  }
-  void StartServer() {
+  SchedulerEndpoint(asio::local::stream_protocol::socket sock)
+      : sock_(std::move(sock)) {
     // TODO:
   }
 };
@@ -33,14 +29,21 @@ class SchedulerServer {
   asio::io_context *ctx_;
   const gsched::AppConfig cfg_;
 
-  scheduler_detail::SchedulerEndpoint server_endpoint_;
+  asio::local::stream_protocol::acceptor acceptor_;
+
+  void DoAccept() {
+    acceptor_.async_accept([](const asio::error_code &ec,
+                              asio::local::stream_protocol::socket peer) {
+      // TODO:
+    });
+  }
 
 public:
   SchedulerServer(asio::io_context *ctx, gsched::AppConfig cfg)
-      : ctx_(ctx), cfg_(std::move(cfg)), server_endpoint_(ctx_) {
-    server_endpoint_.StartServer();
-    // TODO:
+      : ctx_(ctx), cfg_(std::move(cfg)), acceptor_(*ctx_, GSCHED_SERVER_PATH) {
+    DoAccept();
   }
+
   void Stop() {
     // TODO: impl
   }
@@ -59,17 +62,15 @@ class SchedulerClient {
   const gsched::AppConfig cfg_;
   const gsched::NodeConfig node_;
 
-  scheduler_detail::SchedulerEndpoint cilent_endpoint_;
   std::unique_ptr<Component> comp_;
 
 public:
   SchedulerClient(asio::io_context *ctx, gsched::AppConfig cfg,
                   gsched::NodeConfig node)
       : ctx_(ctx), cfg_(std::move(cfg)), node_(std::move(node)),
-        cilent_endpoint_(ctx_),
         comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
                                                              node_.component)) {
-    cilent_endpoint_.StartClient();
+    // TODO: impl
   }
   void Stop() {
     // TODO: impl
