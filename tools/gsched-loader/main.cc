@@ -31,6 +31,7 @@ int main(int argc, char *argv[]) {
                  [&](const std::string &node) {
                    return gsched::SchedulerClient(&ctx, cfg, node);
                  });
+  // TODO: SIGINT, SIGTERM
   ctx.run();
   return 0;
 }

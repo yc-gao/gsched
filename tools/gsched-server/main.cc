@@ -15,6 +15,7 @@ int main(int argc, char *argv[]) {
 
   asio::io_context ctx;
   gsched::SchedulerServer s(&ctx, std::move(cfg));
+  // TODO: SIGINT, SIGTERM
   ctx.run();
   return 0;
 }
