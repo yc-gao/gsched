@@ -9,11 +9,36 @@
 
 namespace gsched {
 
-class SchedulerServer {
+namespace scheduler_detail {
+
+class SchedulerEndpoint {
+  asio::io_context *ctx_;
+
 public:
-  SchedulerServer(asio::io_context *ctx, gsched::AppConfig cfg) {
-    (void)ctx;
-    (void)cfg;
+  SchedulerEndpoint(asio::io_context *ctx) : ctx_(ctx) {
+    // TODO:
+  }
+
+  void StartClient() {
+    // TODO:
+  }
+  void StartServer() {
+    // TODO:
+  }
+};
+
+} // namespace scheduler_detail
+
+class SchedulerServer {
+  asio::io_context *ctx_;
+  const gsched::AppConfig cfg_;
+
+  scheduler_detail::SchedulerEndpoint server_endpoint_;
+
+public:
+  SchedulerServer(asio::io_context *ctx, gsched::AppConfig cfg)
+      : ctx_(ctx), cfg_(std::move(cfg)), server_endpoint_(ctx_) {
+    server_endpoint_.StartServer();
     // TODO:
   }
   void Stop() {
@@ -30,16 +55,21 @@ public:
 };
 
 class SchedulerClient {
+  asio::io_context *ctx_;
+  const gsched::AppConfig cfg_;
+  const gsched::NodeConfig node_;
+
+  scheduler_detail::SchedulerEndpoint cilent_endpoint_;
   std::unique_ptr<Component> comp_;
 
 public:
   SchedulerClient(asio::io_context *ctx, gsched::AppConfig cfg,
-                  gsched::NodeConfig node_cfg)
-      : comp_(ComponentRegistry::Instance()->CreateComponent(
-            node_cfg.library, node_cfg.component)) {
-    (void)ctx;
-    (void)cfg;
-    // TODO:
+                  gsched::NodeConfig node)
+      : ctx_(ctx), cfg_(std::move(cfg)), node_(std::move(node)),
+        cilent_endpoint_(ctx_),
+        comp_(ComponentRegistry::Instance()->CreateComponent(node.library,
+                                                             node.component)) {
+    cilent_endpoint_.StartClient();
   }
   void Stop() {
     // TODO: impl
