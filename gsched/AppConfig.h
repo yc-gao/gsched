@@ -35,11 +35,28 @@ struct NodeConfig : public BaseConfig<NodeConfig> {
   NLOHMANN_DEFINE_TYPE_INTRUSIVE(NodeConfig, node, library, component)
 };
 
+struct ConnConfig : public BaseConfig<ConnConfig> {
+  std::string channel;
+  std::string src;
+  std::vector<std::string> dsts;
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE(ConnConfig, channel, src, dsts)
+};
+
+struct ProcessConfig : public BaseConfig<ProcessConfig> {
+  std::string name;
+  std::string type;
+  std::vector<std::string> nodes;
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ProcessConfig, name, type, nodes)
+};
+
 struct AppConfig : public BaseConfig<AppConfig> {
   std::string name;
   std::vector<NodeConfig> nodes;
+  std::vector<ConnConfig> conns;
+  std::vector<ProcessConfig> processes;
 
-  NLOHMANN_DEFINE_TYPE_INTRUSIVE(AppConfig, name, nodes)
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(AppConfig, name, nodes, conns,
+                                              processes)
 };
 
 } // namespace gsched
@@ -61,6 +78,24 @@ inline void from_json(const nlohmann::json &j,
     val["node"] = el.key();
     gsched::NodeConfig node = val;
     nodes.emplace_back(std::move(node));
+  }
+}
+
+inline void to_json(nlohmann::json &j,
+                    const std::vector<gsched::ProcessConfig> &processes) {
+  for (auto &&proc : processes) {
+    nlohmann::json tmp = proc;
+    tmp.erase("name");
+    j[proc.name] = std::move(tmp);
+  }
+}
+inline void from_json(const nlohmann::json &j,
+                      std::vector<gsched::ProcessConfig> &processes) {
+  for (auto &el : j.items()) {
+    nlohmann::json val = el.value();
+    val["name"] = el.key();
+    gsched::ProcessConfig proc = val;
+    processes.emplace_back(std::move(proc));
   }
 }
 

@@ -5,5 +5,17 @@
       "library": "libhello.so",
       "component": "hello"
     }
+  },
+  "conns": [],
+  "processes": {
+    "gsched_master": {
+      "type": "master"
+    },
+    "hello_client": {
+      "type": "client",
+      "nodes": [
+        "hello"
+      ]
+    }
   }
 }
