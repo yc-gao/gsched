@@ -24,7 +24,11 @@ int main(int argc, char *argv[]) {
   GSCHED_INFO << "[loader] nodes: " << FLAGS_nodes << std::endl;
 
   asio::io_context ctx;
-  gsched::SchedulerClient s(&ctx, std::move(cfg), std::move(nodes));
+  std::vector<gsched::SchedulerClient> clients;
+  std::transform(nodes.begin(), nodes.end(), std::back_inserter(clients),
+                 [&](const std::string &node) {
+                   return gsched::SchedulerClient(&ctx, cfg, node);
+                 });
   ctx.run();
   return 0;
 }

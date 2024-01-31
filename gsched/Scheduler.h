@@ -1,5 +1,5 @@
 #pragma once
-#include <vector>
+#include <string>
 
 #include "asio/io_context.hpp"
 
@@ -17,7 +17,7 @@ public:
 class SchedulerClient {
 public:
   SchedulerClient(asio::io_context *ctx, gsched::AppConfig cfg,
-                  std::vector<std::string> nodes) {
+                  std::string node) {
     // TODO:
   }
 };
