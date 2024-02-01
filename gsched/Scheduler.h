@@ -1,9 +1,14 @@
 #pragma once
+#include <cstring>
+#include <deque>
 #include <memory>
 #include <string>
 
 #include "asio/io_context.hpp"
 #include "asio/local/stream_protocol.hpp"
+#include "asio/read.hpp"
+#include "asio/streambuf.hpp"
+#include "asio/write.hpp"
 
 #include "gsched/AppConfig.h"
 #include "gsched/Component.h"
@@ -14,14 +19,81 @@ namespace gsched {
 
 namespace scheduler_detail {
 
+struct Packet {
+  enum Type {
+    CONNECT,
+    ASKRUN,
+  };
+
+  Type type;
+  char node[64];
+};
+
 class SchedulerEndpoint
     : public std::enable_shared_from_this<SchedulerEndpoint> {
   asio::local::stream_protocol::socket sock_;
 
+  // send fields
+  // TODO: maybe use packet pool
+  std::deque<std::unique_ptr<Packet>> sbuf_;
+
+  // recv fields
+  asio::streambuf rbuf_;
+
   SchedulerEndpoint(asio::local::stream_protocol::socket sock)
       : sock_(std::move(sock)) {}
 
+  void StartRecv() {
+    asio::async_read(
+        sock_, rbuf_, asio::transfer_at_least(sizeof(Packet) - rbuf_.size()),
+        [this, self = this->shared_from_this()](const asio::error_code &ec,
+                                                std::size_t bytes_transferred) {
+          GSCHED_CHECK(!ec) << ec.message();
+          while (rbuf_.size() >= sizeof(Packet)) {
+            const Packet *packet =
+                reinterpret_cast<const Packet *>(rbuf_.data().data());
+            // TODO: dispatch packet, maybe return
+            rbuf_.consume(sizeof(Packet));
+          }
+          StartRecv();
+        });
+  }
+
+  void StartSend() {
+    const Packet *packet = sbuf_.front().get();
+    asio::async_write(
+        sock_, asio::buffer(packet, sizeof(Packet)),
+        [this, self = this->shared_from_this()](const asio::error_code &ec,
+                                                std::size_t bytes_transferred) {
+          GSCHED_CHECK(!ec) << ec.message();
+          GSCHED_CHECK(bytes_transferred == sizeof(Packet));
+          sbuf_.pop_front();
+          if (sbuf_.size()) {
+            StartSend();
+          }
+        });
+  }
+
 public:
+  void SendPacket(std::unique_ptr<Packet> packet) {
+    sbuf_.emplace_back(std::move(packet));
+    if (sbuf_.size() == 1) {
+      StartSend();
+    }
+  }
+  void Connect(const std::string &node) {
+    GSCHED_CHECK(node.size() <= (sizeof(Packet::node) - 1));
+    auto packet = std::make_unique<Packet>();
+    packet->type = Packet::CONNECT;
+    strncpy(packet->node, node.c_str(), sizeof(Packet::node));
+    SendPacket(std::move(packet));
+  }
+  void AskRun() {
+    auto packet = std::make_unique<Packet>();
+    packet->type = Packet::ASKRUN;
+    SendPacket(std::move(packet));
+  }
+
   asio::local::stream_protocol::socket &Socket() { return sock_; }
   static std::shared_ptr<SchedulerEndpoint>
   Create(asio::local::stream_protocol::socket sock) {
@@ -86,6 +158,7 @@ class SchedulerClient {
   asio::steady_timer timer_;
 
   std::unique_ptr<Component> comp_;
+  std::shared_ptr<scheduler_detail::SchedulerEndpoint> server_;
 
   template <typename F>
   void DoConnect(asio::local::stream_protocol::endpoint endpoint, F &&cb,
@@ -120,12 +193,16 @@ public:
       : ctx_(ctx), cfg_(std::move(cfg)), node_(std::move(node)), timer_(*ctx_),
         comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
                                                              node_.component)) {
-    DoConnect(GSCHED_SERVER_PATH,
-              [](const asio::error_code &ec,
-                 std::shared_ptr<scheduler_detail::SchedulerEndpoint> server) {
-                // TODO: impl
-              });
-    // TODO: impl
+    DoConnect(
+        GSCHED_SERVER_PATH,
+        [this](const asio::error_code &ec,
+               std::shared_ptr<scheduler_detail::SchedulerEndpoint> server) {
+          // TODO: deal with ec
+          server_ = std::move(server);
+          server_->Connect(node_.node);
+          server_->AskRun();
+          // TODO: run callbak
+        });
   }
   void Stop() {
     // TODO: impl
