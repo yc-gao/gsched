@@ -243,18 +243,6 @@ public:
       : ctx_(ctx), cfg_(std::move(cfg)), acceptor_(*ctx_, GSCHED_SERVER_PATH) {
     DoAccept();
   }
-
-  void Stop() {
-    // TODO: impl
-  }
-  template <typename F> void OnStop(F &&cb) {
-    (void)cb;
-    // TODO: impl
-  }
-  bool Stopped() const {
-    return false;
-    // TODO: impl
-  }
 };
 
 class SchedulerClient {

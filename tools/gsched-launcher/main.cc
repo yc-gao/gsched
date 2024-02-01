@@ -115,9 +115,10 @@ int main(int argc, char *argv[], char **environ) {
             if (pid <= 0) {
               break;
             }
-            auto &p = *std::find_if(all_processes.begin(), all_processes.end(),
-                                    [&](auto &p) { return p->pid == pid; });
-            p->pid = -1;
+            all_processes.erase(
+                std::remove_if(all_processes.begin(), all_processes.end(),
+                               [pid](auto &p) { return p->pid == pid; }),
+                all_processes.end());
             GSCHED_ERROR << "[gsched-launcher] process " << pid
                          << " stopped, code: " << WEXITSTATUS(wstatus);
           }

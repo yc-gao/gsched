@@ -14,6 +14,7 @@ int main(int argc, char *argv[]) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
   gsched::Init(argv[0]);
 
+  // load config
   auto cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
 
   std::vector<std::string> nodes;
@@ -26,6 +27,7 @@ int main(int argc, char *argv[]) {
   GSCHED_INFO << "[loader] nodes: " << gsched::util::StringJoin(",", nodes)
               << std::endl;
 
+  // wait for shutdown
   asio::io_context ctx;
   std::vector<std::unique_ptr<gsched::SchedulerClient>> clients;
   std::transform(nodes.begin(), nodes.end(), std::back_inserter(clients),
@@ -39,6 +41,14 @@ int main(int argc, char *argv[]) {
                  });
 
   asio::signal_set signals(ctx, SIGINT, SIGTERM);
+  for (auto &client : clients) {
+    client->OnStop([&]() {
+      if (std::all_of(clients.begin(), clients.end(),
+                      [](auto &client) { return client->Stopped(); })) {
+        signals.cancel();
+      }
+    });
+  }
   if (clients.size()) {
     signals.async_wait([&](const asio::error_code &err, int) {
       if (err == asio::error::operation_aborted) {
@@ -47,15 +57,6 @@ int main(int argc, char *argv[]) {
       GSCHED_CHECK(!err) << err.message();
       for (auto &client : clients) {
         client->Stop();
-      }
-    });
-  }
-
-  for (auto &client : clients) {
-    client->OnStop([&]() {
-      if (std::all_of(clients.begin(), clients.end(),
-                      [](auto &client) { return client->Stopped(); })) {
-        signals.cancel();
       }
     });
   }
