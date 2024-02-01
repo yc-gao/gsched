@@ -199,42 +199,46 @@ class SchedulerServer {
       node2client_;
   std::size_t barrier_counter_{0};
 
-  void DoBarrier() {
+  bool running_{true};
+
+  template <typename T> void DoBarrier(T client) {
     if (++barrier_counter_ == cfg_.nodes.size()) {
       barrier_counter_ = 0;
       for (auto &&item : node2client_) {
         item.second->Reply();
-        item.second->OnBarrier([this]() { DoBarrier(); });
+        item.second->OnBarrier([this, client]() { DoBarrier(client); });
       }
     }
   }
 
-  void DoAskRun(std::shared_ptr<scheduler_detail::SchedulerEndpoint> client) {
-    client->Reply();
-    client->OnAskRun([this, client]() { DoAskRun(client); });
+  template <typename T> void DoAskRun(T client) {
+    // TODO: use scheduler to shutdown
+    if (running_) {
+      client->Reply();
+      client->OnAskRun([this, client]() { DoAskRun(client); });
+    } else {
+      client->Close();
+    }
   }
 
   void DoAccept() {
-    acceptor_.async_accept([this](const asio::error_code &ec,
-                                  asio::local::stream_protocol::socket peer) {
+    acceptor_.async_accept([this](const asio::error_code &ec, auto peer) {
       if (ec == asio::error::operation_aborted) {
         return;
       }
       GSCHED_CHECK(!ec) << ec.message();
-      if (!ec) {
-        auto client =
-            scheduler_detail::SchedulerEndpoint::Create(std::move(peer));
-        client->OnConnect([this, client](std::string node) {
-          node2client_.emplace(std::move(node), client);
-          if (node2client_.size() == cfg_.nodes.size()) {
-            acceptor_.cancel();
-          }
+      auto client =
+          scheduler_detail::SchedulerEndpoint::Create(std::move(peer));
+      client->OnConnect([this, client](std::string node) {
+        node2client_.emplace(std::move(node), client);
+        if (node2client_.size() == cfg_.nodes.size()) {
+          acceptor_.cancel();
+        }
 
-          client->OnBarrier([this]() { DoBarrier(); });
-          client->OnAskRun([this, client]() { DoAskRun(client); });
-        });
-        client->StartRecv();
-      }
+        client->OnBarrier([this, client]() { DoBarrier(client); });
+        client->OnAskRun([this, client]() { DoAskRun(client); });
+      });
+      client->StartRecv();
     });
   }
 
@@ -242,6 +246,17 @@ public:
   SchedulerServer(asio::io_context *ctx, gsched::AppConfig cfg)
       : ctx_(ctx), cfg_(std::move(cfg)), acceptor_(*ctx_, GSCHED_SERVER_PATH) {
     DoAccept();
+  }
+
+  void Stop() {
+    for (auto &item : node2client_) {
+      item.second->OnClose([this, name = item.first]() {
+        node2client_.erase(name);
+        if (node2client_.empty()) {
+        }
+      });
+    }
+    running_ = false;
   }
 };
 
@@ -269,9 +284,6 @@ class SchedulerClient {
               timer_.expires_after(std::chrono::milliseconds(100));
               timer_.async_wait([this, endpoint, cb = std::forward<F>(cb),
                                  retry](const asio::error_code &ec) mutable {
-                if (ec == asio::error::operation_aborted) {
-                  return;
-                }
                 GSCHED_CHECK(!ec) << ec.message();
                 DoConnect(endpoint, std::forward<F>(cb), retry - 1);
               });
@@ -297,35 +309,19 @@ public:
       : ctx_(ctx), cfg_(std::move(cfg)), node_(std::move(node)), timer_(*ctx_),
         comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
                                                              node_.component)) {
-    DoConnect(
-        GSCHED_SERVER_PATH,
-        [this](const asio::error_code &ec,
-               std::shared_ptr<scheduler_detail::SchedulerEndpoint> server) {
-          GSCHED_CHECK(!ec) << ec.message();
-          server_ = std::move(server);
-          server_->StartRecv();
-          server_->Connect(node_.node);
-          server_->Barrier();
-          server_->OnReply([this](int code) {
-            GSCHED_CHECK(!code) << "undefined reply code: " << code;
-            server_->AskRun();
-            server_->OnReply([this](int code) {
-              GSCHED_CHECK(!code) << "undefined reply code: " << code;
-              DoAskRun();
-            });
-          });
-        });
-  }
-  void Stop() {
-    // TODO: impl
-  }
-  template <typename F> void OnStop(F &&cb) {
-    (void)cb;
-    // TODO: impl
-  }
-  bool Stopped() const {
-    return false;
-    // TODO: impl
+    DoConnect(GSCHED_SERVER_PATH,
+              [this](const asio::error_code &ec, auto server) {
+                GSCHED_CHECK(!ec) << ec.message();
+                server_ = std::move(server);
+                server_->StartRecv();
+                server_->Connect(node_.node);
+                server_->AskRun();
+                server_->OnReply([this](int code) {
+                  GSCHED_CHECK(!code) << "undefined reply code: " << code;
+                  DoAskRun();
+                });
+                server_->OnClose([this]() { server_->Close(); });
+              });
   }
 };
 
