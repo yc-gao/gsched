@@ -298,7 +298,7 @@ class SchedulerClient {
     comp_->RunOnce();
     server_->AskRun();
     server_->OnReply([this](int code) {
-      GSCHED_CHECK(code) << "undefined reply code: " << code;
+      GSCHED_CHECK(!code) << "undefined reply code: " << code;
       DoAskRun();
     });
   }
@@ -319,10 +319,10 @@ public:
           server_->Connect(node_.node);
           server_->Barrier();
           server_->OnReply([this](int code) {
-            GSCHED_CHECK(code) << "undefined reply code: " << code;
+            GSCHED_CHECK(!code) << "undefined reply code: " << code;
             server_->AskRun();
             server_->OnReply([this](int code) {
-              GSCHED_CHECK(code) << "undefined reply code: " << code;
+              GSCHED_CHECK(!code) << "undefined reply code: " << code;
               DoAskRun();
             });
           });
