@@ -12,6 +12,7 @@
 
 #include "gsched/AppConfig.h"
 #include "gsched/Component.h"
+#include "gsched/Defer.h"
 #include "gsched/common.h"
 #include "gsched/logging.h"
 
@@ -50,10 +51,10 @@ class SchedulerEndpoint
                                                 std::size_t bytes_transferred) {
           GSCHED_CHECK(!ec) << ec.message();
           while (rbuf_.size() >= sizeof(Packet)) {
+            GSCHED_DEFER(rbuf_.consume(sizeof(Packet)));
             const Packet *packet =
                 reinterpret_cast<const Packet *>(rbuf_.data().data());
             // TODO: dispatch packet, maybe return
-            rbuf_.consume(sizeof(Packet));
           }
           StartRecv();
         });
