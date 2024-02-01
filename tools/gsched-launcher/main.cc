@@ -1,3 +1,4 @@
+#include <memory>
 #include <signal.h>
 #include <spawn.h>
 #include <sys/wait.h>
@@ -19,47 +20,68 @@ DEFINE_string(cfg, "", "app config");
 struct Process {
   std::string name;
   std::vector<std::string> argv;
+  std::vector<std::string> environ;
 
   pid_t pid;
-  int exit_code{-1};
 };
 
 int main(int argc, char *argv[], char **environ) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
 
+  // load config
   auto cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
-  std::vector<Process> processes;
-  for (auto &&p_cfg : cfg.processes) {
-    Process p;
-    p.name = p_cfg.name;
-    if (p_cfg.type == "master") {
-      p.argv.push_back("gsched-server");
-      p.argv.push_back("-cfg");
-      p.argv.push_back(FLAGS_cfg);
-    } else if (p_cfg.type == "client") {
-      p.argv.push_back("gsched-loader");
-      p.argv.push_back("-cfg");
-      p.argv.push_back(FLAGS_cfg);
-      p.argv.push_back("-nodes");
-      p.argv.push_back(gsched::util::StringJoin(",", p_cfg.nodes));
-    } else {
-      p.argv = p_cfg.argv;
-    }
-    std::vector<char *> tmp;
-    std::transform(p.argv.begin(), p.argv.end(), std::back_inserter(tmp),
-                   [](std::string &arg) { return &arg.at(0); });
-    tmp.push_back(NULL);
-    if (posix_spawnp(&p.pid, tmp[0], NULL, NULL, tmp.data(), environ)) {
-      GSCHED_ERROR << "[gsched-launcher] spawn process failed, args: "
-                   << gsched::util::StringJoin(" ", p.argv);
-      std::raise(SIGTERM);
-      break;
-    }
-    GSCHED_INFO << "[gsched-launcher] launch process pid: " << p.pid
-                << " argv: " << gsched::util::StringJoin(" ", p.argv);
-    processes.emplace_back(std::move(p));
-  }
 
+  // spawn processes
+  std::vector<std::unique_ptr<Process>> all_processes;
+  std::transform(
+      cfg.processes.begin(), cfg.processes.end(),
+      std::back_inserter(all_processes),
+      [environ](const gsched::ProcessConfig &p_cfg) {
+        auto p = std::make_unique<Process>();
+        p->name = p_cfg.name;
+
+        // setup env
+        std::vector<char *> envs;
+        for (int i = 0; environ[i] != NULL; i++) {
+          p->environ.emplace_back(environ[i]);
+        }
+        p->environ.insert(p->environ.end(), p_cfg.environ.begin(),
+                          p_cfg.environ.end());
+        std::transform(p->environ.begin(), p->environ.end(),
+                       std::back_inserter(envs),
+                       [](std::string &arg) { return &arg.at(0); });
+        envs.push_back(NULL);
+
+        // setup argv
+        std::vector<char *> argv;
+        if (p_cfg.type == "master") {
+          p->argv.push_back("gsched-server");
+          p->argv.push_back("-cfg");
+          p->argv.push_back(FLAGS_cfg);
+        } else if (p_cfg.type == "client") {
+          p->argv.push_back("gsched-loader");
+          p->argv.push_back("-cfg");
+          p->argv.push_back(FLAGS_cfg);
+          p->argv.push_back("-nodes");
+          p->argv.push_back(gsched::util::StringJoin(",", p_cfg.nodes));
+        } else {
+          p->argv = p_cfg.argv;
+        }
+        std::transform(p->argv.begin(), p->argv.end(), std::back_inserter(argv),
+                       [](std::string &arg) { return &arg.at(0); });
+        argv.push_back(NULL);
+
+        // spawn process
+        if (posix_spawnp(&p->pid, argv[0], NULL, NULL, argv.data(),
+                         envs.data())) {
+          GSCHED_ERROR << "[gsched-launcher] spawn process failed, args: "
+                       << gsched::util::StringJoin(" ", p->argv);
+          p->pid = -1;
+        }
+        return p;
+      });
+
+  // wait for shutdown
   asio::io_context ctx;
   asio::signal_set signals(ctx, SIGINT, SIGTERM, SIGCHLD);
 
@@ -74,31 +96,43 @@ int main(int argc, char *argv[], char **environ) {
         case SIGTERM: {
           GSCHED_INFO << "[gsched-launcher] recv signal " << signal
                       << " prepare to shutdown";
-          for (auto &p : processes) {
-            GSCHED_INFO << "[gsched-launcher] shutdown process " << p.pid;
-            kill(p.pid, SIGTERM);
+          bool need_wait = false;
+          for (auto &p : all_processes) {
+            if (p->pid != -1) {
+              GSCHED_INFO << "[gsched-launcher] shutdown process " << p->pid;
+              kill(p->pid, SIGTERM);
+              need_wait = true;
+            }
           }
-          signals.async_wait(cb);
-        } break;
-        default: {
-          // TODO: may lose signal
-          int wstatus;
-          pid_t pid = waitpid(-1, &wstatus, WNOHANG);
-          auto &p = *std::find_if(processes.begin(), processes.end(),
-                                  [pid](auto &&p) { return p.pid == pid; });
-          p.exit_code = WEXITSTATUS(wstatus);
-          if (p.exit_code) {
-            GSCHED_ERROR << "[gsched-launcher] process " << p.pid
-                         << " stopped, code: " << p.exit_code;
-          }
-          if (std::any_of(processes.begin(), processes.end(),
-                          [](auto &p) { return p.exit_code == -1; })) {
+          if (need_wait) {
             signals.async_wait(cb);
           }
         } break;
+        case SIGCHLD: {
+          while (1) {
+            int wstatus;
+            pid_t pid = waitpid(-1, &wstatus, WNOHANG);
+            if (pid <= 0) {
+              break;
+            }
+            auto &p = *std::find_if(all_processes.begin(), all_processes.end(),
+                                    [&](auto &p) { return p->pid == pid; });
+            p->pid = -1;
+            GSCHED_ERROR << "[gsched-launcher] process " << pid
+                         << " stopped, code: " << WEXITSTATUS(wstatus);
+          }
+          if (std::count_if(all_processes.begin(), all_processes.end(),
+                            [](auto &p) { return p->pid != -1; })) {
+            signals.async_wait(cb);
+          }
+        } break;
+        default:
+          GSCHED_FATAL << "unexpected signal: " << signal;
+          break;
         }
       };
-  if (processes.size()) {
+  if (std::count_if(all_processes.begin(), all_processes.end(),
+                    [](auto &p) { return p->pid != -1; })) {
     signals.async_wait(cb);
   }
   ctx.run();

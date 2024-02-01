@@ -47,8 +47,9 @@ struct ProcessConfig : public BaseConfig<ProcessConfig> {
   std::vector<std::string> argv;
   std::string type{"custom"};
   std::vector<std::string> nodes;
+  std::vector<std::string> environ;
   NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ProcessConfig, name, argv, type,
-                                              nodes)
+                                              nodes, environ)
 };
 
 struct AppConfig : public BaseConfig<AppConfig> {

@@ -1,13 +1,13 @@
 {
-    "name": "sleep",
-    "nodes": {},
-    "conns": [],
-    "processes": {
-        "sleep": {
-            "argv": [
-                "sleep",
-                "1"
-            ]
-        }
+  "name": "sleep",
+  "nodes": {},
+  "conns": [],
+  "processes": {
+    "sleep": {
+      "argv": [
+        "sleep",
+        "5"
+      ]
     }
+  }
 }
