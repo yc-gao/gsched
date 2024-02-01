@@ -3,6 +3,7 @@
 #include <deque>
 #include <memory>
 #include <string>
+#include <unordered_map>
 
 #include "asio/io_context.hpp"
 #include "asio/local/stream_protocol.hpp"
@@ -54,7 +55,17 @@ class SchedulerEndpoint
             GSCHED_DEFER(rbuf_.consume(sizeof(Packet)));
             const Packet *packet =
                 reinterpret_cast<const Packet *>(rbuf_.data().data());
-            // TODO: dispatch packet, maybe return
+            switch (packet->type) {
+            case Packet::CONNECT: {
+              // TODO: dispatch
+            } break;
+            case Packet::ASKRUN: {
+              // TODO: dispatch
+            } break;
+            default:
+              GSCHED_FATAL << "unknown packet type: " << packet->type;
+              break;
+            }
           }
           StartRecv();
         });
@@ -116,6 +127,10 @@ class SchedulerServer {
   const gsched::AppConfig cfg_;
 
   asio::local::stream_protocol::acceptor acceptor_;
+
+  std::unordered_map<std::string,
+                     std::shared_ptr<scheduler_detail::SchedulerEndpoint>>
+      node2client_;
 
   void DoAccept() {
     acceptor_.async_accept([this](const asio::error_code &ec,
