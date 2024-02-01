@@ -15,7 +15,7 @@ cmake \
 
 rm -rf /tmp/gsched \
     && mkdir -p /tmp/gsched \
-    && gsched_launcher --cfg examples/producer-consumer/app.json
+    && gsched-launcher --cfg examples/hello/app.json
 ```
 
 
