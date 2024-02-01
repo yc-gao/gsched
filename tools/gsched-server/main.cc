@@ -3,6 +3,7 @@
 #include "gflags/gflags.h"
 
 #include "gsched/gsched.h"
+#include "gsched/logging.h"
 
 DEFINE_string(cfg, "", "app config");
 
@@ -19,6 +20,10 @@ int main(int argc, char *argv[]) {
 
   asio::signal_set signals(ctx, SIGINT, SIGTERM);
   signals.async_wait([&](const asio::error_code &err, int) {
+    if (err == asio::error::operation_aborted) {
+      return;
+    }
+    GSCHED_CHECK(!err) << err.message();
     if (!err) {
       server.Stop();
     }

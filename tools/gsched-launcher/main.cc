@@ -11,6 +11,7 @@
 #include "gflags/gflags.h"
 
 #include "gsched/gsched.h"
+#include "gsched/logging.h"
 #include "gsched/utils/StringUtils.h"
 
 DEFINE_string(cfg, "", "app config");
@@ -64,35 +65,37 @@ int main(int argc, char *argv[], char **environ) {
 
   std::function<void(const asio::error_code &, int)> cb =
       [&](const asio::error_code &err, int signal) {
-        if (!err) {
-          switch (signal) {
-          case SIGINT:
-          case SIGTERM: {
-            GSCHED_INFO << "[gsched-launcher] recv signal " << signal
-                        << " prepare to shutdown";
-            for (auto &p : processes) {
-              GSCHED_INFO << "[gsched-launcher] shutdown process " << p.pid;
-              kill(p.pid, SIGTERM);
-            }
-            signals.async_wait(cb);
-          } break;
-          default: {
-            // TODO: may lose signal
-            int wstatus;
-            pid_t pid = waitpid(-1, &wstatus, WNOHANG);
-            auto &p = *std::find_if(processes.begin(), processes.end(),
-                                    [pid](auto &&p) { return p.pid == pid; });
-            p.exit_code = WEXITSTATUS(wstatus);
-            if (p.exit_code) {
-              GSCHED_ERROR << "[gsched-launcher] process " << p.pid
-                           << " stopped, code: " << p.exit_code;
-            }
-            if (std::any_of(processes.begin(), processes.end(),
-                            [](auto &p) { return p.exit_code == -1; })) {
-              signals.async_wait(cb);
-            }
-          } break;
+        if (err == asio::error::operation_aborted) {
+          return;
+        }
+        GSCHED_CHECK(!err) << err.message();
+        switch (signal) {
+        case SIGINT:
+        case SIGTERM: {
+          GSCHED_INFO << "[gsched-launcher] recv signal " << signal
+                      << " prepare to shutdown";
+          for (auto &p : processes) {
+            GSCHED_INFO << "[gsched-launcher] shutdown process " << p.pid;
+            kill(p.pid, SIGTERM);
           }
+          signals.async_wait(cb);
+        } break;
+        default: {
+          // TODO: may lose signal
+          int wstatus;
+          pid_t pid = waitpid(-1, &wstatus, WNOHANG);
+          auto &p = *std::find_if(processes.begin(), processes.end(),
+                                  [pid](auto &&p) { return p.pid == pid; });
+          p.exit_code = WEXITSTATUS(wstatus);
+          if (p.exit_code) {
+            GSCHED_ERROR << "[gsched-launcher] process " << p.pid
+                         << " stopped, code: " << p.exit_code;
+          }
+          if (std::any_of(processes.begin(), processes.end(),
+                          [](auto &p) { return p.exit_code == -1; })) {
+            signals.async_wait(cb);
+          }
+        } break;
         }
       };
   if (processes.size()) {

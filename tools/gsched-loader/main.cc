@@ -41,10 +41,12 @@ int main(int argc, char *argv[]) {
   asio::signal_set signals(ctx, SIGINT, SIGTERM);
   if (clients.size()) {
     signals.async_wait([&](const asio::error_code &err, int) {
-      if (!err) {
-        for (auto &client : clients) {
-          client.Stop();
-        }
+      if (err == asio::error::operation_aborted) {
+        return;
+      }
+      GSCHED_CHECK(!err) << err.message();
+      for (auto &client : clients) {
+        client.Stop();
       }
     });
   }

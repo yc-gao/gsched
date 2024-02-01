@@ -47,13 +47,14 @@ class SchedulerServer {
   void DoAccept() {
     acceptor_.async_accept([this](const asio::error_code &ec,
                                   asio::local::stream_protocol::socket peer) {
+      if (ec == asio::error::operation_aborted) {
+        return;
+      }
+      GSCHED_CHECK(!ec) << ec.message();
       if (!ec) {
         auto client =
             scheduler_detail::SchedulerEndpoint::Create(std::move(peer));
         // TODO:
-      }
-      if (ec != asio::error::operation_aborted) {
-        DoAccept();
       }
     });
   }
@@ -119,10 +120,11 @@ public:
       : ctx_(ctx), cfg_(std::move(cfg)), node_(std::move(node)), timer_(*ctx_),
         comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
                                                              node_.component)) {
-    DoConnect(
-        GSCHED_SERVER_PATH,
-        [](const asio::error_code &ec,
-           std::shared_ptr<scheduler_detail::SchedulerEndpoint> server) {});
+    DoConnect(GSCHED_SERVER_PATH,
+              [](const asio::error_code &ec,
+                 std::shared_ptr<scheduler_detail::SchedulerEndpoint> server) {
+                // TODO: impl
+              });
     // TODO: impl
   }
   void Stop() {
