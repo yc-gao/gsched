@@ -77,6 +77,7 @@ int main(int argc, char *argv[], char **environ) {
             signals.async_wait(cb);
           } break;
           default: {
+            // TODO: may lose signal
             int wstatus;
             pid_t pid = waitpid(-1, &wstatus, WNOHANG);
             auto &p = *std::find_if(processes.begin(), processes.end(),
