@@ -200,7 +200,7 @@ class SchedulerServer {
   std::size_t barrier_counter_{0};
 
   void DoBarrier() {
-    if (++barrier_counter_ == node2client_.size()) {
+    if (++barrier_counter_ == cfg_.nodes.size()) {
       barrier_counter_ = 0;
       for (auto &&item : node2client_) {
         item.second->Reply();
@@ -316,16 +316,13 @@ public:
           server_ = std::move(server);
           server_->StartRecv();
           server_->Connect(node_.node);
+          server_->Barrier();
           server_->OnReply([this](int code) {
             GSCHED_CHECK(code) << "undefined reply code: " << code;
-            server_->Barrier();
+            server_->AskRun();
             server_->OnReply([this](int code) {
               GSCHED_CHECK(code) << "undefined reply code: " << code;
-              server_->AskRun();
-              server_->OnReply([this](int code) {
-                GSCHED_CHECK(code) << "undefined reply code: " << code;
-                DoAskRun();
-              });
+              DoAskRun();
             });
           });
         });

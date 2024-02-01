@@ -27,10 +27,10 @@ int main(int argc, char *argv[]) {
               << std::endl;
 
   asio::io_context ctx;
-  std::vector<gsched::SchedulerClient> clients;
+  std::vector<std::unique_ptr<gsched::SchedulerClient>> clients;
   std::transform(nodes.begin(), nodes.end(), std::back_inserter(clients),
                  [&](const std::string &node) {
-                   return gsched::SchedulerClient(
+                   return std::make_unique<gsched::SchedulerClient>(
                        &ctx, cfg,
                        *std::find_if(cfg.nodes.begin(), cfg.nodes.end(),
                                      [&](const auto &node_cfg) {
@@ -46,15 +46,15 @@ int main(int argc, char *argv[]) {
       }
       GSCHED_CHECK(!err) << err.message();
       for (auto &client : clients) {
-        client.Stop();
+        client->Stop();
       }
     });
   }
 
   for (auto &client : clients) {
-    client.OnStop([&]() {
+    client->OnStop([&]() {
       if (std::all_of(clients.begin(), clients.end(),
-                      [](auto &client) { return client.Stopped(); })) {
+                      [](auto &client) { return client->Stopped(); })) {
         signals.cancel();
       }
     });
