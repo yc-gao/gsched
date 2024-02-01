@@ -229,9 +229,10 @@ class SchedulerServer {
           if (node2client_.size() == cfg_.nodes.size()) {
             acceptor_.cancel();
           }
+
+          client->OnBarrier([this]() { DoBarrier(); });
+          client->OnAskRun([this, client]() { DoAskRun(client); });
         });
-        client->OnBarrier([this]() { DoBarrier(); });
-        client->OnAskRun([this, client]() { DoAskRun(client); });
         client->StartRecv();
       }
     });
