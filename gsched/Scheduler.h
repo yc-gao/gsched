@@ -22,16 +22,16 @@ class SchedulerEndpoint
 
 public:
   asio::local::stream_protocol::socket &Socket() { return sock_; }
-
   static std::shared_ptr<SchedulerEndpoint>
   Create(asio::local::stream_protocol::socket sock) {
     return std::shared_ptr<SchedulerEndpoint>(
         new SchedulerEndpoint(std::move(sock)));
   }
-
   static std::shared_ptr<SchedulerEndpoint> Create(asio::io_context *ctx) {
-    return std::shared_ptr<SchedulerEndpoint>(
-        new SchedulerEndpoint(asio::local::stream_protocol::socket(*ctx)));
+    return Create(asio::local::stream_protocol::socket(*ctx));
+  }
+  static std::shared_ptr<SchedulerEndpoint> Create(asio::io_context &ctx) {
+    return Create(&ctx);
   }
 };
 
@@ -44,9 +44,16 @@ class SchedulerServer {
   asio::local::stream_protocol::acceptor acceptor_;
 
   void DoAccept() {
-    acceptor_.async_accept([](const asio::error_code &ec,
-                              asio::local::stream_protocol::socket peer) {
-      // TODO:
+    acceptor_.async_accept([this](const asio::error_code &ec,
+                                  asio::local::stream_protocol::socket peer) {
+      if (!ec) {
+        auto client =
+            scheduler_detail::SchedulerEndpoint::Create(std::move(peer));
+        // TODO:
+      }
+      if (ec != asio::error::operation_aborted) {
+        DoAccept();
+      }
     });
   }
 
