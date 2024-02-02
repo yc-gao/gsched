@@ -77,6 +77,10 @@ int main(int argc, char *argv[], char **environ) {
           GSCHED_ERROR << "[gsched-launcher] spawn process failed, args: "
                        << gsched::util::StringJoin(" ", p->argv);
           p->pid = -1;
+        } else {
+          GSCHED_INFO << "[gsched-launcher] spawn process"
+                      << ", pid: " << p->pid
+                      << ", args: " << gsched::util::StringJoin(" ", p->argv);
         }
         return p;
       });
