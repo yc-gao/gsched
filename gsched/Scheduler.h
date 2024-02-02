@@ -64,17 +64,15 @@ public:
   // send
   void StartSend() {
     const Packet *packet = sbuf_.front().get();
-    asio::async_write(
-        sock_, asio::buffer(packet, sizeof(Packet)),
-        [this, self = this->shared_from_this()](const asio::error_code &ec,
-                                                std::size_t bytes_transferred) {
-          GSCHED_CHECK(!ec) << ec.message();
-          GSCHED_CHECK(bytes_transferred == sizeof(Packet));
-          sbuf_.pop_front();
-          if (sbuf_.size()) {
-            StartSend();
-          }
-        });
+    asio::async_write(sock_, asio::buffer(packet, sizeof(Packet)),
+                      [this, self = this->shared_from_this()](
+                          const asio::error_code &ec, std::size_t) {
+                        GSCHED_CHECK(!ec) << ec.message();
+                        sbuf_.pop_front();
+                        if (sbuf_.size()) {
+                          StartSend();
+                        }
+                      });
   }
   void SendPacket(std::unique_ptr<Packet> packet) {
     GSCHED_CHECK(running_) << "send on closed socket";
@@ -118,8 +116,7 @@ public:
     asio::async_read(
         sock_, rbuf_, asio::transfer_at_least(sizeof(Packet) - rbuf_.size()),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
-                                                std::size_t bytes_transferred) {
-          (void)bytes_transferred;
+                                                std::size_t) {
           GSCHED_CHECK(!ec) << ec.message();
           while (rbuf_.size() >= sizeof(Packet)) {
             GSCHED_DEFER(rbuf_.consume(sizeof(Packet)));
@@ -143,7 +140,7 @@ public:
               auto func = std::move(close_cb_);
               func();
               return;
-            }
+            } break;
             case Packet::REPLY: {
               auto func = std::move(reply_cb_);
               func(packet->code);
@@ -231,8 +228,8 @@ class SchedulerServer {
     if (++barrier_counter_ == cfg_.nodes.size()) {
       barrier_counter_ = 0;
       for (auto &&item : node2client_) {
-        item.second->Reply();
         item.second->OnBarrier([this, client]() { DoBarrier(client); });
+        item.second->Reply();
       }
     }
   }
@@ -244,8 +241,10 @@ class SchedulerServer {
       }
       GSCHED_CHECK(!ec) << ec.message();
       DoAccept();
+
       auto client =
           scheduler_detail::SchedulerEndpoint::Create(std::move(peer));
+      client->StartRecv();
       client->OnConnect([this, client](std::string node) {
         node2client_.emplace(node, client);
         if (node2client_.size() == cfg_.nodes.size()) {
@@ -255,7 +254,6 @@ class SchedulerServer {
         client->OnBarrier([this, client]() { DoBarrier(client); });
         client->OnAskRun([this, node]() { policy_.DoAskRun(node); });
       });
-      client->StartRecv();
     });
   }
 
@@ -263,7 +261,6 @@ public:
   SchedulerServer(asio::io_context *ctx, gsched::AppConfig cfg)
       : ctx_(ctx), cfg_(std::move(cfg)), policy_(ctx_, cfg_),
         acceptor_(*ctx_, GSCHED_SERVER_PATH) {
-    DoAccept();
     policy_.OnRun([this](const std::string &node) {
       auto client = node2client_.at(node);
       client->Reply();
@@ -274,6 +271,7 @@ public:
       client->Close();
       client->OnClose([this, node]() { node2client_.erase(node); });
     });
+    DoAccept();
   }
 
   void Stop() { policy_.Stop(); }
