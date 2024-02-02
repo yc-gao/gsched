@@ -23,7 +23,8 @@ int main(int argc, char *argv[]) {
 
   signals.async_wait([&](const asio::error_code &ec, int sig) {
     GSCHED_CHECK(!ec) << ec.message();
-    GSCHED_INFO << "recv signal " << sig << ", prepare to shutdown";
+    GSCHED_INFO << "[gsched-server] recv signal " << sig
+                << ", prepare to shutdown";
     server.Stop();
   });
 

@@ -186,11 +186,22 @@ public:
   }
 };
 
+class SchedulerPolicy {
+  asio::io_context *ctx_;
+  const gsched::AppConfig cfg_;
+
+public:
+  SchedulerPolicy(asio::io_context *ctx, gsched::AppConfig cfg)
+      : ctx_(ctx), cfg_(std::move(cfg)) {}
+};
+
 } // namespace scheduler_detail
 
 class SchedulerServer {
   asio::io_context *ctx_;
   const gsched::AppConfig cfg_;
+
+  scheduler_detail::SchedulerPolicy policy_;
 
   asio::local::stream_protocol::acceptor acceptor_;
 
@@ -244,7 +255,8 @@ class SchedulerServer {
 
 public:
   SchedulerServer(asio::io_context *ctx, gsched::AppConfig cfg)
-      : ctx_(ctx), cfg_(std::move(cfg)), acceptor_(*ctx_, GSCHED_SERVER_PATH) {
+      : ctx_(ctx), cfg_(std::move(cfg)), policy_(ctx_, cfg_),
+        acceptor_(*ctx_, GSCHED_SERVER_PATH) {
     DoAccept();
   }
 
