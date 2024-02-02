@@ -190,9 +190,26 @@ class SchedulerPolicy {
   asio::io_context *ctx_;
   const gsched::AppConfig cfg_;
 
+  std::function<void(const std::string &)> run_cb_;
+  std::function<void(const std::string &)> stop_cb_;
+
+  bool running_{true};
+
 public:
   SchedulerPolicy(asio::io_context *ctx, gsched::AppConfig cfg)
       : ctx_(ctx), cfg_(std::move(cfg)) {}
+  void Stop() { running_ = false; }
+
+  void DoAskRun(const std::string &node) {
+    if (running_) {
+      run_cb_(node);
+    } else {
+      stop_cb_(node);
+    }
+  }
+
+  template <typename F> void OnRun(F &&f) { run_cb_ = std::forward<F>(f); }
+  template <typename F> void OnStop(F &&f) { stop_cb_ = std::forward<F>(f); }
 };
 
 } // namespace scheduler_detail
@@ -210,8 +227,6 @@ class SchedulerServer {
       node2client_;
   std::size_t barrier_counter_{0};
 
-  bool running_{true};
-
   template <typename T> void DoBarrier(T client) {
     if (++barrier_counter_ == cfg_.nodes.size()) {
       barrier_counter_ = 0;
@@ -219,16 +234,6 @@ class SchedulerServer {
         item.second->Reply();
         item.second->OnBarrier([this, client]() { DoBarrier(client); });
       }
-    }
-  }
-
-  template <typename T> void DoAskRun(T client) {
-    // TODO: use scheduler to shutdown
-    if (running_) {
-      client->Reply();
-      client->OnAskRun([this, client]() { DoAskRun(client); });
-    } else {
-      client->Close();
     }
   }
 
@@ -241,13 +246,13 @@ class SchedulerServer {
       auto client =
           scheduler_detail::SchedulerEndpoint::Create(std::move(peer));
       client->OnConnect([this, client](std::string node) {
-        node2client_.emplace(std::move(node), client);
+        node2client_.emplace(node, client);
         if (node2client_.size() == cfg_.nodes.size()) {
           acceptor_.cancel();
         }
 
         client->OnBarrier([this, client]() { DoBarrier(client); });
-        client->OnAskRun([this, client]() { DoAskRun(client); });
+        client->OnAskRun([this, node]() { policy_.DoAskRun(node); });
       });
       client->StartRecv();
     });
@@ -258,18 +263,19 @@ public:
       : ctx_(ctx), cfg_(std::move(cfg)), policy_(ctx_, cfg_),
         acceptor_(*ctx_, GSCHED_SERVER_PATH) {
     DoAccept();
+    policy_.OnRun([this](const std::string &node) {
+      auto client = node2client_.at(node);
+      client->Reply();
+      client->OnAskRun([this, node]() { policy_.DoAskRun(node); });
+    });
+    policy_.OnStop([this](const std::string &node) {
+      auto client = node2client_.at(node);
+      client->Close();
+      client->OnClose([this, node]() { node2client_.erase(node); });
+    });
   }
 
-  void Stop() {
-    for (auto &item : node2client_) {
-      item.second->OnClose([this, name = item.first]() {
-        node2client_.erase(name);
-        if (node2client_.empty()) {
-        }
-      });
-    }
-    running_ = false;
-  }
+  void Stop() { policy_.Stop(); }
 };
 
 class SchedulerClient {

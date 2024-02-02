@@ -17,7 +17,8 @@ int main(int argc, char *argv[]) {
 
   // wait for shutdown
   asio::io_context ctx;
-  asio::signal_set signals(ctx, SIGINT, SIGTERM);
+  std::signal(SIGINT, SIG_IGN);
+  asio::signal_set signals(ctx, SIGTERM);
 
   gsched::SchedulerServer server(&ctx, std::move(cfg));
 
