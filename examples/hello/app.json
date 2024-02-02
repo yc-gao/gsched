@@ -3,14 +3,43 @@
   "nodes": {
     "hello": {
       "library": "libhello.so",
-      "component": "hello"
+      "component": "hello",
+      "wcet": 100
     },
     "hello1": {
       "library": "libhello1.so",
-      "component": "hello1"
+      "component": "hello1",
+      "wcet": 10
     }
   },
   "conns": [],
+  "pipeline": {
+    "startup": [
+      {
+        "node": "hello"
+      }
+    ],
+    "loop": [
+      {
+        "node": "hello"
+      },
+      {
+        "node": "hello1",
+        "timestamp": 90,
+        "syncs": [
+          {
+            "node": "hello",
+            "frame": -1
+          }
+        ]
+      }
+    ],
+    "shutdown": [
+      {
+        "node": "hello1"
+      }
+    ]
+  },
   "processes": {
     "gsched_master": {
       "type": "master"

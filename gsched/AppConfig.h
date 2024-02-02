@@ -32,7 +32,8 @@ struct NodeConfig : public BaseConfig<NodeConfig> {
   std::string node;
   std::string library;
   std::string component;
-  NLOHMANN_DEFINE_TYPE_INTRUSIVE(NodeConfig, node, library, component)
+  std::uint64_t wcet;
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE(NodeConfig, node, library, component, wcet)
 };
 
 struct ConnConfig : public BaseConfig<ConnConfig> {
@@ -40,6 +41,30 @@ struct ConnConfig : public BaseConfig<ConnConfig> {
   std::string src;
   std::vector<std::string> dsts;
   NLOHMANN_DEFINE_TYPE_INTRUSIVE(ConnConfig, channel, src, dsts)
+};
+
+struct PipelineConfig : public BaseConfig<PipelineConfig> {
+  struct PipelineEntry : public BaseConfig<PipelineEntry> {
+    struct SyncEntry : public BaseConfig<SyncEntry> {
+      std::string node;
+      std::int64_t frame;
+
+      NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(SyncEntry, node, frame)
+    };
+    std::string node;
+    std::uint64_t timestamp;
+    std::vector<SyncEntry> syncs;
+
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineEntry, node, timestamp,
+                                                syncs)
+  };
+
+  std::vector<PipelineEntry> startup;
+  std::vector<PipelineEntry> loop;
+  std::vector<PipelineEntry> shutdown;
+
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineConfig, startup, loop,
+                                              shutdown)
 };
 
 struct ProcessConfig : public BaseConfig<ProcessConfig> {
@@ -57,10 +82,11 @@ struct AppConfig : public BaseConfig<AppConfig> {
   std::string name;
   std::vector<NodeConfig> nodes;
   std::vector<ConnConfig> conns;
+  PipelineConfig pipeline;
   std::vector<ProcessConfig> processes;
 
   NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(AppConfig, name, nodes, conns,
-                                              processes)
+                                              pipeline, processes)
 };
 
 } // namespace gsched
