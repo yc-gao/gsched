@@ -25,13 +25,11 @@
       },
       {
         "node": "hello1",
-        "timestamp": 900000000,
-        "syncs": [
-          {
-            "node": "hello",
-            "frame": 1
-          }
-        ]
+        "timestamp": 400000000
+      },
+      {
+        "node": "hello1",
+        "timestamp": 900000000
       }
     ],
     "shutdown": [
