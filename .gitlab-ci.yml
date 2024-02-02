@@ -28,5 +28,5 @@ test:x86:
     - export GLOG_logtostderr=1
     - export LD_LIBRARY_PATH="$PWD/build/install/lib:$LD_LIBRARY_PATH"
     - export PATH="$PWD/build/install/bin:$PATH"
-    - gsched-launcher -cfg examples/sleep/app.json
+    - timeout -s TERM 10 gsched-launcher -cfg examples/hello/app.json | grep hello
 
