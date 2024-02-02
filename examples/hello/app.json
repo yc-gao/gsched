@@ -31,11 +31,13 @@
       },
       {
         "node": "hello1",
-        "timestamp": 400000000
+        "timestamp": 400000000,
+        "syncs": []
       },
       {
         "node": "hello1",
-        "timestamp": 900000000
+        "timestamp": 900000000,
+        "syncs": []
       }
     ],
     "shutdown": [
