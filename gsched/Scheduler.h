@@ -257,8 +257,8 @@ class SchedulerPolicy {
           DoStartup(timestamp, idx + 1,
                     std::max(end_timestamp, node_ctx.wcet + timestamp));
         } else {
-          GSCHED_ERROR << "maybe something wrong, " << node_ctx.node
-                       << " can not dispatch";
+          GSCHED_ERROR << node_ctx.node << " can not dispatch"
+                       << ", free: " << node_ctx.free;
           timer_.expires_after(std::chrono::microseconds(100));
           timer_.async_wait([this, timestamp, idx,
                              end_timestamp](const asio::error_code &ec) {
@@ -310,8 +310,8 @@ class SchedulerPolicy {
           DoLoop(timestamp, idx + 1,
                  std::max(end_timestamp, node_ctx.wcet + timestamp));
         } else {
-          GSCHED_ERROR << "maybe something wrong, " << node_ctx.node
-                       << " can not dispatch";
+          GSCHED_ERROR << node_ctx.node << " can not dispatch"
+                       << ", free: " << node_ctx.free;
           timer_.expires_after(std::chrono::microseconds(100));
           timer_.async_wait([this, timestamp, idx,
                              end_timestamp](const asio::error_code &ec) {
@@ -372,8 +372,8 @@ class SchedulerPolicy {
           DoShutdown(timestamp, idx + 1,
                      std::max(end_timestamp, node_ctx.wcet + timestamp));
         } else {
-          GSCHED_ERROR << "maybe something wrong, " << node_ctx.node
-                       << " can not dispatch";
+          GSCHED_ERROR << node_ctx.node << " can not dispatch"
+                       << ", free: " << node_ctx.free;
           timer_.expires_after(std::chrono::microseconds(100));
           timer_.async_wait([this, timestamp, idx,
                              end_timestamp](const asio::error_code &ec) {
