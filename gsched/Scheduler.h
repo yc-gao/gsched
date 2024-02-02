@@ -216,33 +216,32 @@ class SchedulerPolicy {
     iter->frame++;
   }
 
-  void DoStartup(std::uint64_t timestamp = 0, std::size_t idx = 0,
-                 std::uint64_t end_timestamp = 0) {
-    if (idx >= cfg_.pipeline.startup.size()) {
+  template <typename F>
+  void DoRun(const std::vector<gsched::PipelineConfig::PipelineEntry> &entries,
+             F &&f, std::uint64_t timestamp = 0, std::size_t idx = 0,
+             std::uint64_t end_timestamp = 0) {
+    if (idx >= entries.size()) {
       if (timestamp < end_timestamp) {
         timer_.expires_after(
             std::chrono::nanoseconds(end_timestamp - timestamp));
-        timer_.async_wait(
-            [this, idx, end_timestamp](const asio::error_code &ec) {
-              GSCHED_CHECK(!ec) << ec.message();
-              DoStartup(end_timestamp, idx, end_timestamp);
-            });
+        timer_.async_wait([this, &entries, f = std::forward<F>(f), idx,
+                           end_timestamp](const asio::error_code &ec) mutable {
+          GSCHED_CHECK(!ec) << ec.message();
+          DoRun(entries, std::forward<F>(f), end_timestamp, idx, end_timestamp);
+        });
       } else {
-        if (running_) {
-          DoLoop();
-        } else {
-          DoShutdown();
-        }
+        f();
       }
     } else {
-      auto &task = cfg_.pipeline.startup[idx];
+      auto &task = entries[idx];
       if (timestamp < task.timestamp) {
         timer_.expires_after(
             std::chrono::nanoseconds(task.timestamp - timestamp));
-        timer_.async_wait([this, task_tm = task.timestamp, idx,
-                           end_timestamp](const asio::error_code &ec) {
+        timer_.async_wait([this, &entries, f = std::forward<F>(f),
+                           task_tm = task.timestamp, idx,
+                           end_timestamp](const asio::error_code &ec) mutable {
           GSCHED_CHECK(!ec) << ec.message();
-          DoStartup(task_tm, idx, end_timestamp);
+          DoRun(entries, std::forward<F>(f), task_tm, idx, end_timestamp);
         });
       } else {
         auto &node_ctx = Node2Context(task.node);
@@ -254,135 +253,58 @@ class SchedulerPolicy {
                         })) {
           run_cb_(node_ctx.node);
           node_ctx.free = false;
-          DoStartup(timestamp, idx + 1,
-                    std::max(end_timestamp, node_ctx.wcet + timestamp));
+          DoRun(entries, std::forward<F>(f), timestamp, idx + 1,
+                std::max(end_timestamp, node_ctx.wcet + timestamp));
         } else {
           GSCHED_ERROR << node_ctx.node << " can not dispatch"
                        << ", free: " << node_ctx.free;
           timer_.expires_after(std::chrono::microseconds(100));
-          timer_.async_wait([this, timestamp, idx,
-                             end_timestamp](const asio::error_code &ec) {
+          timer_.async_wait([this, &entries, f = std::forward<F>(f), timestamp,
+                             idx, end_timestamp](
+                                const asio::error_code &ec) mutable {
             GSCHED_CHECK(!ec) << ec.message();
-            DoStartup(timestamp, idx, end_timestamp);
+            DoRun(entries, std::forward<F>(f), timestamp, idx, end_timestamp);
           });
         }
       }
     }
   }
-  void DoLoop(std::uint64_t timestamp = 0, std::size_t idx = 0,
-              std::uint64_t end_timestamp = 0) {
-    if (idx >= cfg_.pipeline.loop.size()) {
-      if (timestamp < end_timestamp) {
-        timer_.expires_after(
-            std::chrono::nanoseconds(end_timestamp - timestamp));
-        timer_.async_wait(
-            [this, idx, end_timestamp](const asio::error_code &ec) {
-              GSCHED_CHECK(!ec) << ec.message();
-              DoLoop(end_timestamp, idx, end_timestamp);
-            });
+
+  void DoStartup() {
+    DoRun(cfg_.pipeline.startup, [&]() {
+      if (running_) {
+        DoLoop();
       } else {
-        if (running_) {
-          DoLoop();
-        } else {
-          DoShutdown();
-        }
+        DoShutdown();
+      }
+    });
+  }
+  void DoLoop() {
+    DoRun(cfg_.pipeline.loop, [&]() {
+      if (running_) {
+        DoLoop();
+      } else {
+        DoShutdown();
+      }
+    });
+  }
+  void TryShutdown() {
+    if (std::all_of(nodes_.begin(), nodes_.end(),
+                    [](const auto &n) { return n.free; })) {
+      for (auto &node : nodes_) {
+        stop_cb_(node.node);
       }
     } else {
-      auto &task = cfg_.pipeline.loop[idx];
-      if (timestamp < task.timestamp) {
-        timer_.expires_after(
-            std::chrono::nanoseconds(task.timestamp - timestamp));
-        timer_.async_wait([this, task_tm = task.timestamp, idx,
-                           end_timestamp](const asio::error_code &ec) {
-          GSCHED_CHECK(!ec) << ec.message();
-          DoLoop(task_tm, idx, end_timestamp);
-        });
-      } else {
-        auto &node_ctx = Node2Context(task.node);
-        if (node_ctx.free &&
-            std::all_of(task.syncs.begin(), task.syncs.end(),
-                        [&](const auto &sync) {
-                          return Node2Context(sync.node).frame >=
-                                 (node_ctx.frame + sync.frame);
-                        })) {
-          run_cb_(node_ctx.node);
-          node_ctx.free = false;
-          DoLoop(timestamp, idx + 1,
-                 std::max(end_timestamp, node_ctx.wcet + timestamp));
-        } else {
-          GSCHED_ERROR << node_ctx.node << " can not dispatch"
-                       << ", free: " << node_ctx.free;
-          timer_.expires_after(std::chrono::microseconds(100));
-          timer_.async_wait([this, timestamp, idx,
-                             end_timestamp](const asio::error_code &ec) {
-            GSCHED_CHECK(!ec) << ec.message();
-            DoLoop(timestamp, idx, end_timestamp);
-          });
-        }
-      }
+      GSCHED_ERROR << "maybe something wrong, cannot stop";
+      timer_.expires_after(std::chrono::milliseconds(10));
+      timer_.async_wait([this](const asio::error_code &ec) {
+        GSCHED_CHECK(!ec) << ec.message();
+        TryShutdown();
+      });
     }
   }
-  void DoShutdown(std::uint64_t timestamp = 0, std::size_t idx = 0,
-                  std::uint64_t end_timestamp = 0) {
-    if (idx >= cfg_.pipeline.shutdown.size()) {
-      if (timestamp < end_timestamp) {
-        timer_.expires_after(
-            std::chrono::nanoseconds(end_timestamp - timestamp));
-        timer_.async_wait(
-            [this, idx, end_timestamp](const asio::error_code &ec) {
-              GSCHED_CHECK(!ec) << ec.message();
-              DoShutdown(end_timestamp, idx, end_timestamp);
-            });
-      } else {
-        if (std::all_of(nodes_.begin(), nodes_.end(),
-                        [](const auto &n) { return n.free; })) {
-          for (auto &node : nodes_) {
-            stop_cb_(node.node);
-          }
-        } else {
-          GSCHED_ERROR << "maybe something wrong, cannot stop";
-          timer_.expires_after(std::chrono::milliseconds(10));
-          timer_.async_wait([this, timestamp, idx,
-                             end_timestamp](const asio::error_code &ec) {
-            GSCHED_CHECK(!ec) << ec.message();
-            DoShutdown(timestamp, idx, end_timestamp);
-          });
-        }
-      }
-    } else {
-      auto &task = cfg_.pipeline.shutdown[idx];
-      if (timestamp < task.timestamp) {
-        timer_.expires_after(
-            std::chrono::nanoseconds(task.timestamp - timestamp));
-        timer_.async_wait([this, task_tm = task.timestamp, idx,
-                           end_timestamp](const asio::error_code &ec) {
-          GSCHED_CHECK(!ec) << ec.message();
-          DoShutdown(task_tm, idx, end_timestamp);
-        });
-      } else {
-        auto &node_ctx = Node2Context(task.node);
-        if (node_ctx.free &&
-            std::all_of(task.syncs.begin(), task.syncs.end(),
-                        [&](const auto &sync) {
-                          return Node2Context(sync.node).frame >=
-                                 (node_ctx.frame + sync.frame);
-                        })) {
-          run_cb_(node_ctx.node);
-          node_ctx.free = false;
-          DoShutdown(timestamp, idx + 1,
-                     std::max(end_timestamp, node_ctx.wcet + timestamp));
-        } else {
-          GSCHED_ERROR << node_ctx.node << " can not dispatch"
-                       << ", free: " << node_ctx.free;
-          timer_.expires_after(std::chrono::microseconds(100));
-          timer_.async_wait([this, timestamp, idx,
-                             end_timestamp](const asio::error_code &ec) {
-            GSCHED_CHECK(!ec) << ec.message();
-            DoShutdown(timestamp, idx, end_timestamp);
-          });
-        }
-      }
-    }
+  void DoShutdown() {
+    DoRun(cfg_.pipeline.shutdown, [&]() { TryShutdown(); });
   }
 
 public:
