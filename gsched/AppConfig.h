@@ -33,7 +33,9 @@ struct NodeConfig : public BaseConfig<NodeConfig> {
   std::string library;
   std::string component;
   std::uint64_t wcet;
-  NLOHMANN_DEFINE_TYPE_INTRUSIVE(NodeConfig, node, library, component, wcet)
+  std::unordered_map<std::string, std::string> params;
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(NodeConfig, node, library,
+                                              component, wcet, params)
 };
 
 struct ConnConfig : public BaseConfig<ConnConfig> {

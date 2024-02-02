@@ -11,7 +11,15 @@
 
 namespace gsched {
 
-struct Component {
+class Component {
+private:
+  std::unordered_map<std::string, std::string> params_;
+
+public:
+  void Init(std::unordered_map<std::string, std::string> params) {
+    params_ = std::move(params);
+  }
+  const auto &Params() const { return params_; }
   virtual void RunOnce() = 0;
 };
 

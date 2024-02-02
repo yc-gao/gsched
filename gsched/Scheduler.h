@@ -527,6 +527,7 @@ public:
       : ctx_(ctx), cfg_(std::move(cfg)), node_(std::move(node)), timer_(*ctx_),
         comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
                                                              node_.component)) {
+    comp_->Init(node_.params);
     DoConnect(GSCHED_SERVER_PATH,
               [this](const asio::error_code &ec, auto server) {
                 GSCHED_CHECK(!ec) << ec.message();
