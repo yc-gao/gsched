@@ -119,8 +119,16 @@ int main(int argc, char *argv[], char **environ) {
                 std::remove_if(all_processes.begin(), all_processes.end(),
                                [pid](auto &p) { return p->pid == pid; }),
                 all_processes.end());
-            GSCHED_ERROR << "[gsched-launcher] process " << pid
-                         << " stopped, code: " << WEXITSTATUS(wstatus);
+            if (WIFEXITED(wstatus)) {
+              GSCHED_INFO << "[gsched-launcher] process " << pid
+                          << " stopped, code: " << WEXITSTATUS(wstatus);
+            } else if (WIFSIGNALED(wstatus)) {
+              GSCHED_INFO << "[gsched-launcher] process " << pid
+                          << " stopped, signal: " << WTERMSIG(wstatus)
+                          << ", coredump: " << WCOREDUMP(wstatus);
+            } else {
+              GSCHED_FATAL << "undefined state";
+            }
           }
           if (std::count_if(all_processes.begin(), all_processes.end(),
                             [](auto &p) { return p->pid != -1; })) {
