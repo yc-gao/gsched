@@ -48,8 +48,9 @@ struct ProcessConfig : public BaseConfig<ProcessConfig> {
   std::string type{"custom"};
   std::vector<std::string> nodes;
   std::vector<std::string> environ;
+  std::vector<std::string> cpus;
   NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ProcessConfig, name, argv, type,
-                                              nodes, environ)
+                                              nodes, environ, cpus)
 };
 
 struct AppConfig : public BaseConfig<AppConfig> {

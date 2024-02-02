@@ -1,21 +1,25 @@
 {
-    "name": "hello",
-    "nodes": {
-        "hello": {
-            "library": "libhello.so",
-            "component": "hello"
-        }
-    },
-    "conns": [],
-    "processes": {
-        "gsched_master": {
-            "type": "master"
-        },
-        "hello_client": {
-            "type": "client",
-            "nodes": [
-                "hello"
-            ]
-        }
+  "name": "hello",
+  "nodes": {
+    "hello": {
+      "library": "libhello.so",
+      "component": "hello"
     }
+  },
+  "conns": [],
+  "processes": {
+    "gsched_master": {
+      "type": "master",
+      "cpus": [
+        "0",
+        "1"
+      ]
+    },
+    "hello_client": {
+      "type": "client",
+      "nodes": [
+        "hello"
+      ]
+    }
+  }
 }

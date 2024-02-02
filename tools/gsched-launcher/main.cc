@@ -54,6 +54,11 @@ int main(int argc, char *argv[], char **environ) {
 
         // setup argv
         std::vector<char *> argv;
+        if (p_cfg.cpus.size()) {
+          p->argv.push_back("taskset");
+          p->argv.push_back("-c");
+          p->argv.push_back(gsched::util::StringJoin(",", p_cfg.cpus));
+        }
         if (p_cfg.type == "master") {
           p->argv.push_back("gsched-server");
           p->argv.push_back("-cfg");
