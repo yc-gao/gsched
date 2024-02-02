@@ -243,6 +243,7 @@ class SchedulerServer {
         return;
       }
       GSCHED_CHECK(!ec) << ec.message();
+      DoAccept();
       auto client =
           scheduler_detail::SchedulerEndpoint::Create(std::move(peer));
       client->OnConnect([this, client](std::string node) {
