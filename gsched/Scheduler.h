@@ -401,6 +401,11 @@ class SchedulerClient {
   std::unique_ptr<Component> comp_;
   std::shared_ptr<scheduler_detail::SchedulerEndpoint> server_;
 
+  template <typename F> void DoBarrier(F &&cb) {
+    server_->Barrier();
+    server_->OnReply(std::forward<F>(cb));
+  }
+
   template <typename F>
   void DoConnect(asio::local::stream_protocol::endpoint endpoint, F &&cb,
                  int retry = 10) {
@@ -425,12 +430,12 @@ class SchedulerClient {
         });
   }
 
-  void DoAskRun() {
+  void AskRunHandler() {
     comp_->RunOnce();
     server_->AskRun();
     server_->OnReply([this](int code) {
       GSCHED_CHECK(!code) << "undefined reply code: " << code;
-      DoAskRun();
+      AskRunHandler();
     });
   }
 
@@ -440,19 +445,24 @@ public:
       : ctx_(ctx), cfg_(std::move(cfg)), node_(std::move(node)), timer_(*ctx_),
         comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
                                                              node_.component)) {
-    comp_->Init(cfg_, node_);
     DoConnect(GSCHED_SERVER_PATH,
               [this](const asio::error_code &ec, auto server) {
                 GSCHED_CHECK(!ec) << ec.message();
                 server_ = std::move(server);
                 server_->StartRecv();
-                server_->Connect(node_.node);
-                server_->AskRun();
-                server_->OnReply([this](int code) {
-                  GSCHED_CHECK(!code) << "undefined reply code: " << code;
-                  DoAskRun();
-                });
                 server_->OnClose([this]() { server_->Close(); });
+
+                server_->Connect(node_.node);
+                comp_->Init(cfg_, node_);
+                DoBarrier([this](int code) {
+                  GSCHED_CHECK(!code) << "undefined reply code: " << code;
+                  comp_->Init1();
+                  server_->AskRun();
+                  server_->OnReply([this](int code) {
+                    GSCHED_CHECK(!code) << "undefined reply code: " << code;
+                    AskRunHandler();
+                  });
+                });
               });
   }
 };

@@ -20,6 +20,7 @@ private:
   gsched::NodeConfig node_;
 
   std::shared_ptr<void> buf_;
+  std::unordered_map<std::string, std::shared_ptr<void>> node2buf_;
 
 public:
   void Init(gsched::AppConfig cfg, gsched::NodeConfig node_cfg) {
@@ -31,6 +32,8 @@ public:
       GSCHED_CHECK(buf_);
     }
   }
+  void Init1() {}
+
   const auto &Params() const { return node_.params; }
   const std::string &Param(const std::string &key) const {
     return Params().at(key);
