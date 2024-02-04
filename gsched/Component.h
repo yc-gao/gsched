@@ -16,6 +16,20 @@ namespace gsched {
 
 class Component {
 private:
+  struct ShmArea {
+    std::uint64_t size;
+    std::uint64_t head;
+    char buf[];
+  };
+
+  struct ShmEntry {
+    std::uint64_t frame;
+    char channel[64];
+    std::uint64_t prev;
+    std::uint64_t data;
+    std::uint64_t size;
+  };
+
   std::uint64_t frame_{0};
 
   gsched::AppConfig cfg_;
@@ -32,6 +46,9 @@ public:
       std::string ident = "gsched-" + node_.node;
       buf_ = util::ShmUtil::Create(ident.c_str(), node_.buf_size);
       GSCHED_CHECK(buf_);
+      ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
+      area->size = 0;
+      area->head = 0;
     }
   }
   void Init1() {
@@ -64,6 +81,17 @@ public:
     } else {
       return def;
     }
+  }
+
+  void *Prepare(std::size_t size) {
+    // TODO: impl
+  }
+  void Commit(const std::string &channel, std::size_t size) {
+    // TODO: impl
+  }
+  bool Fetch(const std::string &channel, const void **addr, std::size_t *size) {
+    // TODO: impl
+    return false;
   }
 
   void RunOnce() {
