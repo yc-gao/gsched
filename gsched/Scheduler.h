@@ -291,12 +291,7 @@ class SchedulerPolicy {
         stop_cb_(node.node);
       }
     } else {
-      GSCHED_ERROR << "maybe something wrong, cannot stop";
-      timer_.expires_after(std::chrono::milliseconds(10));
-      timer_.async_wait([this](const asio::error_code &ec) {
-        GSCHED_CHECK(!ec) << ec.message();
-        TryShutdown();
-      });
+      free_cb_ = [this]() { TryShutdown(); };
     }
   }
   void DoShutdown() {
