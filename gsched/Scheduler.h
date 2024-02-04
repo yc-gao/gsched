@@ -206,12 +206,8 @@ class SchedulerPolicy {
 
   bool running_{true};
 
-  NodeContext &Node2Context(const std::string &node) {
-    return node2ctx_.at(node);
-  }
-
   void DoFree(const std::string &node) {
-    auto &ctx = Node2Context(node);
+    auto &ctx = node2ctx_.at(node);
     ctx.free = true;
     ctx.frame++;
     if (free_cb_) {
@@ -240,11 +236,11 @@ class SchedulerPolicy {
         if (task.node.empty()) {
           DoRun(entries, std::forward<F>(f), timestamp, idx + 1);
         } else {
-          auto &node_ctx = Node2Context(task.node);
+          auto &node_ctx = node2ctx_.at(task.node);
           if (node_ctx.free &&
               std::all_of(node_ctx.syncs.begin(), node_ctx.syncs.end(),
                           [&](const auto &sync) {
-                            return Node2Context(sync.node).frame >=
+                            return node2ctx_.at(sync.node).frame >=
                                    ((node_ctx.frame - sync.off) / sync.factor *
                                         sync.pfactor +
                                     sync.poff);

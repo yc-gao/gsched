@@ -12,7 +12,7 @@ public:
       void *buf = Prepare(sizeof(counter_));
       *reinterpret_cast<int *>(buf) = counter_;
       Commit("/num", sizeof(counter_));
-      std::cout << Param("name") << ", counter: " << counter_++ << std::endl;
+      std::cout << Param("name") << ", num: " << counter_++ << std::endl;
     } else {
       const void *val;
       std::size_t size;
