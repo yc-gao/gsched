@@ -7,25 +7,28 @@
 
 #include <dlfcn.h>
 
-#include "common.h"
+#include "gsched/AppConfig.h"
+#include "gsched/common.h"
 
 namespace gsched {
 
 class Component {
 private:
-  std::unordered_map<std::string, std::string> params_;
+  gsched::AppConfig cfg_;
+  gsched::NodeConfig node_;
 
 public:
-  void Init(std::unordered_map<std::string, std::string> params) {
-    params_ = std::move(params);
+  void Init(gsched::AppConfig cfg, gsched::NodeConfig node_cfg) {
+    cfg_ = std::move(cfg);
+    node_ = std::move(node_cfg);
   }
-  const auto &Params() const { return params_; }
+  const auto &Params() const { return node_.params; }
   const std::string &Param(const std::string &key) const {
-    return params_.at(key);
+    return Params().at(key);
   }
   std::string Param(const std::string &key, std::string def) const {
-    auto iter = params_.find(key);
-    if (iter != params_.end()) {
+    auto iter = Params().find(key);
+    if (iter != Params().end()) {
       return iter->second;
     } else {
       return def;
