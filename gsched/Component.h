@@ -60,7 +60,9 @@ public:
     node_ = std::move(node_cfg);
     if (node_.buf_size) {
       std::string ident = "gsched-" + node_.node;
-      buf_ = util::ShmUtil::Create(ident.c_str(), node_.buf_size);
+      buf_ = util::ShmUtil::Create(
+          ident.c_str(),
+          node_.buf_size + sizeof(ShmHead) * 30); // WARN: 30 for enough
       GSCHED_CHECK(buf_);
       ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
       area->size = node_.buf_size - sizeof(ShmArea);
@@ -79,7 +81,9 @@ public:
             [&conn](const auto &item) { return item.node == conn.src; });
         GSCHED_CHECK(iter != cfg_.nodes.end());
         std::string ident = "gsched-" + iter->node;
-        auto buf = util::ShmUtil::Attach(ident.c_str(), iter->buf_size, true);
+        auto buf = util::ShmUtil::Attach(ident.c_str(),
+                                         iter->buf_size + sizeof(ShmHead) * 30,
+                                         true); // WARN: 30 for enough
         GSCHED_CHECK(buf);
         channel2buf_.emplace(conn.channel, std::move(buf));
         channel2src_.emplace(conn.channel, iter->node);
