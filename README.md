@@ -20,7 +20,7 @@ rm -rf /tmp/gsched \
 
 ## Todo
 
-- [ ] Shared Memory for Com
+- [x] Shared Memory for Com
 - [ ] Jsonnet for Config
 
 
