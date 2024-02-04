@@ -32,3 +32,19 @@ test:x86:
     - gsched-launcher -cfg examples/hello/app.json > hello.log &
     - sleep 5 && pkill -15 gsched-launcher
     - grep hello hello.log
+
+test:aarch64:
+  needs: ["build:aarch64"]
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-sysroot-arm64
+  tags:
+    - arm-platform
+  script:
+    - export GLOG_logtostderr=1
+    - export LD_LIBRARY_PATH="$PWD/build/install/lib:$LD_LIBRARY_PATH"
+    - export PATH="$PWD/build/install/bin:$PATH"
+    - mkdir -p /tmp/gsched
+    - gsched-launcher -cfg examples/hello/app.json > hello.log &
+    - sleep 5 && pkill -15 gsched-launcher
+    - grep hello hello.log
+
+
