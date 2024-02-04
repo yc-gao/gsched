@@ -200,6 +200,7 @@ class SchedulerPolicy {
   std::function<void(const std::string &)> stop_cb_;
 
   std::vector<NodeContext> nodes_;
+  std::function<void()> free_cb_;
 
   bool running_{true};
 
@@ -214,6 +215,10 @@ class SchedulerPolicy {
     GSCHED_CHECK(iter != nodes_.end() && !iter->free);
     iter->free = true;
     iter->frame++;
+    if (free_cb_) {
+      auto f = std::move(free_cb_);
+      f();
+    }
   }
 
   template <typename F>
@@ -260,13 +265,19 @@ class SchedulerPolicy {
         } else {
           GSCHED_ERROR << node_ctx.node << " can not dispatch"
                        << ", free: " << node_ctx.free;
-          timer_.expires_after(std::chrono::microseconds(100));
-          timer_.async_wait([this, &entries, f = std::forward<F>(f), timestamp,
-                             idx, end_timestamp](
-                                const asio::error_code &ec) mutable {
-            GSCHED_CHECK(!ec) << ec.message();
-            DoRun(entries, std::forward<F>(f), timestamp, idx, end_timestamp);
-          });
+          free_cb_ = [this, &entries, f = std::forward<F>(f), timestamp, idx,
+                      end_timestamp]() mutable {
+            DoRun(entries, std::move(f), timestamp, idx, end_timestamp);
+          };
+          // timer_.expires_after(std::chrono::microseconds(100));
+          // timer_.async_wait([this, &entries, f = std::forward<F>(f),
+          // timestamp,
+          //                    idx, end_timestamp](
+          //                       const asio::error_code &ec) mutable {
+          //   GSCHED_CHECK(!ec) << ec.message();
+          //   DoRun(entries, std::forward<F>(f), timestamp, idx,
+          //   end_timestamp);
+          // });
         }
       }
     }
