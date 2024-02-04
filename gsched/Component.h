@@ -16,6 +16,8 @@ namespace gsched {
 
 class Component {
 private:
+  std::uint64_t frame_{0};
+
   gsched::AppConfig cfg_;
   gsched::NodeConfig node_;
 
@@ -64,7 +66,11 @@ public:
     }
   }
 
-  virtual void RunOnce() = 0;
+  void RunOnce() {
+    Proc();
+    frame_++;
+  }
+  virtual void Proc() = 0;
 };
 
 class ComponentRegistry {

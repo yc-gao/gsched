@@ -73,17 +73,9 @@ struct ShmUtil {
       goto map_err;
     }
 
-    return std::shared_ptr<void>(
-        addr, [path = std::string(name), size, oflags](void *addr) {
-          munmap(addr, size);
-          if (oflags | O_CREAT) {
-            shm_unlink(path.c_str());
-          }
-        });
+    return std::shared_ptr<void>(addr, [path = std::string(name), size](
+                                           void *addr) { munmap(addr, size); });
   map_err:
-    if (oflags | O_CREAT) {
-      shm_unlink(name);
-    }
   err_out:
     return nullptr;
   }

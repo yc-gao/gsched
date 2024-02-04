@@ -7,7 +7,7 @@ class HelloComponent : public gsched::Component {
   int counter_{0};
 
 public:
-  void RunOnce() {
+  void Proc() {
     if (Param("name") == "hello") {
       if (!(counter_ % 6)) {
         std::cout << Param("name") << ", sleep 2s" << std::endl;
