@@ -50,8 +50,7 @@
         "node": "hello"
       },
       {
-        "node": "hello1",
-        "timestamp": 400000000
+        "node": "hello1"
       },
       {
         "timestamp": 1000000000
