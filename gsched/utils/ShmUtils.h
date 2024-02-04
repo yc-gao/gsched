@@ -1,9 +1,12 @@
 #pragma once
+#include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/types.h>
 #include <unistd.h>
 
 #include <memory>
+
+#include "gsched/logging.h"
 
 namespace gsched {
 namespace util {
@@ -16,14 +19,17 @@ struct ShmUtil {
 
     fd = shm_open(name, oflags, mode);
     if (fd < 0) {
+      GSCHED_ERROR << "shm_open shm failed, name: " << name;
       goto err_out;
     }
     if (ftruncate(fd, size)) {
+      GSCHED_ERROR << "ftruncate shm failed, size: " << size;
       goto truncate_err;
     }
 
     addr = mmap(0, size, mprot, MAP_SHARED, fd, 0);
     if (addr == MAP_FAILED) {
+      GSCHED_ERROR << "mmap shm failed";
       goto map_err;
     }
 

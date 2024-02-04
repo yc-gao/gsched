@@ -9,6 +9,8 @@
 
 #include "gsched/AppConfig.h"
 #include "gsched/common.h"
+#include "gsched/logging.h"
+#include "gsched/utils/ShmUtils.h"
 
 namespace gsched {
 
@@ -17,10 +19,17 @@ private:
   gsched::AppConfig cfg_;
   gsched::NodeConfig node_;
 
+  std::shared_ptr<void> buf_;
+
 public:
   void Init(gsched::AppConfig cfg, gsched::NodeConfig node_cfg) {
     cfg_ = std::move(cfg);
     node_ = std::move(node_cfg);
+    if (node_.buf_size) {
+      std::string ident = "gsched-" + node_.node;
+      buf_ = util::ShmUtil::Create(ident.c_str(), node_.buf_size);
+      GSCHED_CHECK(buf_);
+    }
   }
   const auto &Params() const { return node_.params; }
   const std::string &Param(const std::string &key) const {
