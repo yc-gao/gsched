@@ -23,6 +23,9 @@
     "startup": [
       {
         "node": "hello"
+      },
+      {
+        "timestamp": 3000000000
       }
     ],
     "loop": [

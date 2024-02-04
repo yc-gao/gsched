@@ -223,61 +223,44 @@ class SchedulerPolicy {
 
   template <typename F>
   void DoRun(const std::vector<gsched::PipelineConfig::PipelineEntry> &entries,
-             F &&f, std::uint64_t timestamp = 0, std::size_t idx = 0,
-             std::uint64_t end_timestamp = 0) {
+             F &&f, std::uint64_t timestamp = 0, std::size_t idx = 0) {
     if (idx >= entries.size()) {
-      if (timestamp < end_timestamp) {
-        timer_.expires_after(
-            std::chrono::nanoseconds(end_timestamp - timestamp));
-        timer_.async_wait([this, &entries, f = std::forward<F>(f), idx,
-                           end_timestamp](const asio::error_code &ec) mutable {
-          GSCHED_CHECK(!ec) << ec.message();
-          DoRun(entries, std::forward<F>(f), end_timestamp, idx, end_timestamp);
-        });
-      } else {
-        f();
-      }
+      f();
     } else {
       auto &task = entries[idx];
       if (timestamp < task.timestamp) {
         timer_.expires_after(
             std::chrono::nanoseconds(task.timestamp - timestamp));
         timer_.async_wait([this, &entries, f = std::forward<F>(f),
-                           task_tm = task.timestamp, idx,
-                           end_timestamp](const asio::error_code &ec) mutable {
+                           task_tm = task.timestamp,
+                           idx](const asio::error_code &ec) mutable {
           GSCHED_CHECK(!ec) << ec.message();
-          DoRun(entries, std::forward<F>(f), task_tm, idx, end_timestamp);
+          DoRun(entries, std::forward<F>(f), task_tm, idx);
         });
       } else {
-        auto &node_ctx = Node2Context(task.node);
-        if (node_ctx.free &&
-            std::all_of(task.syncs.begin(), task.syncs.end(),
-                        [&](const auto &sync) {
-                          return Node2Context(sync.node).frame >=
-                                 ((node_ctx.frame - sync.off) / sync.factor *
-                                      sync.pfactor +
-                                  sync.poff);
-                        })) {
-          run_cb_(node_ctx.node);
-          node_ctx.free = false;
-          DoRun(entries, std::forward<F>(f), timestamp, idx + 1,
-                std::max(end_timestamp, node_ctx.wcet + timestamp));
+        if (task.node.empty()) {
+          DoRun(entries, std::forward<F>(f), timestamp, idx + 1);
         } else {
-          GSCHED_ERROR << node_ctx.node << " can not dispatch"
-                       << ", free: " << node_ctx.free;
-          free_cb_ = [this, &entries, f = std::forward<F>(f), timestamp, idx,
-                      end_timestamp]() mutable {
-            DoRun(entries, std::move(f), timestamp, idx, end_timestamp);
-          };
-          // timer_.expires_after(std::chrono::microseconds(100));
-          // timer_.async_wait([this, &entries, f = std::forward<F>(f),
-          // timestamp,
-          //                    idx, end_timestamp](
-          //                       const asio::error_code &ec) mutable {
-          //   GSCHED_CHECK(!ec) << ec.message();
-          //   DoRun(entries, std::forward<F>(f), timestamp, idx,
-          //   end_timestamp);
-          // });
+          auto &node_ctx = Node2Context(task.node);
+          if (node_ctx.free &&
+              std::all_of(task.syncs.begin(), task.syncs.end(),
+                          [&](const auto &sync) {
+                            return Node2Context(sync.node).frame >=
+                                   ((node_ctx.frame - sync.off) / sync.factor *
+                                        sync.pfactor +
+                                    sync.poff);
+                          })) {
+            run_cb_(node_ctx.node);
+            node_ctx.free = false;
+            DoRun(entries, std::forward<F>(f), timestamp, idx + 1);
+          } else {
+            GSCHED_ERROR << node_ctx.node << " can not dispatch"
+                         << ", free: " << node_ctx.free;
+            free_cb_ = [this, &entries, f = std::forward<F>(f), timestamp,
+                        idx]() mutable {
+              DoRun(entries, std::move(f), timestamp, idx);
+            };
+          }
         }
       }
     }
