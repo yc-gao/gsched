@@ -1,0 +1,137 @@
+{
+  "name": "hello",
+  "nodes": {
+    "num": {
+      "library": "libnum.so",
+      "component": "num",
+      "wcet": 1000000000,
+      "buf_size": 10000
+    },
+    "inc": {
+      "library": "libinc.so",
+      "component": "inc",
+      "wcet": 100000000,
+      "buf_size": 10000,
+      "syncs": [
+        {
+          "node": "num",
+          "factor": 1,
+          "pfactor": 1
+        }
+      ]
+    },
+    "print": {
+      "library": "libprint.so",
+      "component": "print",
+      "wcet": 100000000,
+      "syncs": [
+        {
+          "node": "num",
+          "factor": 1,
+          "pfactor": 1
+        },
+        {
+          "node": "inc",
+          "factor": 1,
+          "pfactor": 1
+        }
+      ]
+    }
+  },
+  "conns": [
+    {
+      "channel": "/num",
+      "src": "num",
+      "dsts": [
+        "inc",
+        "print"
+      ]
+    },
+    {
+      "channel": "/inc",
+      "src": "inc",
+      "dsts": [
+        "print"
+      ]
+    }
+  ],
+  "pipeline": {
+    "startup": [
+      {
+        "node": "num"
+      },
+      {
+        "node": "num",
+        "timestamp": 1000000000
+      },
+      {
+        "node": "inc",
+        "timestamp": 1000000000
+      },
+      {
+        "timestamp": 2000000000
+      }
+    ],
+    "loop": [
+      {
+        "node": "num"
+      },
+      {
+        "node": "inc"
+      },
+      {
+        "node": "print"
+      },
+      {
+        "timestamp": 1000000000
+      }
+    ],
+    "shutdown": [
+      {
+        "node": "inc"
+      },
+      {
+        "node": "print"
+      },
+      {
+        "node": "print",
+        "timestamp": 1000000000
+      },
+      {
+        "timestamp": 2000000000
+      }
+    ]
+  },
+  "processes": {
+    "gsched_master": {
+      "type": "master"
+    },
+    "num": {
+      "type": "client",
+      "nodes": [
+        "num"
+      ],
+      "cpus": [
+        "0"
+      ]
+    },
+    "inc": {
+      "type": "client",
+      "nodes": [
+        "inc"
+      ],
+      "cpus": [
+        "1"
+      ]
+    },
+    "print": {
+      "type": "client",
+      "nodes": [
+        "print"
+      ],
+      "cpus": [
+        "1"
+      ]
+    }
+  }
+}
