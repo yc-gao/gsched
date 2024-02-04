@@ -9,13 +9,19 @@ class HelloComponent : public gsched::Component {
 public:
   void Proc() {
     if (Param("name") == "hello") {
-      if (!(counter_ % 6)) {
-        std::cout << Param("name") << ", sleep 2s" << std::endl;
-        std::this_thread::sleep_for(std::chrono::seconds(2));
+      void *buf = Prepare(sizeof(counter_));
+      *reinterpret_cast<int *>(buf) = counter_;
+      Commit("/num", sizeof(counter_));
+      std::cout << Param("name") << ", counter: " << counter_++ << std::endl;
+    } else {
+      const void *val;
+      std::size_t size;
+      if (Fetch("/num", &val, &size)) {
+        GSCHED_CHECK(sizeof(int) == size);
+        std::cout << Param("name") << ", num: " << *(const int *)(val)
+                  << std::endl;
       }
     }
-    std::cout << "name: " << Param("name") << ", counter: " << counter_++
-              << std::endl;
   }
 };
 

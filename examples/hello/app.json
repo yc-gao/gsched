@@ -5,7 +5,7 @@
       "library": "libhello.so",
       "component": "hello",
       "wcet": 1000000000,
-      "buf_size": 100,
+      "buf_size": 10000,
       "params": {
         "name": "hello"
       }
@@ -14,7 +14,14 @@
       "library": "libhello.so",
       "component": "hello",
       "wcet": 100000000,
-      "buf_size": 100,
+      "buf_size": 10000,
+      "syncs": [
+        {
+          "node": "hello",
+          "factor": 1,
+          "pfactor": 1
+        }
+      ],
       "params": {
         "name": "hello1"
       }
@@ -35,7 +42,7 @@
         "node": "hello"
       },
       {
-        "timestamp": 3000000000
+        "timestamp": 1000000000
       }
     ],
     "loop": [
@@ -44,25 +51,10 @@
       },
       {
         "node": "hello1",
-        "timestamp": 400000000,
-        "syncs": [
-          {
-            "node": "hello",
-            "factor": 2,
-            "pfactor": 1
-          }
-        ]
+        "timestamp": 400000000
       },
       {
-        "node": "hello1",
-        "timestamp": 900000000,
-        "syncs": [
-          {
-            "node": "hello",
-            "factor": 2,
-            "pfactor": 1
-          }
-        ]
+        "timestamp": 1000000000
       }
     ],
     "shutdown": [

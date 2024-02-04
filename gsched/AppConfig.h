@@ -29,14 +29,28 @@ template <typename T> struct BaseConfig {
 };
 
 struct NodeConfig : public BaseConfig<NodeConfig> {
+  struct SyncEntry : public BaseConfig<SyncEntry> {
+    std::string node;
+    std::int64_t off{0};
+    std::int64_t factor{1};
+    std::int64_t poff{0};
+    std::int64_t pfactor{1};
+
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(SyncEntry, node, off, factor,
+                                                poff, pfactor)
+  };
+
   std::string node;
   std::string library;
   std::string component;
   std::uint64_t wcet;
-  std::uint64_t buf_size;
+  std::int64_t buf_size;
+  std::vector<SyncEntry> syncs;
   std::unordered_map<std::string, std::string> params;
+
   NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(NodeConfig, node, library,
-                                              component, wcet, buf_size, params)
+                                              component, wcet, buf_size, syncs,
+                                              params)
 };
 
 struct ConnConfig : public BaseConfig<ConnConfig> {
@@ -48,22 +62,10 @@ struct ConnConfig : public BaseConfig<ConnConfig> {
 
 struct PipelineConfig : public BaseConfig<PipelineConfig> {
   struct PipelineEntry : public BaseConfig<PipelineEntry> {
-    struct SyncEntry : public BaseConfig<SyncEntry> {
-      std::string node;
-      std::int64_t off{0};
-      std::int64_t factor{1};
-      std::int64_t poff{0};
-      std::int64_t pfactor{1};
-
-      NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(SyncEntry, node, off, factor,
-                                                  poff, pfactor)
-    };
     std::string node;
     std::uint64_t timestamp;
-    std::vector<SyncEntry> syncs;
 
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineEntry, node, timestamp,
-                                                syncs)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineEntry, node, timestamp)
   };
 
   std::vector<PipelineEntry> startup;

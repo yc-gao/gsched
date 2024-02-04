@@ -187,7 +187,9 @@ class SchedulerPolicy {
   struct NodeContext {
     std::string node;
     std::uint64_t wcet;
-    std::uint64_t frame; // how many frames have done
+    std::vector<NodeConfig::SyncEntry> syncs;
+
+    std::int64_t frame; // how many frames have done
     bool free;
   };
 
@@ -199,22 +201,19 @@ class SchedulerPolicy {
   std::function<void(const std::string &)> run_cb_;
   std::function<void(const std::string &)> stop_cb_;
 
-  std::vector<NodeContext> nodes_;
+  std::unordered_map<std::string, NodeContext> node2ctx_;
   std::function<void()> free_cb_;
 
   bool running_{true};
 
   NodeContext &Node2Context(const std::string &node) {
-    return *std::find_if(nodes_.begin(), nodes_.end(),
-                         [&](const auto &c) { return c.node == node; });
+    return node2ctx_.at(node);
   }
 
   void DoFree(const std::string &node) {
-    auto iter = std::find_if(nodes_.begin(), nodes_.end(),
-                             [&](const auto &n) { return n.node == node; });
-    GSCHED_CHECK(iter != nodes_.end() && !iter->free);
-    iter->free = true;
-    iter->frame++;
+    auto &ctx = Node2Context(node);
+    ctx.free = true;
+    ctx.frame++;
     if (free_cb_) {
       auto f = std::move(free_cb_);
       f();
@@ -243,7 +242,7 @@ class SchedulerPolicy {
         } else {
           auto &node_ctx = Node2Context(task.node);
           if (node_ctx.free &&
-              std::all_of(task.syncs.begin(), task.syncs.end(),
+              std::all_of(node_ctx.syncs.begin(), node_ctx.syncs.end(),
                           [&](const auto &sync) {
                             return Node2Context(sync.node).frame >=
                                    ((node_ctx.frame - sync.off) / sync.factor *
@@ -285,10 +284,10 @@ class SchedulerPolicy {
     });
   }
   void TryShutdown() {
-    if (std::all_of(nodes_.begin(), nodes_.end(),
-                    [](const auto &n) { return n.free; })) {
-      for (auto &node : nodes_) {
-        stop_cb_(node.node);
+    if (std::all_of(node2ctx_.begin(), node2ctx_.end(),
+                    [](const auto &item) { return item.second.free; })) {
+      for (auto &node : node2ctx_) {
+        stop_cb_(node.first);
       }
     } else {
       free_cb_ = [this]() { TryShutdown(); };
@@ -305,13 +304,13 @@ public:
   void Stop() { running_ = false; }
 
   void DoAskRun(const std::string &node) {
-    if (nodes_.size() < cfg_.nodes.size()) {
-      std::uint64_t wcet =
-          std::find_if(cfg_.nodes.begin(), cfg_.nodes.end(),
-                       [&](const auto &n) { return n.node == node; })
-              ->wcet;
-      nodes_.emplace_back(NodeContext{node, wcet, 0, true});
-      if (nodes_.size() == cfg_.nodes.size()) {
+    if (node2ctx_.size() < cfg_.nodes.size()) {
+      auto &node_cfg =
+          *std::find_if(cfg_.nodes.begin(), cfg_.nodes.end(),
+                        [&](const auto &item) { return item.node == node; });
+      node2ctx_.emplace(
+          node, NodeContext{node, node_cfg.wcet, node_cfg.syncs, 0, true});
+      if (node2ctx_.size() == cfg_.nodes.size()) {
         DoStartup();
       }
     } else {

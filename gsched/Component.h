@@ -16,27 +16,43 @@ namespace gsched {
 
 class Component {
 private:
+  struct ShmHead {
+    std::int64_t frame;
+    char channel[64];
+    std::uint64_t size;
+    std::uint64_t prev;
+  };
+
   struct ShmArea {
     std::uint64_t size;
     std::uint64_t head;
     char buf[];
+
+    ShmHead *CurrentHead() {
+      if (!head) {
+        return nullptr;
+      }
+      return reinterpret_cast<ShmHead *>(buf + head - sizeof(ShmHead));
+    }
+
+    ShmHead *PrevHead(ShmHead *head) {
+      if (!head->prev) {
+        return nullptr;
+      }
+      return reinterpret_cast<ShmHead *>((char *)buf + head->prev -
+                                         sizeof(ShmHead));
+    }
   };
 
-  struct ShmEntry {
-    std::uint64_t frame;
-    char channel[64];
-    std::uint64_t prev;
-    std::uint64_t data;
-    std::uint64_t size;
-  };
-
-  std::uint64_t frame_{0};
+  std::int64_t frame_{0};
 
   gsched::AppConfig cfg_;
   gsched::NodeConfig node_;
 
   std::shared_ptr<void> buf_;
-  std::unordered_map<std::string, std::shared_ptr<void>> node2buf_;
+  // WARN: unsupport multi node to one channel
+  std::unordered_map<std::string, std::shared_ptr<void>> channel2buf_;
+  std::unordered_map<std::string, std::string> channel2src_;
 
 public:
   void Init(gsched::AppConfig cfg, gsched::NodeConfig node_cfg) {
@@ -47,7 +63,7 @@ public:
       buf_ = util::ShmUtil::Create(ident.c_str(), node_.buf_size);
       GSCHED_CHECK(buf_);
       ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
-      area->size = 0;
+      area->size = node_.buf_size - sizeof(ShmArea);
       area->head = 0;
     }
   }
@@ -57,7 +73,7 @@ public:
                        [this](const auto &item) {
                          return node_.node == item;
                        }) != conn.dsts.end() &&
-          !node2buf_.count(conn.src)) {
+          !channel2buf_.count(conn.channel)) {
         auto iter = std::find_if(
             cfg_.nodes.begin(), cfg_.nodes.end(),
             [&conn](const auto &item) { return item.node == conn.src; });
@@ -65,7 +81,8 @@ public:
         std::string ident = "gsched-" + iter->node;
         auto buf = util::ShmUtil::Attach(ident.c_str(), iter->buf_size, true);
         GSCHED_CHECK(buf);
-        node2buf_.emplace(iter->node, std::move(buf));
+        channel2buf_.emplace(conn.channel, std::move(buf));
+        channel2src_.emplace(conn.channel, iter->node);
       }
     }
   }
@@ -84,13 +101,54 @@ public:
   }
 
   void *Prepare(std::size_t size) {
-    // TODO: impl
+    ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
+    GSCHED_CHECK(area && area->size >= size * 30)
+        << "area: " << area << ", size: " << area->size
+        << ", alloc: " << size; // WARN: 30 maybe adjust
+    auto msg_size = size + sizeof(ShmHead);
+    if (area->size >= area->head + msg_size) {
+      return area->buf + area->head;
+    } else {
+      return area->buf;
+    }
   }
   void Commit(const std::string &channel, std::size_t size) {
-    // TODO: impl
+    GSCHED_CHECK(sizeof(ShmHead::channel) >= channel.size() + 1);
+    ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
+    void *buf = Prepare(size);
+    ShmHead *head = reinterpret_cast<ShmHead *>((char *)buf + size);
+    head->frame = frame_;
+    strncpy(head->channel, channel.c_str(), sizeof(ShmHead::channel));
+    head->size = size;
+    head->prev = area->head;
+    area->head = (char *)(head + 1) - area->buf;
   }
   bool Fetch(const std::string &channel, const void **addr, std::size_t *size) {
-    // TODO: impl
+    const std::string &node = channel2src_.at(channel);
+    std::int64_t rframe = frame_; // WARN: same frame data
+    for (auto &sync : node_.syncs) {
+      if (sync.node == node) {
+        rframe = (frame_ - sync.off) / sync.factor * sync.pfactor + sync.poff;
+        break;
+      }
+    }
+    ShmArea *area = reinterpret_cast<ShmArea *>(channel2buf_.at(channel).get());
+    ShmHead *head = area->CurrentHead();
+    while (head) {
+      if (rframe == head->frame) {
+        if (!strcmp(head->channel, channel.c_str())) {
+          *addr = (void *)((char *)head - head->size);
+          *size = head->size;
+          return true;
+        } else {
+          return false;
+        }
+      } else if (rframe < head->frame) {
+        head = area->PrevHead(head);
+      } else {
+        break;
+      }
+    }
     return false;
   }
 
