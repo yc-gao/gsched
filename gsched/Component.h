@@ -20,6 +20,18 @@ public:
     params_ = std::move(params);
   }
   const auto &Params() const { return params_; }
+  const std::string &Param(const std::string &key) const {
+    return params_.at(key);
+  }
+  std::string Param(const std::string &key, std::string def) const {
+    auto iter = params_.find(key);
+    if (iter != params_.end()) {
+      return iter->second;
+    } else {
+      return def;
+    }
+  }
+
   virtual void RunOnce() = 0;
 };
 
