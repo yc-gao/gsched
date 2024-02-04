@@ -1,0 +1,88 @@
+{
+  "name": "hello",
+  "nodes": {
+    "hello": {
+      "library": "libhello.so",
+      "component": "hello",
+      "wcet": 1000000000,
+      "buf_size": 10000,
+      "params": {
+        "name": "hello"
+      }
+    },
+    "hello1": {
+      "library": "libhello.so",
+      "component": "hello",
+      "wcet": 100000000,
+      "buf_size": 10000,
+      "syncs": [
+        {
+          "node": "hello",
+          "factor": 1,
+          "pfactor": 1
+        }
+      ],
+      "params": {
+        "name": "hello1"
+      }
+    }
+  },
+  "conns": [
+    {
+      "channel": "/num",
+      "src": "hello",
+      "dsts": [
+        "hello1"
+      ]
+    }
+  ],
+  "pipeline": {
+    "startup": [
+      {
+        "node": "hello"
+      },
+      {
+        "timestamp": 1000000000
+      }
+    ],
+    "loop": [
+      {
+        "node": "hello"
+      },
+      {
+        "node": "hello1"
+      },
+      {
+        "timestamp": 1000000000
+      }
+    ],
+    "shutdown": [
+      {
+        "node": "hello1"
+      }
+    ]
+  },
+  "processes": {
+    "gsched_master": {
+      "type": "master"
+    },
+    "hello": {
+      "type": "client",
+      "nodes": [
+        "hello"
+      ],
+      "cpus": [
+        "0"
+      ]
+    },
+    "hello1": {
+      "type": "client",
+      "nodes": [
+        "hello1"
+      ],
+      "cpus": [
+        "1"
+      ]
+    }
+  }
+}

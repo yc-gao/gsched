@@ -1,0 +1,34 @@
+.build:
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
+
+build:x86:
+  extends: .build
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:dr1.0-6.0.6.0-0004-nca-eb1aec9e-sysroot
+  script:
+    - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/Amd64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=build/install
+    - cmake --build build
+    - cmake --install build
+
+build:aarch64:
+  extends: .build
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:dr1.0-6.0.6.0-0004-nca-eb1aec9e-sysroot-arm64
+  script:
+    - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=build/install
+    - cmake --build build
+    - cmake --install build
+
+test:x86:
+  needs: ["build:x86"]
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:dr1.0-6.0.6.0-0004-nca-eb1aec9e-sysroot
+  script:
+    - export GLOG_logtostderr=1
+    - export LD_LIBRARY_PATH="$PWD/build/install/lib:$LD_LIBRARY_PATH"
+    - export PATH="$PWD/build/install/bin:$PATH"
+    - mkdir -p /tmp/gsched
+    - gsched-launcher -cfg examples/hello/app.json > hello.log &
+    - sleep 5 && pkill -15 gsched-launcher
+    - grep hello hello.log

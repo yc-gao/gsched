@@ -1,0 +1,28 @@
+#include <iostream>
+#include <thread>
+
+#include "gsched/gsched.h"
+
+class HelloComponent : public gsched::Component {
+  int counter_{0};
+
+public:
+  void Proc() {
+    if (Param("name") == "hello") {
+      void *buf = Prepare(sizeof(counter_));
+      *reinterpret_cast<int *>(buf) = counter_;
+      Commit("/num", sizeof(counter_));
+      std::cout << Param("name") << ", num: " << counter_++ << std::endl;
+    } else {
+      const void *val;
+      std::size_t size;
+      if (Fetch("/num", &val, &size)) {
+        GSCHED_CHECK(sizeof(int) == size);
+        std::cout << Param("name") << ", num: " << *(const int *)(val)
+                  << std::endl;
+      }
+    }
+  }
+};
+
+GSCHED_COMPONENT("hello", HelloComponent);

@@ -1,0 +1,34 @@
+#include "asio/io_context.hpp"
+#include "asio/signal_set.hpp"
+#include "gflags/gflags.h"
+
+#include "gsched/gsched.h"
+#include "gsched/logging.h"
+
+DEFINE_string(cfg, "", "app config");
+
+int main(int argc, char *argv[]) {
+  gflags::ParseCommandLineFlags(&argc, &argv, true);
+  gsched::Init(argv[0]);
+
+  // load config
+  auto cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
+  GSCHED_INFO << "[server] cfg: " << cfg.ToString() << std::endl;
+
+  // wait for shutdown
+  asio::io_context ctx;
+  std::signal(SIGINT, SIG_IGN);
+  asio::signal_set signals(ctx, SIGTERM);
+
+  gsched::SchedulerServer server(&ctx, std::move(cfg));
+
+  signals.async_wait([&](const asio::error_code &ec, int sig) {
+    GSCHED_CHECK(!ec) << ec.message();
+    GSCHED_INFO << "[gsched-server] recv signal " << sig
+                << ", prepare to shutdown";
+    server.Stop();
+  });
+
+  ctx.run();
+  return 0;
+}
