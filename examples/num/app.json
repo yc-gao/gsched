@@ -118,15 +118,7 @@
     "inc": {
       "type": "client",
       "nodes": [
-        "inc"
-      ],
-      "cpus": [
-        "1"
-      ]
-    },
-    "print": {
-      "type": "client",
-      "nodes": [
+        "inc",
         "print"
       ],
       "cpus": [
