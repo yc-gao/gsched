@@ -18,5 +18,9 @@ rm -rf /tmp/gsched \
     && gsched-launcher --cfg examples/hello/app.json
 ```
 
+## Todo
+
+- [ ] Shared Memory for Com
+- [ ] Jsonnet for Config
 
 
