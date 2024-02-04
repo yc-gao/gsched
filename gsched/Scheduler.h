@@ -249,7 +249,9 @@ class SchedulerPolicy {
             std::all_of(task.syncs.begin(), task.syncs.end(),
                         [&](const auto &sync) {
                           return Node2Context(sync.node).frame >=
-                                 (node_ctx.frame + sync.frame);
+                                 ((node_ctx.frame - sync.off) / sync.factor *
+                                      sync.pfactor +
+                                  sync.poff);
                         })) {
           run_cb_(node_ctx.node);
           node_ctx.free = false;

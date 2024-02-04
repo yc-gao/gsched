@@ -49,9 +49,13 @@ struct PipelineConfig : public BaseConfig<PipelineConfig> {
   struct PipelineEntry : public BaseConfig<PipelineEntry> {
     struct SyncEntry : public BaseConfig<SyncEntry> {
       std::string node;
-      std::int64_t frame;
+      std::int64_t off;
+      std::int64_t factor;
+      std::int64_t poff;
+      std::int64_t pfactor;
 
-      NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(SyncEntry, node, frame)
+      NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(SyncEntry, node, off, factor,
+                                                  poff, pfactor)
     };
     std::string node;
     std::uint64_t timestamp;

@@ -32,12 +32,24 @@
       {
         "node": "hello1",
         "timestamp": 400000000,
-        "syncs": []
+        "syncs": [
+          {
+            "node": "hello",
+            "factor": 2,
+            "pfactor": 1
+          }
+        ]
       },
       {
         "node": "hello1",
         "timestamp": 900000000,
-        "syncs": []
+        "syncs": [
+          {
+            "node": "hello",
+            "factor": 2,
+            "pfactor": 1
+          }
+        ]
       }
     ],
     "shutdown": [
