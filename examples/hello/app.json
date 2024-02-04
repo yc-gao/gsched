@@ -20,7 +20,15 @@
       }
     }
   },
-  "conns": [],
+  "conns": [
+    {
+      "channel": "/num",
+      "src": "hello",
+      "dsts": [
+        "hello1"
+      ]
+    }
+  ],
   "pipeline": {
     "startup": [
       {

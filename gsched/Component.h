@@ -32,7 +32,24 @@ public:
       GSCHED_CHECK(buf_);
     }
   }
-  void Init1() {}
+  void Init1() {
+    for (const auto &conn : cfg_.conns) {
+      if (std::find_if(conn.dsts.begin(), conn.dsts.end(),
+                       [this](const auto &item) {
+                         return node_.node == item;
+                       }) != conn.dsts.end() &&
+          !node2buf_.count(conn.src)) {
+        auto iter = std::find_if(
+            cfg_.nodes.begin(), cfg_.nodes.end(),
+            [&conn](const auto &item) { return item.node == conn.src; });
+        GSCHED_CHECK(iter != cfg_.nodes.end());
+        std::string ident = "gsched-" + iter->node;
+        auto buf = util::ShmUtil::Attach(ident.c_str(), iter->buf_size, true);
+        GSCHED_CHECK(buf);
+        node2buf_.emplace(iter->node, std::move(buf));
+      }
+    }
+  }
 
   const auto &Params() const { return node_.params; }
   const std::string &Param(const std::string &key) const {
