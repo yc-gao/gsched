@@ -49,10 +49,10 @@ struct PipelineConfig : public BaseConfig<PipelineConfig> {
   struct PipelineEntry : public BaseConfig<PipelineEntry> {
     struct SyncEntry : public BaseConfig<SyncEntry> {
       std::string node;
-      std::int64_t off;
-      std::int64_t factor;
-      std::int64_t poff;
-      std::int64_t pfactor;
+      std::int64_t off{0};
+      std::int64_t factor{1};
+      std::int64_t poff{0};
+      std::int64_t pfactor{1};
 
       NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(SyncEntry, node, off, factor,
                                                   poff, pfactor)
