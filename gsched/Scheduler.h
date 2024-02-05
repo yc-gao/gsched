@@ -187,7 +187,7 @@ class SchedulerPolicy {
   struct NodeContext {
     std::string node;
     std::uint64_t wcet;
-    std::vector<NodeConfig::SyncEntry> syncs;
+    std::vector<std::map<std::string, NodeConfig::SyncEntry>> syncs;
 
     std::int64_t frame; // how many frames have done
     bool free;
@@ -238,13 +238,17 @@ class SchedulerPolicy {
         } else {
           auto &node_ctx = node2ctx_.at(task.node);
           if (node_ctx.free &&
-              std::all_of(node_ctx.syncs.begin(), node_ctx.syncs.end(),
-                          [&](const auto &sync) {
-                            return node2ctx_.at(sync.node).frame >=
-                                   ((node_ctx.frame - sync.off) / sync.factor *
-                                        sync.pfactor +
-                                    sync.poff);
-                          })) {
+              (node_ctx.syncs.empty() ||
+               std::all_of(
+                   node_ctx.syncs[node_ctx.frame % node_ctx.syncs.size()]
+                       .begin(),
+                   node_ctx.syncs[node_ctx.frame % node_ctx.syncs.size()].end(),
+                   [&](const auto &sync) {
+                     return node2ctx_.at(sync.first).frame >=
+                            ((node_ctx.frame - sync.second.off) /
+                                 sync.second.factor * sync.second.pfactor +
+                             sync.second.poff);
+                   }))) {
             run_cb_(node_ctx.node);
             node_ctx.free = false;
             DoRun(entries, std::forward<F>(f), timestamp, idx + 1);

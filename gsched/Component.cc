@@ -127,10 +127,13 @@ public:
   bool Fetch(const std::string &channel, const void **addr, std::size_t *size) {
     const std::string &node = channel2src_.at(channel);
     std::int64_t rframe = frame_; // WARN: same frame data
-    for (auto &sync : node_.syncs) {
-      if (sync.node == node) {
-        rframe = (frame_ - sync.off) / sync.factor * sync.pfactor + sync.poff;
-        break;
+    if (node_.syncs.size()) {
+      auto &sync = node_.syncs[frame_ % node_.syncs.size()];
+      auto iter = sync.find(node);
+      if (iter != sync.end()) {
+        rframe = (frame_ - iter->second.off) / iter->second.factor *
+                     iter->second.pfactor +
+                 iter->second.poff;
       }
     }
     ShmArea *area = reinterpret_cast<ShmArea *>(channel2buf_.at(channel).get());

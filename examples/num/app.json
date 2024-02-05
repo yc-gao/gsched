@@ -14,9 +14,10 @@
       "buf_size": 10000,
       "syncs": [
         {
-          "node": "num",
-          "factor": 1,
-          "pfactor": 1
+          "num": {
+            "factor": 1,
+            "pfactor": 1
+          }
         }
       ]
     },
@@ -26,14 +27,14 @@
       "wcet": 100000000,
       "syncs": [
         {
-          "node": "num",
-          "factor": 1,
-          "pfactor": 1
-        },
-        {
-          "node": "inc",
-          "factor": 1,
-          "pfactor": 1
+          "num": {
+            "factor": 1,
+            "pfactor": 1
+          },
+          "inc": {
+            "factor": 1,
+            "pfactor": 1
+          }
         }
       ]
     }

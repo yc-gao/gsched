@@ -17,9 +17,10 @@
       "buf_size": 10000,
       "syncs": [
         {
-          "node": "hello",
-          "factor": 1,
-          "pfactor": 1
+          "hello": {
+            "factor": 1,
+            "pfactor": 1
+          }
         }
       ],
       "params": {
