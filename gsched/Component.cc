@@ -125,7 +125,13 @@ public:
     area->head = (char *)(head + 1) - area->buf;
   }
   bool Fetch(const std::string &channel, const void **addr, std::size_t *size) {
-    const std::string &node = channel2src_.at(channel);
+    // WARN: error when no node
+    auto iter = channel2src_.find(channel);
+    if (iter == channel2src_.end()) {
+      GSCHED_ERROR << "can not find node provie " << channel;
+      return false;
+    }
+    const std::string &node = iter->second;
     std::int64_t rframe = frame_; // WARN: same frame data
     if (node_.syncs.size()) {
       auto &sync = node_.syncs[frame_ % node_.syncs.size()];
