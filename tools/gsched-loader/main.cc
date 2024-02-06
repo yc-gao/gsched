@@ -22,9 +22,9 @@ int main(int argc, char *argv[]) {
                                        ws_re, -1),
             std::sregex_token_iterator(), std::back_inserter(nodes));
 
-  GSCHED_INFO << "[loader] cfg: " << cfg.ToString() << std::endl;
   GSCHED_INFO << "[loader] nodes: " << gsched::util::StringJoin(",", nodes)
               << std::endl;
+  GSCHED_INFO << "[loader] cfg: " << cfg.ToString() << std::endl;
 
   // wait for shutdown
   std::signal(SIGINT, SIG_IGN);
