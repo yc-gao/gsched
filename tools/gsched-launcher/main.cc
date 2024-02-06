@@ -10,6 +10,7 @@
 #include "asio/io_context.hpp"
 #include "asio/signal_set.hpp"
 #include "gflags/gflags.h"
+#include "glog/logging.h"
 
 #include "gsched/gsched.h"
 #include "gsched/logging.h"
@@ -27,6 +28,7 @@ struct Process {
 
 int main(int argc, char *argv[], char **environ) {
   gflags::ParseCommandLineFlags(&argc, &argv, true);
+  google::InitGoogleLogging(argv[0]);
 
   // load config
   auto cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
