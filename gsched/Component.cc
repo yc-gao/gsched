@@ -128,7 +128,7 @@ public:
     // WARN: error when no node
     auto iter = channel2src_.find(channel);
     if (iter == channel2src_.end()) {
-      GSCHED_ERROR << "can not find node provie " << channel;
+      GSCHED_ERROR << "can not find node provide " << channel;
       return false;
     }
     const std::string &node = iter->second;
