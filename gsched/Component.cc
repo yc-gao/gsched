@@ -151,7 +151,7 @@ public:
           *size = head->size;
           return true;
         } else {
-          return false;
+          head = area->PrevHead(head);
         }
       } else if (rframe < head->frame) {
         head = area->PrevHead(head);
