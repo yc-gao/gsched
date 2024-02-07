@@ -133,8 +133,8 @@ public:
     }
     const std::string &node = iter->second;
     std::int64_t rframe = frame_; // WARNING: same frame data
-    if (node_.syncs.size()) {
-      auto &sync = node_.syncs[frame_ % node_.syncs.size()];
+    if (node_.refs.size()) {
+      auto &sync = node_.refs[frame_ % node_.refs.size()];
       auto iter = sync.find(node);
       if (iter != sync.end()) {
         rframe = (frame_ - iter->second.off) / iter->second.factor *

@@ -187,7 +187,7 @@ class SchedulerPolicy {
   struct NodeContext {
     std::string node;
     std::uint64_t wcet;
-    std::vector<std::map<std::string, NodeConfig::SyncEntry>> syncs;
+    std::vector<std::map<std::string, NodeConfig::RefEntry>> refs;
 
     std::int64_t frame; // how many frames have done
     bool free;
@@ -238,11 +238,10 @@ class SchedulerPolicy {
         } else {
           auto &node_ctx = node2ctx_.at(task.node);
           if (node_ctx.free &&
-              (node_ctx.syncs.empty() ||
+              (node_ctx.refs.empty() ||
                std::all_of(
-                   node_ctx.syncs[node_ctx.frame % node_ctx.syncs.size()]
-                       .begin(),
-                   node_ctx.syncs[node_ctx.frame % node_ctx.syncs.size()].end(),
+                   node_ctx.refs[node_ctx.frame % node_ctx.refs.size()].begin(),
+                   node_ctx.refs[node_ctx.frame % node_ctx.refs.size()].end(),
                    [&](const auto &sync) {
                      return node2ctx_.at(sync.first).frame >=
                             ((node_ctx.frame - sync.second.off) /
@@ -309,7 +308,7 @@ public:
           *std::find_if(cfg_.nodes.begin(), cfg_.nodes.end(),
                         [&](const auto &item) { return item.node == node; });
       node2ctx_.emplace(
-          node, NodeContext{node, node_cfg.wcet, node_cfg.syncs, 0, true});
+          node, NodeContext{node, node_cfg.wcet, node_cfg.refs, 0, true});
       if (node2ctx_.size() == cfg_.nodes.size()) {
         DoStartup();
       }

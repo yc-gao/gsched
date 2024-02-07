@@ -12,7 +12,7 @@
       "component": "inc",
       "wcet": 100000000,
       "buf_size": 10000,
-      "syncs": [
+      "refs": [
         {
           "num": {
             "factor": 1,
@@ -25,7 +25,7 @@
       "library": "libprint.so",
       "component": "print",
       "wcet": 100000000,
-      "syncs": [
+      "refs": [
         {
           "num": {
             "factor": 1,

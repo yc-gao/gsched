@@ -15,7 +15,7 @@
       "component": "hello",
       "wcet": 100000000,
       "buf_size": 10000,
-      "syncs": [
+      "refs": [
         {
           "hello": {
             "factor": 1,
