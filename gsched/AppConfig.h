@@ -30,7 +30,7 @@ template <typename T> struct BaseConfig {
 
 struct NodeConfig : public BaseConfig<NodeConfig> {
   struct SyncEntry : public BaseConfig<SyncEntry> {
-    // WARN: same frame default
+    // WARNING: same frame default
     std::int64_t off{0};
     std::int64_t factor{1};
     std::int64_t poff{0};
