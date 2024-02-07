@@ -43,7 +43,7 @@ class Component::ComponentImpl {
   std::int64_t frame_{0};
 
   std::shared_ptr<void> buf_;
-  // WARN: unsupport multi node to one channel
+  // WARNING: unsupport multi node to one channel
   std::unordered_map<std::string, std::shared_ptr<void>> channel2buf_;
   std::unordered_map<std::string, std::string> channel2src_;
 
@@ -57,7 +57,7 @@ public:
       std::string ident = "gsched-" + node_.node;
       buf_ = util::ShmUtil::Create(
           ident.c_str(),
-          node_.buf_size + sizeof(ShmHead) * 30); // WARN: 30 for enough
+          node_.buf_size + sizeof(ShmHead) * 30); // WARNING: 30 for enough
       GSCHED_CHECK(buf_);
       ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
       area->size = node_.buf_size - sizeof(ShmArea);
@@ -78,7 +78,7 @@ public:
         std::string ident = "gsched-" + iter->node;
         auto buf = util::ShmUtil::Attach(ident.c_str(),
                                          iter->buf_size + sizeof(ShmHead) * 30,
-                                         true); // WARN: 30 for enough
+                                         true); // WARNING: 30 for enough
         GSCHED_CHECK(buf);
         channel2buf_.emplace(conn.channel, std::move(buf));
         channel2src_.emplace(conn.channel, iter->node);
@@ -105,7 +105,7 @@ public:
     ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
     GSCHED_CHECK(area && area->size >= size * 30)
         << "area: " << area << ", size: " << area->size
-        << ", alloc: " << size; // WARN: 30 maybe adjust
+        << ", alloc: " << size; // WARNING: 30 maybe adjust
     auto msg_size = size + sizeof(ShmHead);
     if (area->size >= area->head + msg_size) {
       return area->buf + area->head;
@@ -125,14 +125,14 @@ public:
     area->head = (char *)(head + 1) - area->buf;
   }
   bool Fetch(const std::string &channel, const void **addr, std::size_t *size) {
-    // WARN: error when no node
+    // WARNING: error when no node
     auto iter = channel2src_.find(channel);
     if (iter == channel2src_.end()) {
       GSCHED_ERROR << "can not find node provide " << channel;
       return false;
     }
     const std::string &node = iter->second;
-    std::int64_t rframe = frame_; // WARN: same frame data
+    std::int64_t rframe = frame_; // WARNING: same frame data
     if (node_.syncs.size()) {
       auto &sync = node_.syncs[frame_ % node_.syncs.size()];
       auto iter = sync.find(node);
