@@ -17,7 +17,6 @@
 #include "gsched/utils/StringUtils.h"
 
 DEFINE_string(cfg, "", "app config");
-DEFINE_bool(dry, false, "dry run");
 
 struct Process {
   std::string name;
@@ -80,15 +79,15 @@ int main(int argc, char *argv[], char **environ) {
         argv.push_back(NULL);
 
         // spawn process
-        if (FLAGS_dry || 0 == posix_spawnp(&p->pid, argv[0], NULL, NULL,
-                                           argv.data(), envs.data())) {
-          GSCHED_INFO << "[gsched-launcher] spawn process"
-                      << ", pid: " << p->pid
-                      << ", args: " << gsched::util::StringJoin(" ", p->argv);
-        } else {
+        if (posix_spawnp(&p->pid, argv[0], NULL, NULL, argv.data(),
+                         envs.data())) {
           GSCHED_ERROR << "[gsched-launcher] spawn process failed, args: "
                        << gsched::util::StringJoin(" ", p->argv);
           p->pid = -1;
+        } else {
+          GSCHED_INFO << "[gsched-launcher] spawn process"
+                      << ", pid: " << p->pid
+                      << ", args: " << gsched::util::StringJoin(" ", p->argv);
         }
         return p;
       });
