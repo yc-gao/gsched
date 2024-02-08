@@ -6,6 +6,7 @@
 
 #include "gsched/AppConfig.h"
 #include "gsched/common.h"
+#include "gsched/logging.h"
 
 namespace gsched {
 
@@ -49,11 +50,11 @@ class ComponentRegistry {
 public:
   void RegisterLibrary(const std::string &library) {
     if (name2library_.count(library)) {
-      throw std::logic_error("library " + library + " exists");
+      GSCHED_FATAL << "can't load library: " << library << ", library exists";
     }
     void *handler = dlopen(library.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (handler == NULL) {
-      throw std::runtime_error(dlerror());
+      GSCHED_FATAL << "load library failed: " << dlerror();
     }
     name2library_.emplace(library,
                           std::unique_ptr<void, LibraryDeleter>(handler));
