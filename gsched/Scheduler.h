@@ -210,6 +210,7 @@ class SchedulerPolicy {
     auto &ctx = node2ctx_.at(node);
     ctx.free = true;
     ctx.frame++;
+    GSCHED_ERROR << "DoFree node " << node << " frame " << ctx.frame;
     if (free_cb_) {
       auto f = std::move(free_cb_);
       f();
@@ -243,10 +244,21 @@ class SchedulerPolicy {
                    node_ctx.refs[node_ctx.frame % node_ctx.refs.size()].begin(),
                    node_ctx.refs[node_ctx.frame % node_ctx.refs.size()].end(),
                    [&](const auto &sync) {
-                     return node2ctx_.at(sync.first).frame >
-                            ((node_ctx.frame - sync.second.off) /
-                                 sync.second.factor * sync.second.pfactor +
-                             sync.second.poff);
+                     bool flag = node2ctx_.at(sync.first).frame >
+                                 ((node_ctx.frame - sync.second.off) /
+                                      sync.second.factor * sync.second.pfactor +
+                                  sync.second.poff);
+                     if (!flag) {
+                       GSCHED_ERROR
+                           << "sync failed node: " << sync.first
+                           << " cur frame: " << node_ctx.frame
+                           << " ret frame: "
+                           << ((node_ctx.frame - sync.second.off) /
+                                   sync.second.factor * sync.second.pfactor +
+                               sync.second.poff)
+                           << " frame: " << node2ctx_.at(sync.first).frame;
+                     }
+                     return flag;
                    }))) {
             run_cb_(node_ctx.node);
             node_ctx.free = false;
@@ -364,7 +376,10 @@ class SchedulerServer {
         }
 
         client->OnBarrier([this, client]() { DoBarrier(client); });
-        client->OnAskRun([this, node]() { policy_.DoAskRun(node); });
+        client->OnAskRun([this, node]() {
+          GSCHED_INFO << "[inspect] forrun, node: " << node;
+          policy_.DoAskRun(node);
+        });
       });
     });
   }
@@ -374,9 +389,13 @@ public:
       : ctx_(ctx), cfg_(std::move(cfg)), policy_(ctx_, cfg_),
         acceptor_(*ctx_, GSCHED_SERVER_PATH) {
     policy_.OnRun([this](const std::string &node) {
+      GSCHED_INFO << "[inspect] dorun node: " << node;
       auto client = node2client_.at(node);
       client->Reply();
-      client->OnAskRun([this, node]() { policy_.DoAskRun(node); });
+      client->OnAskRun([this, node]() {
+        GSCHED_INFO << "[inspect] forrun node: " << node;
+        policy_.DoAskRun(node);
+      });
     });
     policy_.OnStop([this](const std::string &node) {
       auto client = node2client_.at(node);
