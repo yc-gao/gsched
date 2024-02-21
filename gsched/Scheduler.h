@@ -243,7 +243,7 @@ class SchedulerPolicy {
                    node_ctx.refs[node_ctx.frame % node_ctx.refs.size()].begin(),
                    node_ctx.refs[node_ctx.frame % node_ctx.refs.size()].end(),
                    [&](const auto &sync) {
-                     return node2ctx_.at(sync.first).frame >=
+                     return node2ctx_.at(sync.first).frame >
                             ((node_ctx.frame - sync.second.off) /
                                  sync.second.factor * sync.second.pfactor +
                              sync.second.poff);
