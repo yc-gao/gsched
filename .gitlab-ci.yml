@@ -7,7 +7,7 @@
 
 build:x86:
   extends: .build
-  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:dr1.0-6.0.6.0-0004-nca-eb1aec9e-sysroot
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
   script:
     - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/Amd64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=build/install
     - cmake --build build
@@ -15,7 +15,7 @@ build:x86:
 
 build:aarch64:
   extends: .build
-  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:dr1.0-6.0.6.0-0004-nca-eb1aec9e-sysroot-arm64
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
   script:
     - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=build/install
     - cmake --build build
@@ -23,7 +23,7 @@ build:aarch64:
 
 test:x86:
   needs: ["build:x86"]
-  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:dr1.0-6.0.6.0-0004-nca-eb1aec9e-sysroot
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
   script:
     - export GLOG_logtostderr=1
     - export LD_LIBRARY_PATH="$PWD/build/install/lib:$LD_LIBRARY_PATH"
