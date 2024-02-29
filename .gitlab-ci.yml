@@ -35,7 +35,7 @@ test:x86:
 
 test:aarch64:
   needs: ["build:aarch64"]
-  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-sysroot-arm64
   tags:
     - arm-platform
   script:
