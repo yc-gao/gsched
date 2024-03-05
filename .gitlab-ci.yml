@@ -9,7 +9,7 @@ build:x86:
   extends: .build
   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
   script:
-    - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/Amd64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+    - cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE=cmake/Amd64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
     - cmake --build build -j 32
     - cmake --build build -t package
 
@@ -17,7 +17,7 @@ build:aarch64:
   extends: .build
   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
   script:
-    - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+    - cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
     - cmake --build build -j 32
     - cmake --build build -t package
 
