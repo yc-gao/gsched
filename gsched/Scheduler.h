@@ -429,7 +429,9 @@ class SchedulerClient {
   }
 
   void AskRunHandler() {
-    comp_->RunOnce();
+    comp_->PreProc();
+    comp_->Proc();
+    comp_->PostProc();
     server_->AskRun();
     server_->OnReply([this](int code) {
       GSCHED_CHECK(!code) << "undefined reply code: " << code;

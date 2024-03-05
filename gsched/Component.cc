@@ -162,10 +162,8 @@ public:
     return false;
   }
 
-  void RunOnce() {
-    comp_->Proc();
-    frame_++;
-  }
+  void PreProc() {}
+  void PostProc() { frame_++; }
 };
 
 Component::~Component() = default;
@@ -195,7 +193,8 @@ bool Component::Fetch(const std::string &channel, const void **addr,
   return impl_->Fetch(channel, addr, size);
 }
 
-void Component::RunOnce() { impl_->RunOnce(); }
+void Component::PreProc() { impl_->PreProc(); }
+void Component::PostProc() { impl_->PostProc(); }
 
 GSCHED_DEFINE_SINGLETON(ComponentRegistry)
 

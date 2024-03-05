@@ -29,8 +29,9 @@ public:
   void Commit(const std::string &channel, std::size_t size);
   bool Fetch(const std::string &channel, const void **addr, std::size_t *size);
 
-  void RunOnce();
+  void PreProc();
   virtual void Proc() = 0;
+  void PostProc();
 };
 
 class ComponentRegistry {
