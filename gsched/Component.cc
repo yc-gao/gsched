@@ -2,6 +2,7 @@
 
 #include "gsched/logging.h"
 #include "gsched/utils/ShmUtils.h"
+#include "gsched/ComponentRegistry.h"
 
 namespace {
 struct ShmHead {
@@ -196,6 +197,13 @@ bool Component::Fetch(const std::string &channel, const void **addr,
 void Component::PreProc() { impl_->PreProc(); }
 void Component::PostProc() { impl_->PostProc(); }
 
-GSCHED_DEFINE_SINGLETON(ComponentRegistry)
+ComponentRegister::~ComponentRegister() {
+  ComponentRegistry::Instance()->UnRegisterComponent(name_);
+}
 
+ComponentRegister::ComponentRegister(
+    std::string name, std::function<std::unique_ptr<Component>()> creator)
+    : name_(std::move(name)) {
+  ComponentRegistry::Instance()->RegisterComponent(name_, std::move(creator));
+}
 } // namespace gsched

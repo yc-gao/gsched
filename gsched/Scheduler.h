@@ -14,6 +14,7 @@
 
 #include "gsched/AppConfig.h"
 #include "gsched/Component.h"
+#include "gsched/ComponentRegistry.h"
 #include "gsched/Defer.h"
 #include "gsched/common.h"
 #include "gsched/logging.h"
