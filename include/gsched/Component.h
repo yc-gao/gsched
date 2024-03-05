@@ -1,5 +1,8 @@
 #pragma once
-#include "gsched/AppConfig.h"
+#include <functional>
+#include <memory>
+#include <unordered_map>
+
 #include "gsched/common.h"
 
 namespace gsched {

@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.17)
 project(gsched VERSION 2.0.0)
 
+include(GNUInstallDirs)
+
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 set(CMAKE_CXX_STANDARD 17 CACHE STRING "C++ standard to conform to")
@@ -15,11 +17,30 @@ find_package(glog REQUIRED)
 
 file(GLOB_RECURSE SRCS gsched/*.cc)
 add_library(gsched SHARED ${SRCS})
-target_include_directories(gsched PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(gsched PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR};${CMAKE_CURRENT_SOURCE_DIR}/include>"
+    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
+)
 target_link_libraries(gsched PUBLIC
     dl rt
-    glog::glog nlohmann_json::nlohmann_json asio::asio)
-install(TARGETS gsched)
+    )
+target_link_libraries(gsched PRIVATE
+    nlohmann_json::nlohmann_json
+    asio::asio
+    glog::glog)
+install(TARGETS gsched
+    EXPORT gschedTargets
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+install(DIRECTORY include/gsched DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(EXPORT gschedTargets
+        FILE gschedTargets.cmake
+        NAMESPACE gsched::
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gsched
+)
 
 add_subdirectory(tools)
 add_subdirectory(examples)

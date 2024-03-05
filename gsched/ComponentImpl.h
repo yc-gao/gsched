@@ -2,6 +2,7 @@
 
 #include <unordered_map>
 
+#include "gsched/AppConfig.h"
 #include "gsched/Component.h"
 
 namespace gsched {

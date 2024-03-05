@@ -1,5 +1,4 @@
 #include "gsched/Component.h"
-#include "gsched/gsched.h"
 
 class PrintComponent : public gsched::Component {
   int counter_{0};
