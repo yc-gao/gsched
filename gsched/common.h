@@ -1,7 +1,7 @@
 #pragma once
 
-constexpr char GSCHED_PREFIX[] = "/tmp/gsched";
-constexpr char GSCHED_SERVER_PATH[] = "/tmp/gsched/scheduler.sock";
+constexpr char GSCHED_PREFIX[] = "/tmp";
+constexpr char GSCHED_SERVER_PATH[] = "/tmp/gsched.sock";
 
 #define _GSCHED_CAT(x, y) x##y
 #define GSCHED_CAT(x, y) _GSCHED_CAT(x, y)

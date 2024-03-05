@@ -13,14 +13,11 @@ cmake \
     && cmake --build build -j 24 \
     && cmake --install build
 
-rm -rf /tmp/gsched \
-    && mkdir -p /tmp/gsched \
-    && gsched-launcher --cfg examples/hello/app.json
+gsched-launcher --cfg examples/hello/app.json
 ```
 
 ## Todo
 
 - [x] Shared Memory for Com
-- [ ] Jsonnet for Config
 
 

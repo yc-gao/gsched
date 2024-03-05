@@ -1,4 +1,6 @@
 #pragma once
+#include <unistd.h>
+
 #include <cstring>
 #include <deque>
 #include <functional>
@@ -14,11 +16,11 @@
 
 #include "gsched/AppConfig.h"
 #include "gsched/Component.h"
+#include "gsched/ComponentImpl.h"
 #include "gsched/ComponentRegistry.h"
 #include "gsched/Defer.h"
 #include "gsched/common.h"
 #include "gsched/logging.h"
-#include "gsched/ComponentImpl.h"
 
 namespace gsched {
 
@@ -374,7 +376,7 @@ class SchedulerServer {
 public:
   SchedulerServer(asio::io_context *ctx, gsched::AppConfig cfg)
       : ctx_(ctx), cfg_(std::move(cfg)), policy_(ctx_, cfg_),
-        acceptor_(*ctx_, GSCHED_SERVER_PATH) {
+        acceptor_(*ctx_, (unlink(GSCHED_SERVER_PATH), GSCHED_SERVER_PATH)) {
     policy_.OnRun([this](const std::string &node) {
       auto client = node2client_.at(node);
       client->Reply();
