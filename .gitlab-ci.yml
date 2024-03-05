@@ -13,14 +13,6 @@ build:x86:
     - cmake --build build -j 32
     - cmake --build build -t package
 
-build:aarch64:
-  extends: .build
-  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
-  script:
-    - cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
-    - cmake --build build -j 32
-    - cmake --build build -t package
-
 test:x86:
   needs: ["build:x86"]
   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
@@ -33,6 +25,14 @@ test:x86:
     - gsched-launcher -cfg examples/hello/app.json > hello.log &
     - sleep 5 && pkill -15 gsched-launcher
     - grep hello hello.log
+
+build:aarch64:
+  extends: .build
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
+  script:
+    - cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+    - cmake --build build -j 32
+    - cmake --build build -t package
 
 test:aarch64:
   needs: ["build:aarch64"]

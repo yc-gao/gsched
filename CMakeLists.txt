@@ -39,6 +39,7 @@ install(EXPORT gschedTargets
         FILE gschedTargets.cmake
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gsched
 )
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/assets/setup.bash DESTINATION ${CMAKE_INSTALL_PREFIX})
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/gschedConfig.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gsched)
 
 set(CPACK_GENERATOR DEB)
