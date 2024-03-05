@@ -40,7 +40,6 @@ install(EXPORT gschedTargets
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gsched
 )
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/assets/setup.bash DESTINATION ${CMAKE_INSTALL_PREFIX})
-install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/gschedConfig.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gsched)
 
 set(CPACK_GENERATOR DEB)
 set(CPACK_PACKAGE_NAME "deeproute-${CMAKE_PROJECT_NAME}")
