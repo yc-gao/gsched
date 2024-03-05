@@ -37,8 +37,13 @@ install(TARGETS gsched gsched-launcher gsched-loader gsched-server
 )
 install(EXPORT gschedTargets
         FILE gschedTargets.cmake
-        NAMESPACE gsched::
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gsched
 )
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/gschedConfig.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gsched)
+
+set(CPACK_GENERATOR DEB)
+set(CPACK_PACKAGE_NAME "deeproute-${CMAKE_PROJECT_NAME}")
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "gsched gsched@deeproute.ai")
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "libc6")
+include(CPack)
 

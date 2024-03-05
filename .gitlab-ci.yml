@@ -9,25 +9,26 @@ build:x86:
   extends: .build
   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
   script:
-    - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/Amd64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=build/install
+    - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/Amd64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
     - cmake --build build -j 32
-    - cmake --install build
+    - cmake --build build -t package
 
 build:aarch64:
   extends: .build
   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
   script:
-    - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=build/install
+    - cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
     - cmake --build build -j 32
-    - cmake --install build
+    - cmake --build build -t package
 
 test:x86:
   needs: ["build:x86"]
   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
   script:
+    - sudo apt install -y ./build/deeproute-*.deb
     - export GLOG_logtostderr=1
-    - export LD_LIBRARY_PATH="$PWD/build/install/lib:$LD_LIBRARY_PATH"
-    - export PATH="$PWD/build/install/bin:$PATH"
+    - export LD_LIBRARY_PATH="/opt/deeproute/gsched/lib:$LD_LIBRARY_PATH"
+    - export PATH="/opt/deeproute/gsched/bin:$PATH"
     - mkdir -p /tmp/gsched
     - gsched-launcher -cfg examples/hello/app.json > hello.log &
     - sleep 5 && pkill -15 gsched-launcher
@@ -39,9 +40,10 @@ test:aarch64:
   tags:
     - arm-platform
   script:
+    - sudo apt install -y ./build/deeproute-*.deb
     - export GLOG_logtostderr=1
-    - export LD_LIBRARY_PATH="$PWD/build/install/lib:$LD_LIBRARY_PATH"
-    - export PATH="$PWD/build/install/bin:$PATH"
+    - export LD_LIBRARY_PATH="/opt/deeproute/gsched/lib:$LD_LIBRARY_PATH"
+    - export PATH="/opt/deeproute/gsched/bin:$PATH"
     - mkdir -p /tmp/gsched
     - gsched-launcher -cfg examples/hello/app.json > hello.log &
     - sleep 5 && pkill -15 gsched-launcher
