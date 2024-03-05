@@ -27,6 +27,7 @@ target_link_libraries(gsched PRIVATE rt nlohmann_json::nlohmann_json asio::asio 
 add_subdirectory(tools)
 add_subdirectory(examples)
 
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/gsched DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(TARGETS gsched gsched-launcher gsched-loader gsched-server
     EXPORT gschedTargets
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -34,12 +35,10 @@ install(TARGETS gsched gsched-launcher gsched-loader gsched-server
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
-install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/gsched DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/gschedConfig.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gsched)
 install(EXPORT gschedTargets
         FILE gschedTargets.cmake
         NAMESPACE gsched::
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gsched
 )
-
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/gschedConfig.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gsched)
 
