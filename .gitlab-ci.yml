@@ -19,8 +19,7 @@ test:x86:
   script:
     - sudo apt install -y ./build/deeproute-*.deb
     - export GLOG_logtostderr=1
-    - export LD_LIBRARY_PATH="/opt/deeproute/gsched/lib:$LD_LIBRARY_PATH"
-    - export PATH="/opt/deeproute/gsched/bin:$PATH"
+    - source /opt/deeproute/gsched/setup.bash
     - mkdir -p /tmp/gsched
     - gsched-launcher -cfg examples/hello/app.json > hello.log &
     - sleep 5 && pkill -15 gsched-launcher
@@ -42,8 +41,7 @@ test:aarch64:
   script:
     - sudo apt install -y ./build/deeproute-*.deb
     - export GLOG_logtostderr=1
-    - export LD_LIBRARY_PATH="/opt/deeproute/gsched/lib:$LD_LIBRARY_PATH"
-    - export PATH="/opt/deeproute/gsched/bin:$PATH"
+    - source /opt/deeproute/gsched/setup.bash
     - mkdir -p /tmp/gsched
     - gsched-launcher -cfg examples/hello/app.json > hello.log &
     - sleep 5 && pkill -15 gsched-launcher
