@@ -1,6 +1,8 @@
+#include <cassert>
 #include <iostream>
 #include <thread>
 
+#include "gsched/Component.h"
 #include "gsched/gsched.h"
 
 class HelloComponent : public gsched::Component {
@@ -17,7 +19,7 @@ public:
       const void *val;
       std::size_t size;
       if (Fetch("/num", &val, &size)) {
-        GSCHED_CHECK(sizeof(int) == size);
+        assert(sizeof(int) == size);
         std::cout << Param("name") << ", num: " << *(const int *)(val)
                   << std::endl;
       }

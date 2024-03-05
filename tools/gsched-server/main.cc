@@ -4,6 +4,7 @@
 
 #include "gsched/gsched.h"
 #include "gsched/logging.h"
+#include "gsched/Scheduler.h"
 
 DEFINE_string(cfg, "", "app config");
 

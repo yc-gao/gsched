@@ -1,3 +1,4 @@
+#include "gsched/Component.h"
 #include "gsched/gsched.h"
 
 class PrintComponent : public gsched::Component {

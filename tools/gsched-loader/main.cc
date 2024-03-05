@@ -3,6 +3,7 @@
 #include "asio/io_context.hpp"
 #include "gflags/gflags.h"
 
+#include "gsched/Scheduler.h"
 #include "gsched/gsched.h"
 #include "gsched/utils/StringUtils.h"
 

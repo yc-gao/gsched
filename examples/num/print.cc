@@ -1,3 +1,7 @@
+#include <cassert>
+#include <iostream>
+
+#include "gsched/Component.h"
 #include "gsched/gsched.h"
 
 class PrintComponent : public gsched::Component {
@@ -6,21 +10,20 @@ public:
     const void *num;
     std::size_t size;
     if (Fetch("/num", &num, &size)) {
-      GSCHED_CHECK(sizeof(int) == size);
+      assert(sizeof(int) == size);
     } else {
-      GSCHED_INFO << "fetch num failed";
+      std::cout << "fetch num failed";
       return;
     }
     const void *inc;
     if (Fetch("/inc", &inc, &size)) {
-      GSCHED_CHECK(sizeof(int) == size);
+      assert(sizeof(int) == size);
     } else {
-      GSCHED_INFO << "fetch inc failed";
+      std::cout << "fetch inc failed";
       return;
     }
 
-    GSCHED_INFO << "num: " << *(const int *)num
-                << ", inc: " << *(const int *)inc;
+    std::cout << "num: " << *(const int *)num << ", inc: " << *(const int *)inc;
   }
 };
 

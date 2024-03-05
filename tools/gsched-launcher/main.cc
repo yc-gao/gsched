@@ -12,6 +12,7 @@
 #include "gflags/gflags.h"
 #include "glog/logging.h"
 
+#include "gsched/AppConfig.h"
 #include "gsched/gsched.h"
 #include "gsched/logging.h"
 #include "gsched/utils/StringUtils.h"
