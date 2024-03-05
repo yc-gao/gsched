@@ -3,8 +3,6 @@
 #include <memory>
 #include <unordered_map>
 
-#include "gsched/common.h"
-
 namespace gsched {
 
 class Component {
@@ -38,6 +36,9 @@ public:
 };
 
 } // namespace gsched
+
+#define _GSCHED_CAT(x, y) x##y
+#define GSCHED_CAT(x, y) _GSCHED_CAT(x, y)
 
 #define GSCHED_COMPONENT(name, cls)                                            \
   namespace {                                                                  \
