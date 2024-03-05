@@ -12,8 +12,7 @@ public:
   ~Component();
   Component();
 
-  void Init(gsched::AppConfig cfg, gsched::NodeConfig node_cfg);
-  void Init1();
+  ComponentImpl *GetImpl();
 
   const std::unordered_map<std::string, std::string> &Params() const;
   const std::string &Param(const std::string &key) const;
@@ -23,9 +22,7 @@ public:
   void Commit(const std::string &channel, std::size_t size);
   bool Fetch(const std::string &channel, const void **addr, std::size_t *size);
 
-  void PreProc();
   virtual void Proc() = 0;
-  void PostProc();
 };
 
 class ComponentRegister {

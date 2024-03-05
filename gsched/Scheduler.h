@@ -18,6 +18,7 @@
 #include "gsched/Defer.h"
 #include "gsched/common.h"
 #include "gsched/logging.h"
+#include "gsched/ComponentImpl.h"
 
 namespace gsched {
 
@@ -430,9 +431,9 @@ class SchedulerClient {
   }
 
   void AskRunHandler() {
-    comp_->PreProc();
+    comp_->GetImpl()->PreProc();
     comp_->Proc();
-    comp_->PostProc();
+    comp_->GetImpl()->PostProc();
     server_->AskRun();
     server_->OnReply([this](int code) {
       GSCHED_CHECK(!code) << "undefined reply code: " << code;
@@ -454,10 +455,10 @@ public:
                 server_->OnClose([this]() { server_->Close(); });
 
                 server_->Connect(node_.node);
-                comp_->Init(cfg_, node_);
+                comp_->GetImpl()->Init(cfg_, node_);
                 DoBarrier([this](int code) {
                   GSCHED_CHECK(!code) << "undefined reply code: " << code;
-                  comp_->Init1();
+                  comp_->GetImpl()->Init1();
                   server_->AskRun();
                   server_->OnReply([this](int code) {
                     GSCHED_CHECK(!code) << "undefined reply code: " << code;

@@ -1,0 +1,46 @@
+#pragma once
+
+#include <unordered_map>
+
+#include "gsched/Component.h"
+
+namespace gsched {
+
+class Component::ComponentImpl {
+  gsched::AppConfig cfg_;
+  gsched::NodeConfig node_;
+
+  std::int64_t frame_{0};
+
+  std::shared_ptr<void> buf_;
+  // WARNING: unsupport multi node to one channel
+  std::unordered_map<std::string, std::shared_ptr<void>> channel2buf_;
+  std::unordered_map<std::string, std::string> channel2src_;
+
+public:
+  void Init(gsched::AppConfig cfg, gsched::NodeConfig node_cfg);
+  void Init1();
+
+  const std::unordered_map<std::string, std::string> &Params() const {
+    return node_.params;
+  }
+  const std::string &Param(const std::string &key) const {
+    return Params().at(key);
+  }
+  std::string Param(const std::string &key, std::string def) const {
+    auto iter = Params().find(key);
+    if (iter != Params().end()) {
+      return iter->second;
+    } else {
+      return def;
+    }
+  }
+  void *Prepare(std::size_t size);
+  void Commit(const std::string &channel, std::size_t size);
+  bool Fetch(const std::string &channel, const void **addr, std::size_t *size);
+
+  void PreProc() {}
+  void PostProc() { frame_++; }
+};
+
+} // namespace gsched
