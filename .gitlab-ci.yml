@@ -49,6 +49,7 @@ snapshot:x86:
   image: ubuntu:20.04
   variables:
     FILENAME_DEB: /gsched.deb
+    release_source: deeproute-release-2004
   before_script:
     - apt update
     - apt install -y curl wget
