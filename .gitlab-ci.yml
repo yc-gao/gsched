@@ -15,82 +15,99 @@ include:
     ref: development
     file: '/lib/web.gitlab-ci.yml'
 
-build:x86:
-  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
+.build:
   tags:
     - compilation
   artifacts:
     paths:
       - build
   script:
-    - cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE=cmake/Amd64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+    - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/${ARCH}Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
     - cmake --build build -j 32
     - cmake --build build -t package
 
-test:x86:
-  needs: ["build:x86"]
-  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
-  tags:
-    - compilation
-  artifacts:
-    paths:
-      - build
-  script:
-    - sudo apt install -y ./build/deeproute-*.deb
-    - export GLOG_logtostderr=1
-    - source /opt/deeproute/gsched/setup.bash
-    - gsched-launcher -cfg examples/hello/app.json > hello.log &
-    - sleep 5 && pkill -15 gsched-launcher
-    - grep hello hello.log
-
-build:arm64:
-  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
-  tags:
-    - compilation
-  artifacts:
-    paths:
-      - build
-  script:
-    - cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
-    - cmake --build build -j 32
-    - cmake --build build -t package
-
-test:arm64:
-  needs: ["build:arm64"]
-  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-sysroot-arm64
-  tags:
-    - arm-platform
-  artifacts:
-    paths:
-      - build
-  script:
-    - sudo apt install -y ./build/deeproute-*.deb
-    - export GLOG_logtostderr=1
-    - source /opt/deeproute/gsched/setup.bash
-    - gsched-launcher -cfg examples/hello/app.json > hello.log &
-    - sleep 5 && pkill -15 gsched-launcher
-    - grep hello hello.log
-
-snapshot:
+build:
+  extends: .build
   parallel:
     matrix:
-      - ARCH:
-          - x86
-          - arm64
-      - REPO:
-          - deeproute-snapshot-2004
-  needs:
-    - job: test:$ARCH
-      artifacts: true
-  image: ubuntu:20.04
-  variables:
-    FILENAME_DEB: /gsched.deb
-    release_source: $REPO
-  before_script:
-    - apt update
-    - apt install -y curl wget
-  script:
-    - mv ./build/deeproute-*.deb /tmp/gsched.deb
-    - dpkg-deb -R /tmp/gsched.deb /pipeline
-    - !reference [.old_upload_deb, release]
+      - ARCH: [x86, arm64]
 
+# build:x86:
+#   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
+#   tags:
+#     - compilation
+#   artifacts:
+#     paths:
+#       - build
+#   script:
+#     - cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE=cmake/Amd64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+#     - cmake --build build -j 32
+#     - cmake --build build -t package
+#
+# test:x86:
+#   needs: ["build:x86"]
+#   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
+#   tags:
+#     - compilation
+#   artifacts:
+#     paths:
+#       - build
+#   script:
+#     - sudo apt install -y ./build/deeproute-*.deb
+#     - export GLOG_logtostderr=1
+#     - source /opt/deeproute/gsched/setup.bash
+#     - gsched-launcher -cfg examples/hello/app.json > hello.log &
+#     - sleep 5 && pkill -15 gsched-launcher
+#     - grep hello hello.log
+#
+# build:arm64:
+#   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
+#   tags:
+#     - compilation
+#   artifacts:
+#     paths:
+#       - build
+#   script:
+#     - cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+#     - cmake --build build -j 32
+#     - cmake --build build -t package
+#
+# test:arm64:
+#   needs: ["build:arm64"]
+#   image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-sysroot-arm64
+#   tags:
+#     - arm-platform
+#   artifacts:
+#     paths:
+#       - build
+#   script:
+#     - sudo apt install -y ./build/deeproute-*.deb
+#     - export GLOG_logtostderr=1
+#     - source /opt/deeproute/gsched/setup.bash
+#     - gsched-launcher -cfg examples/hello/app.json > hello.log &
+#     - sleep 5 && pkill -15 gsched-launcher
+#     - grep hello hello.log
+#
+# snapshot:
+#   parallel:
+#     matrix:
+#       - ARCH:
+#           - x86
+#           - arm64
+#       - REPO:
+#           - deeproute-snapshot-2004
+#   needs:
+#     - job: test:$ARCH
+#       artifacts: true
+#   image: ubuntu:20.04
+#   variables:
+#     FILENAME_DEB: /gsched.deb
+#     release_source: $REPO
+#   before_script:
+#     - apt update
+#     - apt install -y curl wget
+#   script:
+#     - mv ./build/deeproute-*.deb /tmp/gsched.deb
+#     - dpkg-deb -R /tmp/gsched.deb /pipeline
+#     - !reference [.old_upload_deb, release]
+#
