@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <unordered_map>
@@ -14,6 +15,7 @@ public:
   Component();
 
   ComponentImpl *GetImpl();
+  std::int64_t Frame() const;
 
   const std::unordered_map<std::string, std::string> &Params() const;
   const std::string &Param(const std::string &key) const;

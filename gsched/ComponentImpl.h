@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <unordered_map>
 
 #include "gsched/AppConfig.h"
@@ -21,6 +22,8 @@ class Component::ComponentImpl {
 public:
   void Init(gsched::AppConfig cfg, gsched::NodeConfig node_cfg);
   void Init1();
+
+  std::int64_t Frame() const { return frame_; }
 
   const std::unordered_map<std::string, std::string> &Params() const {
     return node_.params;
