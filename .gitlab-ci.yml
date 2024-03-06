@@ -43,21 +43,6 @@ test:x86:
     - sleep 5 && pkill -15 gsched-launcher
     - grep hello hello.log
 
-
-snapshot:x86:
-  needs: ["test:x86"]
-  image: ubuntu:20.04
-  variables:
-    FILENAME_DEB: /gsched.deb
-    release_source: deeproute-snapshot-2004
-  before_script:
-    - apt update
-    - apt install -y curl wget
-  script:
-    - mv ./build/deeproute-*.deb /tmp/gsched.deb
-    - dpkg-deb -R /tmp/gsched.deb /pipeline
-    - !reference [.old_upload_deb, release]
-
 build:arm64:
   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
   tags:
@@ -86,12 +71,19 @@ test:arm64:
     - sleep 5 && pkill -15 gsched-launcher
     - grep hello hello.log
 
-snapshot:arm64:
-  needs: ["test:arm64"]
+snapshot:
+  parallel:
+    matrix:
+      - ARCH:
+          - x86
+          - arm64
+      - REPO:
+          - deeproute-snapshot-2004
+  needs: ["test:$ARCH"]
   image: ubuntu:20.04
   variables:
     FILENAME_DEB: /gsched.deb
-    release_source: deeproute-snapshot-2004
+    release_source: $REPO
   before_script:
     - apt update
     - apt install -y curl wget
