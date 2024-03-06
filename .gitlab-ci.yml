@@ -30,7 +30,11 @@ build:
   extends: .build
   parallel:
     matrix:
-      - ARCH: [x86, arm64]
+      - ARCH: x86
+        IMAGE: nca-eb1aec9e
+      - ARCH: arm64
+        IMAGE: nca-eb1aec9e-arm64
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:$IMAGE
 
 # build:x86:
 #   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
