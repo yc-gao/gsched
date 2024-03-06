@@ -54,29 +54,31 @@ test:arm64:
     - sleep 5 && pkill -15 gsched-launcher
     - grep hello hello.log
 
-# main:x86:
-#   variables:
-#     TAG: compilation
-#     ARCH: x86
-#     IMAGE: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
-#     release_source: deeproute-snapshot-2004
-#   trigger:
-#     include: cicd/build.yml
-#     strategy: depend
-#     forward:
-#       pipeline_variables: true
-#       yaml_variables: true
-#
-# main:arm64:
-#   variables:
-#     TAG: arm-platform
-#     ARCH: arm64
-#     IMAGE: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
-#     release_source: deeproute-snapshot-2004
-#   trigger:
-#     include: cicd/build.yml
-#     strategy: depend
-#     forward:
-#       pipeline_variables: true
-#       yaml_variables: true
-#
+snapshot:x86:
+  needs: ["test:x86"]
+  image: ubuntu:20.04
+  variables:
+    FILENAME_DEB: /gsched.deb
+    release_source: deeproute-snapshot-2004
+  before_script:
+    - apt update
+    - apt install -y curl wget
+  script:
+    - mv ./build/deeproute-*.deb /tmp/gsched.deb
+    - dpkg-deb -R /tmp/gsched.deb /pipeline
+    - !reference [.old_upload_deb, release]
+
+snapshot:arm64:
+  needs: ["test:arm64"]
+  image: ubuntu:20.04
+  variables:
+    FILENAME_DEB: /gsched.deb
+    release_source: deeproute-snapshot-2004
+  before_script:
+    - apt update
+    - apt install -y curl wget
+  script:
+    - mv ./build/deeproute-*.deb /tmp/gsched.deb
+    - dpkg-deb -R /tmp/gsched.deb /pipeline
+    - !reference [.old_upload_deb, release]
+
