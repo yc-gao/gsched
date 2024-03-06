@@ -21,7 +21,7 @@ build:x86:
   artifacts:
     paths:
       - build
-  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-1.0
   script:
     - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/x86Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
     - cmake --build build -j 32
@@ -33,7 +33,7 @@ build:arm64:
   artifacts:
     paths:
       - build
-  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-1.0-arm64
   script:
     - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/arm64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
     - cmake --build build -j 32
@@ -46,7 +46,7 @@ test:x86:
     paths:
       - build
   needs: ["build:x86"]
-  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-rootfs:nca-eb1aec9e-1.0
   script:
     - sudo apt install -y ./build/deeproute-*.deb
     - export GLOG_logtostderr=1
@@ -62,7 +62,7 @@ test:arm64:
     paths:
       - build
   needs: ["build:arm64"]
-  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-sysroot-arm64
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-rootfs:nca-eb1aec9e-1.0-arm64
   script:
     - sudo apt install -y ./build/deeproute-*.deb
     - export GLOG_logtostderr=1
