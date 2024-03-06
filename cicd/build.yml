@@ -1,6 +1,36 @@
+# var:
+#   TAG
+#   IMAGE
+#   ARCH
+
 build:
   tags:
-    - compilation
-  image: ubuntu:20.04
+    - ${TAG}
+  artifacts:
+    paths:
+      - build
+  image: ${IMAGE}
   script:
-    - env
+    - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/${ARCH}Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+    - cmake --build build -j 32
+    - cmake --build build -t package
+
+# var:
+#   TAG
+#   IMAGE
+test:
+  needs: ["build"]
+  tags:
+    - ${TAG}
+  artifacts:
+    paths:
+      - build
+  image: ${IMAGE}
+  script:
+    - sudo apt install -y ./build/deeproute-*.deb
+    - export GLOG_logtostderr=1
+    - source /opt/deeproute/gsched/setup.bash
+    - gsched-launcher -cfg examples/hello/app.json > hello.log &
+    - sleep 5 && pkill -15 gsched-launcher
+    - grep hello hello.log
+

@@ -17,7 +17,17 @@ include:
 
 build:x86:
   variables:
-    demo: asd
+    TAG: compilation
+    IMAGE: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
+    ARCH: x86
+  trigger:
+    include: cicd/build.yml
+
+build:arm64:
+  variables:
+    TAG: arm-platform
+    IMAGE: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
+    ARCH: arm64
   trigger:
     include: cicd/build.yml
 
