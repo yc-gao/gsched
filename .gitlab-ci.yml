@@ -6,6 +6,10 @@ main:x86:
     release_source: deeproute-snapshot-2004
   trigger:
     include: cicd/build.yml
+    strategy: depend
+    forward:
+      pipeline_variables: true
+      yaml_variables: true
 
 main:arm64:
   variables:
@@ -15,4 +19,8 @@ main:arm64:
     release_source: deeproute-snapshot-2004
   trigger:
     include: cicd/build.yml
+    strategy: depend
+    forward:
+      pipeline_variables: true
+      yaml_variables: true
 
