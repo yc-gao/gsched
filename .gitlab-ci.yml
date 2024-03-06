@@ -15,6 +15,7 @@ include:
     ref: development
     file: '/lib/web.gitlab-ci.yml'
 
+# building
 build:x86:
   tags:
     - compilation
@@ -39,6 +40,7 @@ build:arm64:
     - cmake --build build -j 32
     - cmake --build build -t package
 
+# testing
 test:x86:
   tags:
     - compilation
@@ -71,6 +73,7 @@ test:arm64:
     - sleep 5 && pkill -15 gsched-launcher
     - grep hello hello.log
 
+# snapshot
 snapshot:x86:
   tags:
     - compilation
