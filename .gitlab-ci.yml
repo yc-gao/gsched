@@ -40,7 +40,7 @@ test:x86:
 
 
 snapshot:x86:
-  need: ["test:x86"]
+  needs: ["test:x86"]
   image: ubuntu:20.04
   script:
     - dpkg-deb -R ./build/deeproute-*.deb /pipeline
