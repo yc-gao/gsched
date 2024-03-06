@@ -16,8 +16,8 @@ class Component::ComponentImpl {
 
   std::shared_ptr<void> buf_;
   // WARNING: unsupport multi node to one channel
-  std::unordered_map<std::string, std::shared_ptr<void>> channel2buf_;
-  std::unordered_map<std::string, std::string> channel2src_;
+  std::unordered_map<std::string, std::shared_ptr<void>> node2buf_;
+  std::unordered_map<std::string, std::string> channel2node_;
 
 public:
   void Init(gsched::AppConfig cfg, gsched::NodeConfig node_cfg);

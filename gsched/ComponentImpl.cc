@@ -58,7 +58,7 @@ void Component::ComponentImpl::Init1() {
     if (std::find_if(conn.dsts.begin(), conn.dsts.end(),
                      [this](const auto &item) { return node_.node == item; }) !=
             conn.dsts.end() &&
-        !channel2buf_.count(conn.channel)) {
+        !node2buf_.count(conn.src)) {
       auto iter = std::find_if(
           cfg_.nodes.begin(), cfg_.nodes.end(),
           [&conn](const auto &item) { return item.node == conn.src; });
@@ -68,8 +68,8 @@ void Component::ComponentImpl::Init1() {
                                        iter->buf_size + sizeof(ShmHead) * 30,
                                        true); // WARNING: 30 for enough
       GSCHED_CHECK(buf);
-      channel2buf_.emplace(conn.channel, std::move(buf));
-      channel2src_.emplace(conn.channel, iter->node);
+      node2buf_.emplace(conn.src, std::move(buf));
+      channel2node_.emplace(conn.channel, iter->node);
     }
   }
 }
@@ -100,8 +100,8 @@ void Component::ComponentImpl::Commit(const std::string &channel,
 bool Component::ComponentImpl::Fetch(const std::string &channel,
                                      const void **addr, std::size_t *size) {
   // WARNING: error when no node
-  auto iter = channel2src_.find(channel);
-  if (iter == channel2src_.end()) {
+  auto iter = channel2node_.find(channel);
+  if (iter == channel2node_.end()) {
     GSCHED_ERROR << "can not find node provide " << channel;
     return false;
   }
@@ -116,7 +116,7 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
                iter->second.poff;
     }
   }
-  ShmArea *area = reinterpret_cast<ShmArea *>(channel2buf_.at(channel).get());
+  ShmArea *area = reinterpret_cast<ShmArea *>(node2buf_.at(node).get());
   ShmHead *head = area->CurrentHead();
   while (head) {
     if (rframe == head->frame) {
