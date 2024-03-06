@@ -1,19 +1,50 @@
-.build:
+include:
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: 'global.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/project/global.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/project/build.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/lib/ci.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/lib/web.gitlab-ci.yml'
+
+build:x86:
   tags:
     - compilation
   artifacts:
     paths:
       - build
-
-build:x86:
-  extends: .build
   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
   script:
-    - cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE=cmake/Amd64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+    - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/x86Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+    - cmake --build build -j 32
+    - cmake --build build -t package
+
+build:arm64:
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
+  script:
+    - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/arm64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
     - cmake --build build -j 32
     - cmake --build build -t package
 
 test:x86:
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
   needs: ["build:x86"]
   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
   script:
@@ -24,19 +55,14 @@ test:x86:
     - sleep 5 && pkill -15 gsched-launcher
     - grep hello hello.log
 
-build:aarch64:
-  extends: .build
-  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
-  script:
-    - cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
-    - cmake --build build -j 32
-    - cmake --build build -t package
-
-test:aarch64:
-  needs: ["build:aarch64"]
-  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-sysroot-arm64
+test:arm64:
   tags:
     - arm-platform
+  artifacts:
+    paths:
+      - build
+  needs: ["build:arm64"]
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-sysroot-arm64
   script:
     - sudo apt install -y ./build/deeproute-*.deb
     - export GLOG_logtostderr=1
@@ -45,4 +71,41 @@ test:aarch64:
     - sleep 5 && pkill -15 gsched-launcher
     - grep hello hello.log
 
+snapshot:x86:
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
+  needs: ["test:x86"]
+  image: ubuntu:20.04
+  variables:
+    FILENAME_DEB: /gsched.deb
+    release_source: deeproute-snapshot-2004
+  before_script:
+    - apt update
+    - apt install -y curl wget
+  script:
+    - cp ./build/deeproute-*.deb /tmp/gsched.deb
+    - dpkg-deb -R /tmp/gsched.deb /pipeline
+    - !reference [.old_upload_deb, release]
+
+snapshot:arm64:
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
+  needs: ["test:arm64"]
+  image: ubuntu:20.04
+  variables:
+    FILENAME_DEB: /gsched.deb
+    release_source: deeproute-snapshot-2004
+  before_script:
+    - apt update
+    - apt install -y curl wget
+  script:
+    - cp ./build/deeproute-*.deb /tmp/gsched.deb
+    - dpkg-deb -R /tmp/gsched.deb /pipeline
+    - !reference [.old_upload_deb, release]
 
