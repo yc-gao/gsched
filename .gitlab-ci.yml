@@ -48,7 +48,7 @@ snapshot:x86:
   needs: ["test:x86"]
   image: ubuntu:20.04
   variables:
-    FILENAME_DEB: /tmp/gsched.deb
+    FILENAME_DEB: /gsched.deb
   script:
     - mv ./build/deeproute-*.deb /tmp/gsched.deb
     - dpkg-deb -R /tmp/gsched.deb /pipeline
