@@ -29,11 +29,11 @@ public:
     return node_.params;
   }
   const std::string &Param(const std::string &key) const {
-    return Params().at(key);
+    return node_.params.at(key);
   }
   std::string Param(const std::string &key, std::string def) const {
-    auto iter = Params().find(key);
-    if (iter != Params().end()) {
+    auto iter = node_.params.find(key);
+    if (iter != node_.params.end()) {
       return iter->second;
     } else {
       return def;

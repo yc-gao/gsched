@@ -1,5 +1,7 @@
 #include "ComponentImpl.h"
 
+#include <string>
+
 #include "gsched/logging.h"
 #include "gsched/utils/ShmUtils.h"
 
