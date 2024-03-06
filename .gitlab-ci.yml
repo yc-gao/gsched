@@ -80,7 +80,8 @@ snapshot:
       - REPO:
           - deeproute-snapshot-2004
   needs:
-    - test:$ARCH
+    - job: test:$ARCH
+      artifacts: true
   image: ubuntu:20.04
   variables:
     FILENAME_DEB: /gsched.deb
