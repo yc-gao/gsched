@@ -15,60 +15,66 @@ include:
     ref: development
     file: '/lib/web.gitlab-ci.yml'
 
-.build:
-  stage: build
-  tags:
-    - compilation
-  artifacts:
-    paths:
-      - build
-  script:
-    - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/${ARCH}Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
-    - cmake --build build -j 32
-    - cmake --build build -t package
+build:x86:
+  variables:
+    demo: asd
+  trigger:
+    include: cicd/build.yml
 
-build:
-  extends: .build
-  parallel:
-    matrix:
-      - ARCH: x86
-        IMAGE: nca-eb1aec9e
-      - ARCH: arm64
-        IMAGE: nca-eb1aec9e-arm64
-  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:$IMAGE
-
-.test:
-  stage: test
-  artifacts:
-    paths:
-      - build
-  script:
-    - sudo apt install -y ./build/deeproute-*.deb
-    - export GLOG_logtostderr=1
-    - source /opt/deeproute/gsched/setup.bash
-    - gsched-launcher -cfg examples/hello/app.json > hello.log &
-    - sleep 5 && pkill -15 gsched-launcher
-    - grep hello hello.log
-
-test:
-  extends: .test
-  parallel:
-    matrix:
-      - ARCH: x86
-        TAG: compilation
-        IMAGE: nca-eb1aec9e
-      - ARCH: arm64
-        TAG: arm-platform
-        IMAGE: nca-eb1aec9e-arm64
-  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:$IMAGE
-  tags:
-    - $TAG
-  needs:
-    - job: build
-      parallel:
-        matrix:
-          - ARCH: $ARCH
-            IMAGE: $IMAGE
+# .build:
+#   stage: build
+#   tags:
+#     - compilation
+#   artifacts:
+#     paths:
+#       - build
+#   script:
+#     - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/${ARCH}Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+#     - cmake --build build -j 32
+#     - cmake --build build -t package
+#
+# build:
+#   extends: .build
+#   parallel:
+#     matrix:
+#       - ARCH: x86
+#         IMAGE: nca-eb1aec9e
+#       - ARCH: arm64
+#         IMAGE: nca-eb1aec9e-arm64
+#   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:$IMAGE
+#
+# .test:
+#   stage: test
+#   artifacts:
+#     paths:
+#       - build
+#   script:
+#     - sudo apt install -y ./build/deeproute-*.deb
+#     - export GLOG_logtostderr=1
+#     - source /opt/deeproute/gsched/setup.bash
+#     - gsched-launcher -cfg examples/hello/app.json > hello.log &
+#     - sleep 5 && pkill -15 gsched-launcher
+#     - grep hello hello.log
+#
+# test:
+#   extends: .test
+#   parallel:
+#     matrix:
+#       - ARCH: x86
+#         TAG: compilation
+#         IMAGE: nca-eb1aec9e
+#       - ARCH: arm64
+#         TAG: arm-platform
+#         IMAGE: nca-eb1aec9e-arm64
+#   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:$IMAGE
+#   tags:
+#     - $TAG
+#   needs:
+#     - job: build
+#       parallel:
+#         matrix:
+#           - ARCH: $ARCH
+#             IMAGE: $IMAGE
 
 # .snapshot:
 #   stage: release

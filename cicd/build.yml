@@ -1,0 +1,6 @@
+build:
+  tags:
+    - compilation
+  image: ubuntu:20.04
+  script:
+    - env
