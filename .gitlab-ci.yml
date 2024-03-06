@@ -30,6 +30,11 @@ build:x86:
 test:x86:
   needs: ["build:x86"]
   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
   script:
     - sudo apt install -y ./build/deeproute-*.deb
     - export GLOG_logtostderr=1
@@ -42,8 +47,11 @@ test:x86:
 snapshot:x86:
   needs: ["test:x86"]
   image: ubuntu:20.04
+  variables:
+    FILENAME_DEB: /tmp/gsched.deb
   script:
-    - dpkg-deb -R ./build/deeproute-*.deb /pipeline
+    - mv ./build/deeproute-*.deb /tmp/gsched.deb
+    - dpkg-deb -R /tmp/gsched.deb /pipeline
     - !reference [.old_upload_deb, release]
 
 # build:aarch64:
