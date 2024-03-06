@@ -1,3 +1,20 @@
+include:
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: 'global.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/project/global.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/project/build.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/lib/ci.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/lib/web.gitlab-ci.yml'
+
 build:x86:
   tags:
     - compilation
@@ -55,6 +72,11 @@ test:arm64:
     - grep hello hello.log
 
 snapshot:x86:
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
   needs: ["test:x86"]
   image: ubuntu:20.04
   variables:
@@ -64,11 +86,16 @@ snapshot:x86:
     - apt update
     - apt install -y curl wget
   script:
-    - mv ./build/deeproute-*.deb /tmp/gsched.deb
+    - cp ./build/deeproute-*.deb /tmp/gsched.deb
     - dpkg-deb -R /tmp/gsched.deb /pipeline
     - !reference [.old_upload_deb, release]
 
 snapshot:arm64:
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
   needs: ["test:arm64"]
   image: ubuntu:20.04
   variables:
@@ -78,7 +105,7 @@ snapshot:arm64:
     - apt update
     - apt install -y curl wget
   script:
-    - mv ./build/deeproute-*.deb /tmp/gsched.deb
+    - cp ./build/deeproute-*.deb /tmp/gsched.deb
     - dpkg-deb -R /tmp/gsched.deb /pipeline
     - !reference [.old_upload_deb, release]
 
