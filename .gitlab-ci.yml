@@ -46,7 +46,7 @@ test:x86:
     paths:
       - build
   needs: ["build:x86"]
-  image: ${REG_URL}/cicd/deeproute-driver-project-rootfs:nca-eb1aec9e
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
   script:
     - sudo apt install -y ./build/deeproute-*.deb
     - export GLOG_logtostderr=1
@@ -62,7 +62,7 @@ test:arm64:
     paths:
       - build
   needs: ["build:arm64"]
-  image: ${REG_URL}/cicd/deeproute-driver-project-rootfs:nca-eb1aec9e-arm64
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-sysroot-arm64
   script:
     - sudo apt install -y ./build/deeproute-*.deb
     - export GLOG_logtostderr=1
