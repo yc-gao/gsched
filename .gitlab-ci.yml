@@ -49,7 +49,7 @@ snapshot:x86:
   image: ubuntu:20.04
   variables:
     FILENAME_DEB: /gsched.deb
-    release_source: deeproute-release-2004
+    release_source: deeproute-snapshot-2004
   before_script:
     - apt update
     - apt install -y curl wget
@@ -58,25 +58,45 @@ snapshot:x86:
     - dpkg-deb -R /tmp/gsched.deb /pipeline
     - !reference [.old_upload_deb, release]
 
-# build:aarch64:
-#   extends: .build
-#   image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
-#   script:
-#     - cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
-#     - cmake --build build -j 32
-#     - cmake --build build -t package
-#
-# test:aarch64:
-#   needs: ["build:aarch64"]
-#   image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-sysroot-arm64
-#   tags:
-#     - arm-platform
-#   script:
-#     - sudo apt install -y ./build/deeproute-*.deb
-#     - export GLOG_logtostderr=1
-#     - source /opt/deeproute/gsched/setup.bash
-#     - gsched-launcher -cfg examples/hello/app.json > hello.log &
-#     - sleep 5 && pkill -15 gsched-launcher
-#     - grep hello hello.log
-#
-#
+build:arm64:
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
+  script:
+    - cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE=cmake/AArch64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+    - cmake --build build -j 32
+    - cmake --build build -t package
+
+test:arm64:
+  needs: ["build:arm64"]
+  image: reg.deeproute.ai/deeproute-all/cicd/drive-agx-orin-linux-aarch64-sdk-build-x86:nca-eb1aec9e-sysroot-arm64
+  tags:
+    - arm-platform
+  artifacts:
+    paths:
+      - build
+  script:
+    - sudo apt install -y ./build/deeproute-*.deb
+    - export GLOG_logtostderr=1
+    - source /opt/deeproute/gsched/setup.bash
+    - gsched-launcher -cfg examples/hello/app.json > hello.log &
+    - sleep 5 && pkill -15 gsched-launcher
+    - grep hello hello.log
+
+snapshot:arm64:
+  needs: ["test:arm64"]
+  image: ubuntu:20.04
+  variables:
+    FILENAME_DEB: /gsched.deb
+    release_source: deeproute-snapshot-2004
+  before_script:
+    - apt update
+    - apt install -y curl wget
+  script:
+    - mv ./build/deeproute-*.deb /tmp/gsched.deb
+    - dpkg-deb -R /tmp/gsched.deb /pipeline
+    - !reference [.old_upload_deb, release]
+
