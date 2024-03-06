@@ -1,3 +1,20 @@
+include:
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: 'global.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/project/global.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/project/build.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/lib/ci.gitlab-ci.yml'
+  - project: 'deeproute-projects/public/cicd-common'
+    ref: development
+    file: '/lib/web.gitlab-ci.yml'
+
 # var:
 #   TAG
 #   IMAGE
