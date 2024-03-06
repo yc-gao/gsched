@@ -1,26 +1,82 @@
-main:x86:
-  variables:
-    TAG: compilation
-    ARCH: x86
-    IMAGE: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
-    release_source: deeproute-snapshot-2004
-  trigger:
-    include: cicd/build.yml
-    strategy: depend
-    forward:
-      pipeline_variables: true
-      yaml_variables: true
+build:x86:
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
+  script:
+    - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/x86Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+    - cmake --build build -j 32
+    - cmake --build build -t package
 
-main:arm64:
-  variables:
-    TAG: arm-platform
-    ARCH: arm64
-    IMAGE: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
-    release_source: deeproute-snapshot-2004
-  trigger:
-    include: cicd/build.yml
-    strategy: depend
-    forward:
-      pipeline_variables: true
-      yaml_variables: true
+build:arm64:
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
+  image: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
+  script:
+    - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/arm64Toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/deeproute/gsched
+    - cmake --build build -j 32
+    - cmake --build build -t package
 
+test:x86:
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
+  needs: ["build:x86"]
+  image: ${REG_URL}/cicd/deeproute-driver-project-rootfs:nca-eb1aec9e
+  script:
+    - sudo apt install -y ./build/deeproute-*.deb
+    - export GLOG_logtostderr=1
+    - source /opt/deeproute/gsched/setup.bash
+    - gsched-launcher -cfg examples/hello/app.json > hello.log &
+    - sleep 5 && pkill -15 gsched-launcher
+    - grep hello hello.log
+
+test:arm64:
+  tags:
+    - arm-platform
+  artifacts:
+    paths:
+      - build
+  needs: ["build:arm64"]
+  image: ${REG_URL}/cicd/deeproute-driver-project-rootfs:nca-eb1aec9e-arm64
+  script:
+    - sudo apt install -y ./build/deeproute-*.deb
+    - export GLOG_logtostderr=1
+    - source /opt/deeproute/gsched/setup.bash
+    - gsched-launcher -cfg examples/hello/app.json > hello.log &
+    - sleep 5 && pkill -15 gsched-launcher
+    - grep hello hello.log
+
+# main:x86:
+#   variables:
+#     TAG: compilation
+#     ARCH: x86
+#     IMAGE: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
+#     release_source: deeproute-snapshot-2004
+#   trigger:
+#     include: cicd/build.yml
+#     strategy: depend
+#     forward:
+#       pipeline_variables: true
+#       yaml_variables: true
+#
+# main:arm64:
+#   variables:
+#     TAG: arm-platform
+#     ARCH: arm64
+#     IMAGE: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
+#     release_source: deeproute-snapshot-2004
+#   trigger:
+#     include: cicd/build.yml
+#     strategy: depend
+#     forward:
+#       pipeline_variables: true
+#       yaml_variables: true
+#
