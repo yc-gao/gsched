@@ -19,10 +19,9 @@ include:
 #   TAG
 #   IMAGE
 #   ARCH
-
 build:
   tags:
-    - ${TAG}
+    - compilation
   artifacts:
     paths:
       - build

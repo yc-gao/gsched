@@ -1,8 +1,8 @@
 main:x86:
   variables:
     TAG: compilation
-    IMAGE: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
     ARCH: x86
+    IMAGE: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e
     release_source: deeproute-snapshot-2004
   trigger:
     include: cicd/build.yml
@@ -14,8 +14,8 @@ main:x86:
 main:arm64:
   variables:
     TAG: arm-platform
-    IMAGE: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
     ARCH: arm64
+    IMAGE: reg.deeproute.ai/deeproute-all/cicd/deeproute-driver-project-cross:nca-eb1aec9e-arm64
     release_source: deeproute-snapshot-2004
   trigger:
     include: cicd/build.yml
