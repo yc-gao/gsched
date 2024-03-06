@@ -79,7 +79,8 @@ snapshot:
           - arm64
       - REPO:
           - deeproute-snapshot-2004
-  needs: ["test:$ARCH"]
+  needs:
+    - test:$ARCH
   image: ubuntu:20.04
   variables:
     FILENAME_DEB: /gsched.deb
