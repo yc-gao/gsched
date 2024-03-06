@@ -34,3 +34,17 @@ test:
     - sleep 5 && pkill -15 gsched-launcher
     - grep hello hello.log
 
+# var:
+#   release_source
+snapshot:
+  needs: ["test"]
+  image: ubuntu:20.04
+  variables:
+    FILENAME_DEB: /gsched.deb
+  before_script:
+    - apt update
+    - apt install -y curl wget
+  script:
+    - mv ./build/deeproute-*.deb /tmp/gsched.deb
+    - dpkg-deb -R /tmp/gsched.deb /pipeline
+    - !reference [.old_upload_deb, release]
