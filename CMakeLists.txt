@@ -21,8 +21,10 @@ target_include_directories(gsched PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include;${CMAKE_CURRENT_SOURCE_DIR}>"
     "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
 )
-target_link_libraries(gsched PUBLIC dl)
-target_link_libraries(gsched PRIVATE rt nlohmann_json::nlohmann_json asio::asio glog::glog)
+target_link_libraries(gsched PUBLIC
+    "$<BUILD_INTERFACE:dl;rt;nlohmann_json::nlohmann_json;asio::asio;glog::glog>"
+    "$<INSTALL_INTERFACE:dl>"
+)
 
 add_subdirectory(tools)
 add_subdirectory(examples)
