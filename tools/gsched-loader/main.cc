@@ -16,13 +16,8 @@ int main(int argc, char *argv[]) {
 
   // load config
   auto cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
-
-  std::vector<std::string> nodes;
-  const std::regex ws_re(",\\s*");
-  std::copy(std::sregex_token_iterator(FLAGS_nodes.begin(), FLAGS_nodes.end(),
-                                       ws_re, -1),
-            std::sregex_token_iterator(), std::back_inserter(nodes));
-
+  std::vector<std::string> nodes =
+      gsched::util::StringSplit(FLAGS_nodes, std::regex(",\\s*"));
   GSCHED_INFO << "[loader] nodes: " << gsched::util::StringJoin(",", nodes)
               << std::endl;
   GSCHED_INFO << "[loader] cfg: " << cfg.ToString() << std::endl;
@@ -34,12 +29,15 @@ int main(int argc, char *argv[]) {
   std::vector<std::unique_ptr<gsched::SchedulerClient>> clients;
   std::transform(nodes.begin(), nodes.end(), std::back_inserter(clients),
                  [&](const std::string &node) {
-                   return std::make_unique<gsched::SchedulerClient>(
-                       &ctx, cfg,
-                       *std::find_if(cfg.nodes.begin(), cfg.nodes.end(),
-                                     [&](const auto &node_cfg) {
-                                       return node_cfg.node == node;
-                                     }));
+                   auto iter = std::find_if(cfg.nodes.begin(), cfg.nodes.end(),
+                                            [&](const auto &node_cfg) {
+                                              return node_cfg.node == node;
+                                            });
+                   if (iter == cfg.nodes.end()) {
+                     GSCHED_FATAL << "can not find node " << node;
+                   }
+                   return std::make_unique<gsched::SchedulerClient>(&ctx, cfg,
+                                                                    *iter);
                  });
   ctx.run();
   return 0;

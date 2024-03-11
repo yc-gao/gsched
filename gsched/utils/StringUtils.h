@@ -1,7 +1,9 @@
 #pragma once
 
+#include <regex>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace gsched {
 namespace util {
@@ -18,6 +20,14 @@ std::string StringJoin(const std::string &delm, T &&items) {
     ss << delm << *beg++;
   }
   return ss.str();
+}
+
+std::vector<std::string> StringSplit(const std::string &str,
+                                     const std::regex &ws_re) {
+  std::vector<std::string> tokens;
+  std::copy(std::sregex_token_iterator(str.begin(), str.end(), ws_re, -1),
+            std::sregex_token_iterator(), std::back_inserter(tokens));
+  return tokens;
 }
 
 } // namespace util
