@@ -11,6 +11,37 @@
 namespace gsched {
 namespace util {
 
+inline std::shared_ptr<void> ShmCreate(const std::string name, std::size_t size,
+                                       int flags = O_RDWR | O_CREAT | O_EXCL,
+                                       mode_t mode = 0777,
+                                       int mprot = PROT_READ | PROT_WRITE) {
+  int fd = -1;
+  void *addr = MAP_FAILED;
+
+  fd = shm_open(name.c_str(), flags, mode);
+  if (fd < 0) {
+    goto err_out;
+  }
+  if (ftruncate(fd, size) == -1) {
+    goto truncate_err;
+  }
+
+  addr = mmap(0, size, mprot, MAP_SHARED, fd, 0);
+  if (addr == MAP_FAILED) {
+    goto map_err;
+  }
+
+  return std::shared_ptr<void>(addr, [name, size](void *addr) {
+    munmap(addr, size);
+    shm_unlink(name.c_str());
+  });
+map_err:
+truncate_err:
+  shm_unlink(name.c_str());
+err_out:
+  return nullptr;
+}
+
 struct ShmUtil {
   static std::shared_ptr<void> Create(const char *name, std::size_t size) {
     int oflags = O_RDWR | O_CREAT;

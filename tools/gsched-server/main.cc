@@ -1,10 +1,14 @@
+#include <memory>
+#include <vector>
+
 #include "asio/io_context.hpp"
 #include "asio/signal_set.hpp"
 #include "gflags/gflags.h"
 
+#include "gsched/Scheduler.h"
 #include "gsched/gsched.h"
 #include "gsched/logging.h"
-#include "gsched/Scheduler.h"
+#include "gsched/utils/ShmUtils.h"
 
 DEFINE_string(cfg, "", "app config");
 
@@ -16,13 +20,21 @@ int main(int argc, char *argv[]) {
   auto cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
   GSCHED_INFO << "[server] cfg: " << cfg.ToString() << std::endl;
 
+  // init shm
+  std::vector<std::shared_ptr<void>> shms;
+  std::transform(cfg.nodes.begin(), cfg.nodes.end(), std::back_inserter(shms),
+                 [](const gsched::NodeConfig &cfg) -> std::shared_ptr<void> {
+                   if (!cfg.buf_size) {
+                     return nullptr;
+                   }
+                   return gsched::util::ShmCreate("gsched/" + cfg.node,
+                                                  cfg.buf_size);
+                 });
+
   // wait for shutdown
   asio::io_context ctx;
-  std::signal(SIGINT, SIG_IGN);
-  asio::signal_set signals(ctx, SIGTERM);
-
+  asio::signal_set signals(ctx, SIGTERM, SIGINT);
   gsched::SchedulerServer server(&ctx, std::move(cfg));
-
   signals.async_wait([&](const asio::error_code &ec, int sig) {
     GSCHED_CHECK(!ec) << ec.message();
     GSCHED_INFO << "[gsched-server] recv signal " << sig
