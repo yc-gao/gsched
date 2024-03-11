@@ -19,7 +19,7 @@ file(GLOB_RECURSE SRCS gsched/*.cc)
 add_library(gsched SHARED ${SRCS})
 target_include_directories(gsched PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include;${CMAKE_CURRENT_SOURCE_DIR}>"
-    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
+    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_FULL_INCLUDEDIR}>"
 )
 target_link_libraries(gsched PUBLIC
     "$<BUILD_INTERFACE:dl;rt;nlohmann_json::nlohmann_json;asio::asio;glog::glog>"
@@ -29,17 +29,16 @@ target_link_libraries(gsched PUBLIC
 add_subdirectory(tools)
 add_subdirectory(examples)
 
-install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/gsched DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/gsched DESTINATION ${CMAKE_INSTALL_FULL_INCLUDEDIR})
 install(TARGETS gsched gsched-launcher gsched-loader gsched-server
     EXPORT gschedTargets
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_FULL_BINDIR}
 )
 install(EXPORT gschedTargets
     FILE gschedConfig.cmake
-    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gsched
+    DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}/cmake/gsched
 )
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/assets/setup.bash DESTINATION ${CMAKE_INSTALL_PREFIX})
 

@@ -1,5 +1,9 @@
 file(GLOB SRCS *.cc)
 add_library(hello SHARED ${SRCS})
 target_link_libraries(hello gsched)
-install(TARGETS hello)
+install(TARGETS hello
+    LIBRARY DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_FULL_BINDIR}
+)
 
