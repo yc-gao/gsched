@@ -44,20 +44,21 @@ struct NodeConfig : public BaseConfig<NodeConfig> {
   std::string library;
   std::string component;
   std::uint64_t wcet;
-  std::int64_t buf_size;
+  std::uint64_t buf_size;
+  std::uint64_t frame_count;
   std::vector<std::map<std::string, RefEntry>> refs;
   std::unordered_map<std::string, std::string> params;
 
   NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(NodeConfig, node, library,
-                                              component, wcet, buf_size, refs,
-                                              params)
+                                              component, wcet, buf_size,
+                                              frame_count, refs, params)
 };
 
 struct ConnConfig : public BaseConfig<ConnConfig> {
   std::string channel;
   std::string src;
   std::vector<std::string> dsts;
-  NLOHMANN_DEFINE_TYPE_INTRUSIVE(ConnConfig, channel, src, dsts)
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ConnConfig, channel, src, dsts)
 };
 
 struct PipelineConfig : public BaseConfig<PipelineConfig> {
