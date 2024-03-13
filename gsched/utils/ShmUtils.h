@@ -11,10 +11,11 @@
 namespace gsched {
 namespace util {
 
-inline std::shared_ptr<void> ShmCreate(const std::string name, std::size_t size,
-                                       int flags = O_RDWR | O_CREAT | O_EXCL,
-                                       mode_t mode = 0777,
-                                       int mprot = PROT_READ | PROT_WRITE) {
+template <typename T = void>
+std::shared_ptr<T> ShmCreate(const std::string name, std::size_t size,
+                             int flags = O_RDWR | O_CREAT | O_EXCL,
+                             mode_t mode = 0777,
+                             int mprot = PROT_READ | PROT_WRITE) {
   int fd = -1;
   void *addr = MAP_FAILED;
 
@@ -31,13 +32,36 @@ inline std::shared_ptr<void> ShmCreate(const std::string name, std::size_t size,
     goto map_err;
   }
 
-  return std::shared_ptr<void>(addr, [name, size](void *addr) {
+  return std::shared_ptr<T>(addr, [name, size](void *addr) {
     munmap(addr, size);
     shm_unlink(name.c_str());
   });
 map_err:
 truncate_err:
   shm_unlink(name.c_str());
+err_out:
+  return nullptr;
+}
+
+template <typename T = void>
+std::shared_ptr<T> ShmAttach(const std::string name, std::size_t size,
+                             int flags = O_RDWR, mode_t mode = 0777,
+                             int mprot = PROT_READ | PROT_WRITE) {
+  int fd = -1;
+  void *addr = MAP_FAILED;
+
+  fd = shm_open(name.c_str(), flags, mode);
+  if (fd < 0) {
+    goto err_out;
+  }
+  addr = mmap(0, size, mprot, MAP_SHARED, fd, 0);
+  if (addr == MAP_FAILED) {
+    goto map_err;
+  }
+
+  return std::shared_ptr<T>(addr,
+                            [name, size](void *addr) { munmap(addr, size); });
+map_err:
 err_out:
   return nullptr;
 }

@@ -27,8 +27,8 @@ int main(int argc, char *argv[]) {
                    if (!cfg.buf_size) {
                      return nullptr;
                    }
-                   return gsched::util::ShmCreate("gsched/" + cfg.node,
-                                                  cfg.buf_size);
+                   return gsched::util::ShmCreate<>("gsched/" + cfg.node,
+                                                    cfg.buf_size);
                  });
 
   // wait for shutdown

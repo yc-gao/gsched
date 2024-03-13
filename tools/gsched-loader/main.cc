@@ -27,19 +27,18 @@ int main(int argc, char *argv[]) {
   std::signal(SIGTERM, SIG_IGN);
   asio::io_context ctx;
   std::vector<std::unique_ptr<gsched::SchedulerClient>> clients;
-  std::transform(nodes.begin(), nodes.end(), std::back_inserter(clients),
-                 [&](const std::string &node) {
-                   auto iter = std::find_if(cfg.nodes.begin(), cfg.nodes.end(),
-                                            [&](const auto &node_cfg) {
-                                              return node_cfg.node == node;
-                                            });
-                   if (iter == cfg.nodes.end()) {
-                     GSCHED_ERROR << "can not find node " << node;
-                     return nullptr;
-                   }
-                   return std::make_unique<gsched::SchedulerClient>(&ctx, cfg,
-                                                                    *iter);
-                 });
+  std::transform(
+      nodes.begin(), nodes.end(), std::back_inserter(clients),
+      [&](const std::string &node) -> std::unique_ptr<gsched::SchedulerClient> {
+        auto iter = std::find_if(
+            cfg.nodes.begin(), cfg.nodes.end(),
+            [&](const auto &node_cfg) { return node_cfg.node == node; });
+        if (iter == cfg.nodes.end()) {
+          GSCHED_ERROR << "can not find node " << node;
+          return nullptr;
+        }
+        return std::make_unique<gsched::SchedulerClient>(&ctx, cfg, *iter);
+      });
   ctx.run();
   return 0;
 }
