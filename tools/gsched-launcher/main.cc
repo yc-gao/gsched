@@ -20,6 +20,7 @@ namespace {
 std::function<void(int)> shutdown_handler;
 void signal_handler(int signal) { shutdown_handler(signal); }
 } // namespace
+
 struct Process {
   std::string name;
   std::vector<std::string> argv;
@@ -128,7 +129,7 @@ int main(int argc, char *argv[], char **environ) {
     if (pid != -1) {
       if (WIFEXITED(wstatus)) {
         GSCHED_INFO << "[gsched-launcher] process " << pid
-                    << " exited, code: " << WEXITSTATUS(wstatus);
+                    << " exited, status: " << WEXITSTATUS(wstatus);
       } else if (WIFSIGNALED(wstatus)) {
         GSCHED_INFO << "[gsched-launcher] process " << pid
                     << " exited, signal: " << WTERMSIG(wstatus)
