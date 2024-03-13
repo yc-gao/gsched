@@ -43,17 +43,13 @@ void Component::ComponentImpl::Init(gsched::AppConfig cfg,
   cfg_ = std::move(cfg);
   node_ = std::move(node_cfg);
   if (node_.buf_size) {
-    std::string ident = "gsched-" + node_.node;
-    buf_ = util::ShmUtil::Create(
-        ident.c_str(),
-        node_.buf_size + sizeof(ShmHead) * 30); // WARNING: 30 for enough
+    buf_ = util::ShmAttach<>("gsched-" + node_.node, node_.buf_size);
     GSCHED_CHECK(buf_);
     ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
     area->size = node_.buf_size - sizeof(ShmArea);
     area->head = 0;
   }
-}
-void Component::ComponentImpl::Init1() {
+
   for (const auto &conn : cfg_.conns) {
     if (std::find_if(conn.dsts.begin(), conn.dsts.end(),
                      [this](const auto &item) { return node_.node == item; }) !=
@@ -63,16 +59,14 @@ void Component::ComponentImpl::Init1() {
           cfg_.nodes.begin(), cfg_.nodes.end(),
           [&conn](const auto &item) { return item.node == conn.src; });
       GSCHED_CHECK(iter != cfg_.nodes.end());
-      std::string ident = "gsched-" + iter->node;
-      auto buf = util::ShmUtil::Attach(ident.c_str(),
-                                       iter->buf_size + sizeof(ShmHead) * 30,
-                                       true); // WARNING: 30 for enough
+      auto buf = util::ShmAttach<>("gsched-" + iter->node, iter->buf_size);
       GSCHED_CHECK(buf);
       node2buf_.emplace(conn.src, std::move(buf));
       channel2node_.emplace(conn.channel, iter->node);
     }
   }
 }
+void Component::ComponentImpl::Init1() {}
 void *Component::ComponentImpl::Prepare(std::size_t size) {
   ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
   GSCHED_CHECK(area && area->size >= size * 30)
