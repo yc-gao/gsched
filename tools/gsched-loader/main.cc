@@ -34,8 +34,7 @@ int main(int argc, char *argv[]) {
             cfg.nodes.begin(), cfg.nodes.end(),
             [&](const auto &node_cfg) { return node_cfg.node == node; });
         if (iter == cfg.nodes.end()) {
-          GSCHED_ERROR << "can not find node " << node;
-          return nullptr;
+          GSCHED_FATAL << "can not find node " << node;
         }
         return std::make_unique<gsched::SchedulerClient>(&ctx, cfg, *iter);
       });
