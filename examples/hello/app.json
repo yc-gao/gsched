@@ -40,6 +40,14 @@
     }
   ],
   "pipeline": {
+    "startup": [
+      {
+        "node": "hello"
+      },
+      {
+        "timestamp": 10000000
+      }
+    ],
     "loop": [
       {
         "node": "hello"
