@@ -66,7 +66,6 @@ void Component::ComponentImpl::Init(gsched::AppConfig cfg,
     }
   }
 }
-void Component::ComponentImpl::Init1() {}
 void *Component::ComponentImpl::Prepare(std::size_t size) {
   ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
   GSCHED_CHECK(area && area->size >= size * 30)

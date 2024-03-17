@@ -21,7 +21,6 @@ class Component::ComponentImpl {
 
 public:
   void Init(gsched::AppConfig cfg, gsched::NodeConfig node_cfg);
-  void Init1();
 
   void SetFrame(std::int64_t frame) { frame_ = frame; }
   std::int64_t GetFrame() const { return frame_; }
