@@ -1,4 +1,5 @@
 #pragma once
+#include <system_error>
 #include <unistd.h>
 
 #include <cstring>
@@ -18,7 +19,6 @@
 #include "gsched/Component.h"
 #include "gsched/ComponentImpl.h"
 #include "gsched/ComponentRegistry.h"
-#include "gsched/Defer.h"
 #include "gsched/common.h"
 #include "gsched/logging.h"
 
@@ -38,7 +38,6 @@ struct Packet {
   Type type;
   union {
     char node[64]; // for CONNECT type
-    int code;      // for REPLY type
   };
 };
 
@@ -49,17 +48,16 @@ class SchedulerEndpoint
   // send fields
   // TODO: maybe use packet pool
   std::deque<std::unique_ptr<Packet>> sbuf_;
+  std::deque<std::function<void(const asio::error_code &)>> send_cb_;
 
   // recv fields
   asio::streambuf rbuf_;
-  std::function<void(std::string)> connect_cb_;
-  std::function<void()> barrier_cb_;
-  std::function<void()> askrun_cb_;
-  std::function<void()> close_cb_;
-  std::function<void(int)> reply_cb_;
-
-  // common
-  bool running_{true};
+  std::function<bool(std::string)> connect_cb_;
+  std::function<bool()> barrier_cb_;
+  std::function<bool()> askrun_cb_;
+  std::function<bool()> close_cb_;
+  std::function<bool()> reply_cb_;
+  std::function<void(const asio::error_code &)> fault_cb_;
 
   SchedulerEndpoint(asio::local::stream_protocol::socket sock)
       : sock_(std::move(sock)) {}
@@ -71,48 +69,44 @@ public:
     asio::async_write(sock_, asio::buffer(packet, sizeof(Packet)),
                       [this, self = this->shared_from_this()](
                           const asio::error_code &ec, std::size_t) {
-                        GSCHED_CHECK(!ec) << ec.message();
+                        auto func = std::move(send_cb_.front());
                         sbuf_.pop_front();
-                        if (sbuf_.size()) {
+                        send_cb_.pop_front();
+                        func(ec);
+                        if (!ec && sbuf_.size()) {
                           StartSend();
                         }
                       });
   }
-  void SendPacket(std::unique_ptr<Packet> packet) {
-    GSCHED_CHECK(running_) << "send on closed socket";
+  template <typename F>
+  void SendPacket(std::unique_ptr<Packet> packet, F &&cb) {
     sbuf_.emplace_back(std::move(packet));
+    send_cb_.emplace_back(std::forward<F>(cb));
     if (sbuf_.size() == 1) {
       StartSend();
     }
   }
-  void Connect(const std::string &node) {
+  template <typename F> void Connect(const std::string &node, F &&cb) {
     GSCHED_CHECK(node.size() <= (sizeof(Packet::node) - 1));
     auto packet = std::make_unique<Packet>();
     packet->type = Packet::CONNECT;
     strncpy(packet->node, node.c_str(), sizeof(Packet::node));
-    SendPacket(std::move(packet));
+    SendPacket(std::move(packet), std::forward<F>(cb));
   }
-  void Barrier() {
-    auto packet = std::make_unique<Packet>();
-    packet->type = Packet::BARRIER;
-    SendPacket(std::move(packet));
-  }
-  void AskRun() {
+  template <typename F> void AskRun(F &&cb) {
     auto packet = std::make_unique<Packet>();
     packet->type = Packet::ASKRUN;
-    SendPacket(std::move(packet));
+    SendPacket(std::move(packet), std::forward<F>(cb));
   }
-  void Close() {
+  template <typename F> void Close(F &&cb) {
     auto packet = std::make_unique<Packet>();
     packet->type = Packet::CLOSE;
-    SendPacket(std::move(packet));
-    running_ = false;
+    SendPacket(std::move(packet), std::forward<F>(cb));
   }
-  void Reply(int code = 0) {
+  template <typename F> void Reply(F &&cb) {
     auto packet = std::make_unique<Packet>();
     packet->type = Packet::REPLY;
-    packet->code = code;
-    SendPacket(std::move(packet));
+    SendPacket(std::move(packet), std::forward<F>(cb));
   }
 
   // recv
@@ -121,41 +115,49 @@ public:
         sock_, rbuf_, asio::transfer_at_least(sizeof(Packet) - rbuf_.size()),
         [this, self = this->shared_from_this()](const asio::error_code &ec,
                                                 std::size_t) {
-          GSCHED_CHECK(!ec) << ec.message();
-          while (rbuf_.size() >= sizeof(Packet)) {
-            GSCHED_DEFER(rbuf_.consume(sizeof(Packet)));
-            const Packet *packet =
-                reinterpret_cast<const Packet *>(rbuf_.data().data());
-            switch (packet->type) {
-            case Packet::CONNECT: {
-              auto func = std::move(connect_cb_);
-              func(packet->node);
-            } break;
-            case Packet::BARRIER: {
-              auto func = std::move(barrier_cb_);
-              func();
-            } break;
-            case Packet::ASKRUN: {
-              auto func = std::move(askrun_cb_);
-              func();
-            } break;
-            case Packet::CLOSE: {
-              // exit
-              auto func = std::move(close_cb_);
-              func();
-              return;
-            } break;
-            case Packet::REPLY: {
-              auto func = std::move(reply_cb_);
-              func(packet->code);
-            } break;
-            default:
-              GSCHED_FATAL << "unknown packet type: " << packet->type;
-              break;
+          if (ec) {
+            auto func = std::move(fault_cb_);
+            func(ec);
+          } else {
+            bool flag = true;
+            while (flag && rbuf_.size() >= sizeof(Packet)) {
+              const Packet *packet =
+                  reinterpret_cast<const Packet *>(rbuf_.data().data());
+              switch (packet->type) {
+              case Packet::CONNECT: {
+                auto func = std::move(connect_cb_);
+                flag = flag && func(packet->node);
+              } break;
+              case Packet::BARRIER: {
+                auto func = std::move(barrier_cb_);
+                flag = flag && func();
+              } break;
+              case Packet::ASKRUN: {
+                auto func = std::move(askrun_cb_);
+                flag = flag && func();
+              } break;
+              case Packet::CLOSE: {
+                auto func = std::move(close_cb_);
+                flag = flag && func();
+              } break;
+              case Packet::REPLY: {
+                auto func = std::move(reply_cb_);
+                flag = flag && func();
+              } break;
+              default:
+                GSCHED_FATAL << "unknown packet type: " << packet->type;
+                break;
+              }
+              rbuf_.consume(sizeof(Packet));
+            }
+            if (flag) {
+              StartRecv();
             }
           }
-          StartRecv();
         });
+  }
+  template <typename F> void OnFault(F &&cb) {
+    fault_cb_ = std::forward<F>(cb);
   }
   template <typename F> void OnConnect(F &&cb) {
     connect_cb_ = std::forward<F>(cb);
@@ -338,38 +340,43 @@ class SchedulerServer {
   std::unordered_map<std::string,
                      std::shared_ptr<scheduler_detail::SchedulerEndpoint>>
       node2client_;
-  std::size_t barrier_counter_{0};
-
-  template <typename T> void DoBarrier(T client) {
-    if (++barrier_counter_ == cfg_.nodes.size()) {
-      barrier_counter_ = 0;
-      for (auto &&item : node2client_) {
-        item.second->OnBarrier([this, client]() { DoBarrier(client); });
-        item.second->Reply();
-      }
-    }
-  }
+  std::error_code ec_;
 
   void DoAccept() {
     acceptor_.async_accept([this](const asio::error_code &ec, auto peer) {
-      if (ec == asio::error::operation_aborted) {
+      if (ec) {
+        ec_ = ec;
         return;
       }
-      GSCHED_CHECK(!ec) << ec.message();
       DoAccept();
 
       auto client =
           scheduler_detail::SchedulerEndpoint::Create(std::move(peer));
-      client->StartRecv();
-      client->OnConnect([this, client](std::string node) {
-        node2client_.emplace(node, client);
-        if (node2client_.size() == cfg_.nodes.size()) {
-          acceptor_.cancel();
-        }
+      client->OnConnect(
+          [this, client = std::weak_ptr<scheduler_detail::SchedulerEndpoint>(
+                     client)](std::string node) {
+            auto ptr = client.lock();
+            node2client_.emplace(node, ptr);
+            ptr->OnAskRun([this, node]() {
+              policy_.DoAskRun(node);
+              return true;
+            });
 
-        client->OnBarrier([this, client]() { DoBarrier(client); });
-        client->OnAskRun([this, node]() { policy_.DoAskRun(node); });
-      });
+            if (node2client_.size() == cfg_.nodes.size()) {
+              acceptor_.cancel();
+              for (auto &&item : node2client_) {
+                item.second->Reply([this](const asio::error_code &ec) {
+                  if (ec) {
+                    ec_ = ec;
+                    GSCHED_ERROR << "[gsched-server] reply connect failed: "
+                                 << ec.message();
+                  }
+                });
+              }
+            }
+            return true;
+          });
+      client->StartRecv();
     });
   }
 
@@ -379,16 +386,34 @@ public:
         acceptor_(*ctx_, (unlink(GSCHED_SERVER_PATH), GSCHED_SERVER_PATH)) {
     policy_.OnRun([this](const std::string &node) {
       auto client = node2client_.at(node);
-      client->Reply();
-      client->OnAskRun([this, node]() { policy_.DoAskRun(node); });
+      client->OnAskRun([this, node]() {
+        policy_.DoAskRun(node);
+        return true;
+      });
+      client->Reply([this](const asio::error_code &ec) {
+        if (ec) {
+          ec_ = ec;
+          GSCHED_ERROR << "[gsched-server] reply askrun failed: "
+                       << ec.message();
+        }
+      });
     });
     policy_.OnStop([this](const std::string &node) {
       auto client = node2client_.at(node);
-      client->Close();
-      client->OnClose([this, node]() { node2client_.erase(node); });
+      client->OnClose([this, node]() {
+        node2client_.erase(node);
+        return false;
+      });
+      client->Close([this](const asio::error_code &ec) {
+        if (ec) {
+          ec_ = ec;
+          GSCHED_ERROR << "[gsched-server] close failed: " << ec.message();
+        }
+      });
     });
     DoAccept();
   }
+  std::error_code GetLastError() const { return ec_; }
 
   void Stop() { policy_.Stop(); }
 };
@@ -401,12 +426,7 @@ class SchedulerClient {
   asio::steady_timer timer_;
 
   std::unique_ptr<Component> comp_;
-  std::shared_ptr<scheduler_detail::SchedulerEndpoint> server_;
-
-  template <typename F> void DoBarrier(F &&cb) {
-    server_->Barrier();
-    server_->OnReply(std::forward<F>(cb));
-  }
+  std::error_code ec_;
 
   template <typename F>
   void DoConnect(asio::local::stream_protocol::endpoint endpoint, F &&cb,
@@ -416,30 +436,41 @@ class SchedulerClient {
         endpoint, [this, server, endpoint, cb = std::forward<F>(cb),
                    retry](const asio::error_code &ec) mutable {
           if (!ec) {
-            cb(ec, server);
+            std::forward<F>(cb)(ec, server);
           } else {
             if (retry > 0) {
               timer_.expires_after(std::chrono::milliseconds(100));
               timer_.async_wait([this, endpoint, cb = std::forward<F>(cb),
                                  retry](const asio::error_code &ec) mutable {
-                GSCHED_CHECK(!ec) << ec.message();
-                DoConnect(endpoint, std::forward<F>(cb), retry - 1);
+                if (!ec) {
+                  DoConnect(endpoint, std::forward<F>(cb), retry - 1);
+                } else {
+                  std::forward<F>(cb)(ec, nullptr);
+                }
               });
             } else {
-              cb(ec, nullptr);
+              std::forward<F>(cb)(ec, nullptr);
             }
           }
         });
   }
 
-  void AskRunHandler() {
-    comp_->GetImpl()->PreProc();
-    comp_->Proc();
-    comp_->GetImpl()->PostProc();
-    server_->AskRun();
-    server_->OnReply([this](int code) {
-      GSCHED_CHECK(!code) << "undefined reply code: " << code;
-      AskRunHandler();
+  void
+  DoAskRunLoop(std::shared_ptr<scheduler_detail::SchedulerEndpoint> server) {
+    server->OnReply(
+        [this, server = std::weak_ptr<scheduler_detail::SchedulerEndpoint>(
+                   server)]() mutable {
+          comp_->GetImpl()->PreProc();
+          comp_->Proc();
+          comp_->GetImpl()->PostProc();
+          DoAskRunLoop(server.lock());
+          return true;
+        });
+    server->AskRun([this](const asio::error_code &ec) {
+      if (ec) {
+        ec_ = ec;
+        GSCHED_ERROR << "[gsched-loader] askrun failed: " << ec.message();
+      }
     });
   }
 
@@ -449,26 +480,46 @@ public:
       : ctx_(ctx), cfg_(std::move(cfg)), node_(std::move(node)), timer_(*ctx_),
         comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
                                                              node_.component)) {
-    DoConnect(GSCHED_SERVER_PATH,
-              [this](const asio::error_code &ec, auto server) {
-                GSCHED_CHECK(!ec) << ec.message();
-                server_ = std::move(server);
-                server_->StartRecv();
-                server_->OnClose([this]() { server_->Close(); });
-
-                server_->Connect(node_.node);
-                comp_->GetImpl()->Init(cfg_, node_);
-                DoBarrier([this](int code) {
-                  GSCHED_CHECK(!code) << "undefined reply code: " << code;
-                  comp_->GetImpl()->Init1();
-                  server_->AskRun();
-                  server_->OnReply([this](int code) {
-                    GSCHED_CHECK(!code) << "undefined reply code: " << code;
-                    AskRunHandler();
-                  });
+    DoConnect(
+        GSCHED_SERVER_PATH,
+        [this](const asio::error_code &ec,
+               std::shared_ptr<scheduler_detail::SchedulerEndpoint> server) {
+          if (ec) {
+            ec_ = ec;
+            return;
+          } else {
+            server->OnFault([this](const asio::error_code &ec) {
+              ec_ = ec;
+              GSCHED_ERROR << "[gsched-loader] recv msg from server failed: "
+                           << ec.message();
+            });
+            server->OnClose(
+                [server = std::weak_ptr<scheduler_detail::SchedulerEndpoint>(
+                     server)]() {
+                  server.lock()->Close([](auto &&) {});
+                  return false;
                 });
-              });
+            server->StartRecv();
+
+            server->OnReply(
+                [this,
+                 server = std::weak_ptr<scheduler_detail::SchedulerEndpoint>(
+                     server)]() {
+                  comp_->GetImpl()->Init(cfg_, node_);
+                  DoAskRunLoop(server.lock());
+                  return true;
+                });
+            server->Connect(node_.node, [this](const asio::error_code &ec) {
+              if (ec) {
+                ec_ = ec;
+                GSCHED_ERROR << "[gsched-loader] connect failed: "
+                             << ec.message();
+              }
+            });
+          }
+        });
   }
+  std::error_code GetLastError() const { return ec_; }
 };
 
 } // namespace gsched

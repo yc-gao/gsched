@@ -27,6 +27,7 @@ int main(int argc, char *argv[]) {
                    if (!cfg.buf_size) {
                      return nullptr;
                    }
+                   gsched::util::ShmDestroy("gsched-" + cfg.node);
                    auto buf = gsched::util::ShmCreate<>("gsched-" + cfg.node,
                                                         cfg.buf_size);
                    GSCHED_CHECK(buf);
@@ -45,5 +46,10 @@ int main(int argc, char *argv[]) {
   });
 
   ctx.run();
+  auto ec = server.GetLastError();
+  if (ec && ec != asio::error::operation_aborted) {
+    GSCHED_ERROR << "[gsched-server] something failed: " << ec.message();
+    return 1;
+  }
   return 0;
 }

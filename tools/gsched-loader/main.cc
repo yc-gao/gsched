@@ -1,3 +1,4 @@
+#include <numeric>
 #include <regex>
 
 #include "asio/io_context.hpp"
@@ -33,11 +34,12 @@ int main(int argc, char *argv[]) {
         auto iter = std::find_if(
             cfg.nodes.begin(), cfg.nodes.end(),
             [&](const auto &node_cfg) { return node_cfg.node == node; });
-        if (iter == cfg.nodes.end()) {
-          GSCHED_FATAL << "can not find node " << node;
-        }
+        GSCHED_CHECK(iter != cfg.nodes.end()) << "can not find node " << node;
         return std::make_unique<gsched::SchedulerClient>(&ctx, cfg, *iter);
       });
   ctx.run();
-  return 0;
+
+  return std::accumulate(
+      clients.begin(), clients.end(), 0,
+      [](int n, auto &client) { return n + (client->GetLastError() ? 1 : 0); });
 }

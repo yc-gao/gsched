@@ -11,6 +11,8 @@
 namespace gsched {
 namespace util {
 
+void ShmDestroy(const std::string name) { shm_unlink(name.c_str()); }
+
 template <typename T = void>
 std::shared_ptr<T> ShmCreate(const std::string name, std::size_t size,
                              int flags = O_RDWR | O_CREAT | O_EXCL,
