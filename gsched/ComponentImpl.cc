@@ -53,20 +53,24 @@ struct ShmArea {
   }
   bool Commit(const std::string &channel, std::int64_t frame,
               std::size_t size) {
-    ShmItem *item = (ShmItem *)Prepare(size) - 1;
+    ShmItem *item = ((ShmItem *)Prepare(size)) - 1;
+    ShmItem *prev_head = reinterpret_cast<ShmItem *>((char *)data + head);
+    ShmItem *next_head =
+        reinterpret_cast<ShmItem *>((char *)item + sizeof(ShmItem) + size);
+
     if (channel.size() >= (sizeof(ShmItem::channel) - 1)) {
       return false;
     }
     strncpy(item->channel, channel.c_str(), sizeof(ShmItem::channel));
     item->frame = frame;
-    item->size = size;
 
-    ShmItem *prev_head = reinterpret_cast<ShmItem *>((char *)data + head);
-    ShmItem *next_head =
-        reinterpret_cast<ShmItem *>((char *)item + size + sizeof(ShmItem));
     item->prev = prev_head->prev;
     item->next = (char *)next_head - data;
 
+    item->size = size;
+
+    reinterpret_cast<ShmItem *>(data + prev_head->prev)->next =
+        (char *)item - data;
     next_head->prev = (char *)item - data;
     next_head->frame = std::numeric_limits<std::int64_t>::max();
     head = (char *)next_head - data;

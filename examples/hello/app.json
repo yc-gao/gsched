@@ -5,7 +5,8 @@
       "library": "libhello.so",
       "component": "hello",
       "wcet": 1000000000,
-      "buf_size": 10000,
+      "buf_size": 1000,
+      "frame_count": 2,
       "params": {
         "name": "hello"
       }
@@ -14,7 +15,8 @@
       "library": "libhello.so",
       "component": "hello",
       "wcet": 100000000,
-      "buf_size": 10000,
+      "buf_size": 1000,
+      "frame_count": 2,
       "refs": [
         {
           "hello": {
