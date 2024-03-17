@@ -15,7 +15,7 @@ public:
   Component();
 
   ComponentImpl *GetImpl();
-  std::int64_t Frame() const;
+  std::int64_t GetFrame() const;
 
   const std::unordered_map<std::string, std::string> &Params() const;
   const std::string &Param(const std::string &key) const;

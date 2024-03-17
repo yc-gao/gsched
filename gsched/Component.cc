@@ -9,7 +9,7 @@ Component::~Component() = default;
 Component::Component() : impl_(new ComponentImpl()) {}
 
 Component::ComponentImpl *Component::GetImpl() { return impl_.get(); }
-std::int64_t Component::Frame() const { return impl_->Frame(); }
+std::int64_t Component::GetFrame() const { return impl_->GetFrame(); }
 
 const std::unordered_map<std::string, std::string> &Component::Params() const {
   return impl_->Params();

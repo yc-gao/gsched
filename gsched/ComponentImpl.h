@@ -23,7 +23,8 @@ public:
   void Init(gsched::AppConfig cfg, gsched::NodeConfig node_cfg);
   void Init1();
 
-  std::int64_t Frame() const { return frame_; }
+  void SetFrame(std::int64_t frame) { frame_ = frame; }
+  std::int64_t GetFrame() const { return frame_; }
 
   const std::unordered_map<std::string, std::string> &Params() const {
     return node_.params;
@@ -44,7 +45,7 @@ public:
   bool Fetch(const std::string &channel, const void **addr, std::size_t *size);
 
   void PreProc() {}
-  void PostProc() { frame_++; }
+  void PostProc() {}
 };
 
 } // namespace gsched
