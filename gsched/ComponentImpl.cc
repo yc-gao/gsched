@@ -1,5 +1,6 @@
 #include "ComponentImpl.h"
 
+#include <limits>
 #include <string>
 
 #include "gsched/logging.h"
@@ -7,31 +8,133 @@
 
 namespace {
 
-struct ShmHead {
-  std::int64_t frame;
+struct ShmItem {
   char channel[64];
-  std::uint64_t size;
+  std::int64_t frame;
+  std::uint64_t next;
   std::uint64_t prev;
+  std::uint64_t size;
+  char data[];
 };
 
 struct ShmArea {
-  std::uint64_t size;
   std::uint64_t head;
-  char buf[];
+  std::uint64_t tail;
+  std::uint64_t capacity;
+  char data[];
 
-  ShmHead *CurrentHead() {
-    if (!head) {
-      return nullptr;
-    }
-    return reinterpret_cast<ShmHead *>(buf + head - sizeof(ShmHead));
+  ShmArea(std::uint64_t capacity)
+      : head(sizeof(ShmItem)), tail(0), capacity(capacity) {
+    reinterpret_cast<ShmItem *>(data + tail)->next = head;
+    reinterpret_cast<ShmItem *>(data + tail)->frame = 0;
+    reinterpret_cast<ShmItem *>(data + head)->prev = tail;
+    reinterpret_cast<ShmItem *>(data + head)->frame =
+        std::numeric_limits<std::int64_t>::max();
+  }
+  static ShmArea *Init(void *buf, std::size_t size) {
+    return new (buf) ShmArea(size - sizeof(ShmArea));
   }
 
-  ShmHead *PrevHead(ShmHead *head) {
-    if (!head->prev) {
+  void *Prepare(std::size_t size) {
+    if (head >= tail) {
+      if ((capacity - head - sizeof(ShmItem)) >= (size + sizeof(ShmItem))) {
+        return data + head + sizeof(ShmItem);
+      }
+      if (tail >= (size + 2 * sizeof(ShmItem))) {
+        return data + sizeof(ShmItem);
+      }
+      return nullptr;
+    } else {
+      if ((tail - head - sizeof(ShmItem)) >= (size + sizeof(ShmItem))) {
+        return data + head + sizeof(ShmItem);
+      }
       return nullptr;
     }
-    return reinterpret_cast<ShmHead *>((char *)buf + head->prev -
-                                       sizeof(ShmHead));
+  }
+  bool Commit(const std::string &channel, std::int64_t frame,
+              std::size_t size) {
+    ShmItem *item = (ShmItem *)Prepare(size) - 1;
+    if (channel.size() >= (sizeof(ShmItem::channel) - 1)) {
+      return false;
+    }
+    strncpy(item->channel, channel.c_str(), sizeof(ShmItem::channel));
+    item->frame = frame;
+    item->size = size;
+
+    ShmItem *prev_head = reinterpret_cast<ShmItem *>((char *)data + head);
+    ShmItem *next_head =
+        reinterpret_cast<ShmItem *>((char *)item + size + sizeof(ShmItem));
+    item->prev = prev_head->prev;
+    item->next = (char *)next_head - data;
+
+    next_head->prev = (char *)item - data;
+    next_head->frame = std::numeric_limits<std::int64_t>::max();
+    head = (char *)next_head - data;
+    return true;
+  }
+
+  struct ShmIterator {
+    using iterator_category = std::bidirectional_iterator_tag;
+    using difference_type = std::size_t;
+    using value_type = ShmItem;
+    using pointer = ShmItem *;
+    using reference = ShmItem &;
+
+    char *base;
+    std::uint64_t pos;
+
+    ShmIterator(char *base, std::uint64_t pos) : base(base), pos(pos) {}
+
+    ShmItem *operator->() { return reinterpret_cast<ShmItem *>(base + pos); }
+    const ShmItem *operator->() const {
+      return reinterpret_cast<ShmItem *>(base + pos);
+    }
+    ShmItem &operator*() { return *reinterpret_cast<ShmItem *>(base + pos); }
+    const ShmItem &operator*() const {
+      return *reinterpret_cast<ShmItem *>(base + pos);
+    }
+
+    bool operator==(const ShmIterator &other) const {
+      return base == other.base && pos == other.pos;
+    }
+    bool operator!=(const ShmIterator &other) const {
+      return !(*this == other);
+    }
+
+    ShmIterator &operator++() {
+      pos = reinterpret_cast<ShmItem *>(base + pos)->next;
+      return *this;
+    }
+    ShmIterator operator++(int) {
+      auto tmp = *this;
+      ++(*this);
+      return tmp;
+    }
+    ShmIterator &operator--() {
+      pos = reinterpret_cast<ShmItem *>(base + pos)->prev;
+      return *this;
+    }
+    ShmIterator operator--(int) {
+      auto tmp = *this;
+      --(*this);
+      return tmp;
+    }
+  };
+
+  ShmIterator begin() { return ShmIterator{data, tail}; }
+  ShmIterator end() { return ShmIterator{data, head}; }
+
+  void erase(ShmIterator iter) {
+    if (iter.pos == head) {
+      head = std::prev(iter).pos;
+      return;
+    }
+    if (iter.pos == tail) {
+      tail = std::next(iter).pos;
+      return;
+    }
+    std::prev(iter)->next = std::next(iter).pos;
+    std::next(iter)->prev = std::prev(iter).pos;
   }
 };
 
@@ -45,88 +148,79 @@ void Component::ComponentImpl::Init(gsched::AppConfig cfg,
   if (node_.buf_size) {
     buf_ = util::ShmAttach<>("gsched-" + node_.node, node_.buf_size);
     GSCHED_CHECK(buf_);
-    ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
-    area->size = node_.buf_size - sizeof(ShmArea);
-    area->head = 0;
+    ShmArea::Init(buf_.get(), node_.buf_size); // TODO: prevent optimized out
   }
 
   for (const auto &conn : cfg_.conns) {
-    if (std::find_if(conn.dsts.begin(), conn.dsts.end(),
-                     [this](const auto &item) { return node_.node == item; }) !=
+    if (std::find(conn.dsts.begin(), conn.dsts.end(), node_.node) !=
             conn.dsts.end() &&
         !node2buf_.count(conn.src)) {
       auto iter = std::find_if(
           cfg_.nodes.begin(), cfg_.nodes.end(),
           [&conn](const auto &item) { return item.node == conn.src; });
-      GSCHED_CHECK(iter != cfg_.nodes.end());
-      auto buf = util::ShmAttach<>("gsched-" + iter->node, iter->buf_size);
-      GSCHED_CHECK(buf);
-      node2buf_.emplace(conn.src, std::move(buf));
-      channel2node_.emplace(conn.channel, iter->node);
+      if (iter == cfg_.nodes.end()) {
+        GSCHED_ERROR << "[gsched-loader] can not map output buf for "
+                     << conn.src;
+      } else {
+        auto buf = util::ShmAttach<>("gsched-" + iter->node, iter->buf_size);
+        GSCHED_CHECK(buf);
+        node2buf_.emplace(conn.src, std::move(buf));
+        channel2node_.emplace(conn.channel, iter->node);
+      }
     }
   }
 }
 void *Component::ComponentImpl::Prepare(std::size_t size) {
   ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
-  GSCHED_CHECK(area && area->size >= size * 30)
-      << "area: " << area << ", size: " << area->size
-      << ", alloc: " << size; // WARNING: 30 maybe adjust
-  auto msg_size = size + sizeof(ShmHead);
-  if (area->size >= area->head + msg_size) {
-    return area->buf + area->head;
-  } else {
-    return area->buf;
-  }
+  return area->Prepare(size);
 }
-void Component::ComponentImpl::Commit(const std::string &channel,
+bool Component::ComponentImpl::Commit(const std::string &channel,
                                       std::size_t size) {
-  GSCHED_CHECK(sizeof(ShmHead::channel) >= channel.size() + 1);
   ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
-  void *buf = Prepare(size);
-  ShmHead *head = reinterpret_cast<ShmHead *>((char *)buf + size);
-  head->frame = frame_;
-  strncpy(head->channel, channel.c_str(), sizeof(ShmHead::channel));
-  head->size = size;
-  head->prev = area->head;
-  area->head = (char *)(head + 1) - area->buf;
+  return area->Commit(channel, frame_, size);
 }
 bool Component::ComponentImpl::Fetch(const std::string &channel,
                                      const void **addr, std::size_t *size) {
-  // WARNING: error when no node
   auto iter = channel2node_.find(channel);
   if (iter == channel2node_.end()) {
-    GSCHED_ERROR << "can not find node provide " << channel;
+    GSCHED_ERROR << "[gsched-loader] can not find channel " << channel;
     return false;
   }
   const std::string &node = iter->second;
-  std::int64_t rframe = frame_; // WARNING: same frame data
+  std::int64_t rframe = frame_;
   if (node_.refs.size()) {
-    auto &sync = node_.refs[frame_ % node_.refs.size()];
-    auto iter = sync.find(node);
-    if (iter != sync.end()) {
+    auto &ref = node_.refs[frame_ % node_.refs.size()];
+    auto iter = ref.find(node);
+    if (iter != ref.end()) {
       rframe = (frame_ - iter->second.off) / iter->second.factor *
                    iter->second.pfactor +
                iter->second.poff;
     }
   }
   ShmArea *area = reinterpret_cast<ShmArea *>(node2buf_.at(node).get());
-  ShmHead *head = area->CurrentHead();
-  while (head) {
-    if (rframe == head->frame) {
-      if (!strcmp(head->channel, channel.c_str())) {
-        *addr = (void *)((char *)head - head->size);
-        *size = head->size;
-        return true;
-      } else {
-        head = area->PrevHead(head);
-      }
-    } else if (rframe < head->frame) {
-      head = area->PrevHead(head);
-    } else {
+  for (auto beg = area->end(), end = area->begin(); beg != end; --beg) {
+    if (rframe == beg->frame && channel == beg->channel) {
+      *addr = beg->data;
+      *size = beg->size;
+      return true;
+    } else if (rframe > beg->frame) {
       break;
     }
   }
   return false;
 }
+
+void Component::ComponentImpl::PreProc() {
+  ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
+  std::int64_t frame = frame_ - node_.frame_count;
+  for (auto beg = area->begin(), end = area->end(); beg != end;) {
+    if (beg->frame < frame) {
+      area->erase(beg++);
+    } else {
+      break;
+    }
+  }
+}
+void Component::ComponentImpl::PostProc() {}
 
 } // namespace gsched

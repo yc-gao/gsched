@@ -45,7 +45,7 @@ struct NodeConfig : public BaseConfig<NodeConfig> {
   std::string component;
   std::uint64_t wcet;
   std::uint64_t buf_size;
-  std::uint64_t frame_count;
+  std::uint64_t frame_count{5}; // WARNING: default keep 5 frame data
   std::vector<std::map<std::string, RefEntry>> refs;
   std::unordered_map<std::string, std::string> params;
 

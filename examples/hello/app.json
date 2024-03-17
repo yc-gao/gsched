@@ -38,14 +38,6 @@
     }
   ],
   "pipeline": {
-    "startup": [
-      {
-        "node": "hello"
-      },
-      {
-        "timestamp": 1000000000
-      }
-    ],
     "loop": [
       {
         "node": "hello"
@@ -54,12 +46,7 @@
         "node": "hello1"
       },
       {
-        "timestamp": 1000000000
-      }
-    ],
-    "shutdown": [
-      {
-        "node": "hello1"
+        "timestamp": 10000000
       }
     ]
   },

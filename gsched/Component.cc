@@ -22,8 +22,8 @@ std::string Component::Param(const std::string &key, std::string def) const {
 }
 
 void *Component::Prepare(std::size_t size) { return impl_->Prepare(size); }
-void Component::Commit(const std::string &channel, std::size_t size) {
-  impl_->Commit(channel, size);
+bool Component::Commit(const std::string &channel, std::size_t size) {
+  return impl_->Commit(channel, size);
 }
 bool Component::Fetch(const std::string &channel, const void **addr,
                       std::size_t *size) {
