@@ -112,3 +112,41 @@ snapshot:arm64:
     - dpkg-deb -R /tmp/gsched.deb /pipeline
     - !reference [.old_upload_deb, release]
 
+# release
+release:x86:
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
+  needs: ["test:x86"]
+  image: ubuntu:20.04
+  variables:
+    FILENAME_DEB: /gsched.deb
+    release_source: deeproute-release-2004
+  before_script:
+    - apt update
+    - apt install -y curl wget
+  script:
+    - cp ./build/deeproute-*.deb /tmp/gsched.deb
+    - dpkg-deb -R /tmp/gsched.deb /pipeline
+    - !reference [.old_upload_deb, release]
+
+release:arm64:
+  tags:
+    - compilation
+  artifacts:
+    paths:
+      - build
+  needs: ["test:arm64"]
+  image: ubuntu:20.04
+  variables:
+    FILENAME_DEB: /gsched.deb
+    release_source: deeproute-release-2004
+  before_script:
+    - apt update
+    - apt install -y curl wget
+  script:
+    - cp ./build/deeproute-*.deb /tmp/gsched.deb
+    - dpkg-deb -R /tmp/gsched.deb /pipeline
+    - !reference [.old_upload_deb, release]
