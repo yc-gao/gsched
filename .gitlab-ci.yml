@@ -82,9 +82,13 @@ snapshot:x86:
       - build
   needs: ["test:x86"]
   image: ubuntu:20.04
+  parallel:
+    matrix:
+      - release_source:
+          - deeproute-snapshot-2004
+          - deeproute-snapshot-1804
   variables:
     FILENAME_DEB: /gsched.deb
-    release_source: deeproute-snapshot-2004
   before_script:
     - apt update
     - apt install -y curl wget
@@ -121,9 +125,13 @@ release:x86:
       - build
   needs: ["test:x86"]
   image: ubuntu:20.04
+  parallel:
+    matrix:
+      - release_source:
+          - deeproute-release-2004
+          - deeproute-release-1804
   variables:
     FILENAME_DEB: /gsched.deb
-    release_source: deeproute-release-2004
   before_script:
     - apt update
     - apt install -y curl wget
