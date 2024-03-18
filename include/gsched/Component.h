@@ -17,9 +17,17 @@ public:
   ComponentImpl *GetImpl();
   std::int64_t GetFrame() const;
 
-  const std::unordered_map<std::string, std::string> &Params() const;
-  const std::string &Param(const std::string &key) const;
-  std::string Param(const std::string &key, std::string def) const;
+  const std::string &GetParam(const std::string &key) const;
+  bool GetParam(const std::string &key, std::string *val) const;
+  template <typename T> bool GetParam(const std::string &key, T *ptr) const {
+    std::string tmp;
+    if (GetParam(key, &tmp)) {
+      std::stringstream ss(std::move(tmp));
+      ss >> *ptr;
+      return true;
+    }
+    return false;
+  }
 
   void *Prepare(std::size_t size);
   bool Commit(const std::string &channel, std::size_t size);

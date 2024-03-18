@@ -11,14 +11,11 @@ Component::Component() : impl_(new ComponentImpl()) {}
 Component::ComponentImpl *Component::GetImpl() { return impl_.get(); }
 std::int64_t Component::GetFrame() const { return impl_->GetFrame(); }
 
-const std::unordered_map<std::string, std::string> &Component::Params() const {
-  return impl_->Params();
+const std::string &Component::GetParam(const std::string &key) const {
+  return impl_->GetParam(key);
 }
-const std::string &Component::Param(const std::string &key) const {
-  return impl_->Param(key);
-}
-std::string Component::Param(const std::string &key, std::string def) const {
-  return impl_->Param(key, std::move(def));
+bool Component::GetParam(const std::string &key, std::string *val) const {
+  return impl_->GetParam(key, val);
 }
 
 void *Component::Prepare(std::size_t size) { return impl_->Prepare(size); }

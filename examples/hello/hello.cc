@@ -10,18 +10,18 @@ class HelloComponent : public gsched::Component {
 
 public:
   void Proc() {
-    if (Param("name") == "hello") {
+    if (GetParam("name") == "hello") {
       void *buf = Prepare(sizeof(counter_));
       *reinterpret_cast<int *>(buf) = counter_;
       Commit("/num", sizeof(counter_));
-      std::cout << Param("name") << ", frame: " << GetFrame()
+      std::cout << GetParam("name") << ", frame: " << GetFrame()
                 << ", num: " << counter_++ << std::endl;
     } else {
       const void *val;
       std::size_t size;
       if (Fetch("/num", &val, &size)) {
         assert(sizeof(int) == size);
-        std::cout << Param("name") << ", frame: " << GetFrame()
+        std::cout << GetParam("name") << ", frame: " << GetFrame()
                   << ", num: " << *(const int *)(val) << std::endl;
       }
     }

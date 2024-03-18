@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdlib>
 #include <unordered_map>
 
 #include "gsched/AppConfig.h"
@@ -25,20 +26,22 @@ public:
   void SetFrame(std::int64_t frame) { frame_ = frame; }
   std::int64_t GetFrame() const { return frame_; }
 
-  const std::unordered_map<std::string, std::string> &Params() const {
-    return node_.params;
-  }
-  const std::string &Param(const std::string &key) const {
+  const std::string &GetParam(const std::string &key) const {
     return node_.params.at(key);
   }
-  std::string Param(const std::string &key, std::string def) const {
+  bool GetParam(const std::string &key, std::string *val) const {
     auto iter = node_.params.find(key);
     if (iter != node_.params.end()) {
-      return iter->second;
-    } else {
-      return def;
+      *val = iter->second;
+      return true;
     }
+    if (const char *env_p = std::getenv(key.c_str())) {
+      *val = std::string(env_p);
+      return true;
+    }
+    return false;
   }
+
   void *Prepare(std::size_t size);
   bool Commit(const std::string &channel, std::size_t size);
   bool Fetch(const std::string &channel, const void **addr, std::size_t *size);
