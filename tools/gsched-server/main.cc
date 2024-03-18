@@ -47,7 +47,7 @@ int main(int argc, char *argv[]) {
 
   ctx.run();
   auto ec = server.GetLastError();
-  if (ec && ec != asio::error::operation_aborted) {
+  if (ec) {
     GSCHED_ERROR << "[gsched-server] something failed: " << ec.message();
     return 1;
   }
