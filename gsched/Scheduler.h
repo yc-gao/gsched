@@ -355,6 +355,10 @@ class SchedulerServer {
 
       auto client =
           scheduler_detail::SchedulerEndpoint::Create(std::move(peer));
+      client->OnFault([this](const asio::error_code &ec) {
+        GSCHED_ERROR << "[gsched-server] recv msg from client failed: "
+                     << ec.message();
+      });
       client->OnConnect([this, client = client.get()](std::string node) {
         node2client_.emplace(node, client->shared_from_this());
         client->OnAskRun([this, node]() {
