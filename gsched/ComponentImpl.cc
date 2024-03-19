@@ -204,8 +204,12 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
   ShmArea *area = reinterpret_cast<ShmArea *>(node2buf_.at(node).get());
   for (auto beg = area->end(), end = area->begin(); beg != end; --beg) {
     if (rframe == beg->frame && channel == beg->channel) {
-      *addr = beg->data;
-      *size = beg->size;
+      if (addr) {
+        *addr = beg->data;
+      }
+      if (size) {
+        *size = beg->size;
+      }
       return true;
     } else if (rframe > beg->frame) {
       break;
