@@ -3,27 +3,21 @@
 #include <system_error>
 #include <unistd.h>
 
-#include <cstring>
-#include <deque>
-#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
 
 #include "asio/io_context.hpp"
 #include "asio/local/stream_protocol.hpp"
-#include "asio/read.hpp"
-#include "asio/streambuf.hpp"
-#include "asio/write.hpp"
 
+#include "AppConfig.h"
+#include "ComponentImpl.h"
+#include "ComponentRegistry.h"
 #include "SchedulerEndpoint.h"
 #include "SchedulerPolicy.h"
-#include "gsched/AppConfig.h"
+#include "common.h"
 #include "gsched/Component.h"
-#include "gsched/ComponentImpl.h"
-#include "gsched/ComponentRegistry.h"
-#include "gsched/common.h"
-#include "gsched/logging.h"
+#include "logging.h"
 
 namespace gsched {
 
