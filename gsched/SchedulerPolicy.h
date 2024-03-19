@@ -10,6 +10,7 @@
 #include "asio/steady_timer.hpp"
 
 #include "AppConfig.h"
+#include "logging.h"
 
 namespace gsched {
 

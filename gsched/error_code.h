@@ -7,7 +7,6 @@ namespace gsched {
 enum class gsched_errc {
   recv_unkown_msg,
   node_overflow,
-  channel_overflow,
 };
 
 }
@@ -26,8 +25,6 @@ inline std::error_code make_error_code(gsched::gsched_errc e) {
         return "recv unknown msg";
       case gsched::gsched_errc::node_overflow:
         return "node overflow";
-      case gsched::gsched_errc::channel_overflow:
-        return "channel overflow";
       default:
         return "unkown";
       }

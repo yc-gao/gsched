@@ -76,7 +76,7 @@ public:
   }
   template <typename F> void Connect(const std::string &node, F &&cb) {
     if (node.size() > sizeof(Packet::node) - 1) {
-      cb(std::make_error_code(gsched_errc::channel_overflow));
+      cb(std::make_error_code(gsched_errc::node_overflow));
       return;
     }
     auto packet = std::make_unique<Packet>();
