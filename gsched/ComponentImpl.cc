@@ -151,8 +151,12 @@ void Component::ComponentImpl::Init(gsched::AppConfig cfg,
   node_ = std::move(node_cfg);
   if (node_.buf_size) {
     buf_ = util::ShmAttach<>("gsched-" + node_.node, node_.buf_size);
-    GSCHED_CHECK(buf_);
-    ShmArea::Init(buf_.get(), node_.buf_size); // TODO: prevent optimized out
+    if (!buf_) {
+      GSCHED_ERROR << "[gsched-loader] attach shm failed, node: " << node_.node
+                   << ", buf size: " << node_.buf_size;
+    } else {
+      ShmArea::Init(buf_.get(), node_.buf_size); // TODO: prevent optimized out
+    }
   }
 
   for (const auto &conn : cfg_.conns) {
@@ -167,14 +171,22 @@ void Component::ComponentImpl::Init(gsched::AppConfig cfg,
                      << conn.src;
       } else {
         auto buf = util::ShmAttach<>("gsched-" + iter->node, iter->buf_size);
-        GSCHED_CHECK(buf);
-        node2buf_.emplace(conn.src, std::move(buf));
-        channel2node_.emplace(conn.channel, iter->node);
+        if (!buf) {
+          GSCHED_ERROR << "[gsched-loader] attach shm failed, src: "
+                       << iter->node << ", buf size: " << iter->buf_size;
+        } else {
+          node2buf_.emplace(conn.src, std::move(buf));
+          channel2node_.emplace(conn.channel, iter->node);
+        }
       }
     }
   }
 }
 void *Component::ComponentImpl::Prepare(std::size_t size) {
+  if (!buf_) {
+    GSCHED_ERROR << "[gsched-loader] prepare failed, no shm";
+    return nullptr;
+  }
   ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
   return area->Prepare(size);
 }
@@ -201,7 +213,16 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
                iter->second.poff;
     }
   }
-  ShmArea *area = reinterpret_cast<ShmArea *>(node2buf_.at(node).get());
+  ShmArea *area = nullptr;
+  {
+    auto iter = node2buf_.find(node);
+    if (iter == node2buf_.end()) {
+      GSCHED_ERROR << "[gsched-loader] can not find msg shm, src" << node;
+      return false;
+    }
+    area = reinterpret_cast<ShmArea *>(iter->second.get());
+  }
+
   for (auto beg = area->end(), end = area->begin(); beg != end; --beg) {
     if (rframe == beg->frame && channel == beg->channel) {
       if (addr) {
