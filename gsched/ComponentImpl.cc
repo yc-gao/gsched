@@ -252,6 +252,6 @@ void Component::ComponentImpl::PreProc() {
     }
   }
 }
-void Component::ComponentImpl::PostProc() {}
+void Component::ComponentImpl::PostProc() { Commit("", 0); }
 
 } // namespace gsched
