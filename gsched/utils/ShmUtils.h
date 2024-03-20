@@ -6,12 +6,10 @@
 
 #include <memory>
 
-#include "gsched/logging.h"
-
 namespace gsched {
 namespace util {
 
-void ShmDestroy(const std::string name) { shm_unlink(name.c_str()); }
+inline void ShmDestroy(const std::string name) { shm_unlink(name.c_str()); }
 
 template <typename T = void>
 std::shared_ptr<T> ShmCreate(const std::string name, std::size_t size,
@@ -33,6 +31,7 @@ std::shared_ptr<T> ShmCreate(const std::string name, std::size_t size,
   if (addr == MAP_FAILED) {
     goto map_err;
   }
+  close(fd);
 
   return std::shared_ptr<T>(addr, [name, size](void *addr) {
     munmap(addr, size);
@@ -47,12 +46,12 @@ err_out:
 
 template <typename T = void>
 std::shared_ptr<T> ShmAttach(const std::string name, std::size_t size,
-                             int flags = O_RDWR, mode_t mode = 0777,
+                             int flags = O_RDWR,
                              int mprot = PROT_READ | PROT_WRITE) {
   int fd = -1;
   void *addr = MAP_FAILED;
 
-  fd = shm_open(name.c_str(), flags, mode);
+  fd = shm_open(name.c_str(), flags, 0);
   if (fd < 0) {
     goto err_out;
   }
@@ -60,6 +59,7 @@ std::shared_ptr<T> ShmAttach(const std::string name, std::size_t size,
   if (addr == MAP_FAILED) {
     goto map_err;
   }
+  close(fd);
 
   return std::shared_ptr<T>(addr,
                             [name, size](void *addr) { munmap(addr, size); });
