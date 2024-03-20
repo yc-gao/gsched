@@ -17,7 +17,7 @@
 DEFINE_string(cfg, "", "app config");
 
 namespace {
-std::function<void(int)> shutdown_handler;
+std::function<void(int)> shutdown_handler([](int) {});
 void signal_handler(int signal) { shutdown_handler(signal); }
 } // namespace
 
@@ -50,7 +50,7 @@ Process CreateProcess(const gsched::ProcessConfig &cfg, char **environ) {
     p.argv.push_back("-nodes");
     p.argv.push_back(gsched::util::StringJoin(",", cfg.nodes));
   } else {
-    p.argv = cfg.argv;
+    p.argv.insert(p.argv.end(), cfg.argv.begin(), cfg.argv.end());
   }
 
   // init env
@@ -122,8 +122,7 @@ int main(int argc, char *argv[], char **environ) {
     }
   };
 
-  while (std::count_if(processes.begin(), processes.end(),
-                       [](auto &p) { return p.pid != -1; })) {
+  while (1) {
     int wstatus;
     pid_t pid = wait(&wstatus);
     if (pid != -1) {
@@ -136,7 +135,7 @@ int main(int argc, char *argv[], char **environ) {
                     << ", coredump: " << WCOREDUMP(wstatus);
       } else {
         GSCHED_ERROR << "[gsched-launcher] process " << pid
-                     << " exited, unknown issue, status: 0x" << std::hex
+                     << " exited, unknown reason , status: 0x" << std::hex
                      << wstatus;
       }
       for (auto &p : processes) {
@@ -144,8 +143,11 @@ int main(int argc, char *argv[], char **environ) {
           p.pid = -1;
         }
       }
+    } else if (errno == ECHILD) {
+      break;
     } else {
-      GSCHED_FATAL << "unknown issue, errno: " << errno;
+      GSCHED_ERROR << "[gsched-launcher] wait issue, errno: " << errno;
+      break;
     }
   }
 
