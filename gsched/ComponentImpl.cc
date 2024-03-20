@@ -242,7 +242,7 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
 void Component::ComponentImpl::PreProc() {
   if (buf_) {
     ShmArea *area = reinterpret_cast<ShmArea *>(buf_.get());
-    std::int64_t frame = frame_ - node_.buf_count;
+    std::int64_t frame = frame_ - node_.keep_frame;
     for (auto beg = area->begin(), end = area->end(); beg != end;) {
       if (beg->frame < frame) {
         area->erase(beg++);

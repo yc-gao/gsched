@@ -6,7 +6,7 @@
       "component": "hello",
       "wcet": 1000000000,
       "buf_size": 1000,
-      "buf_count": 2,
+      "keep_frame": 2,
       "params": {
         "name": "hello"
       }
@@ -16,7 +16,7 @@
       "component": "hello",
       "wcet": 100000000,
       "buf_size": 1000,
-      "buf_count": 2,
+      "keep_frame": 2,
       "refs": [
         {
           "hello": {

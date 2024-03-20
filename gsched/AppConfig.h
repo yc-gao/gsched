@@ -45,13 +45,13 @@ struct NodeConfig : public BaseConfig<NodeConfig> {
   std::string component;
   std::uint64_t wcet;
   std::uint64_t buf_size;
-  std::uint64_t buf_count{5}; // WARNING: default keep 5 frame data
+  std::uint64_t keep_frame{5}; // WARNING: default keep 5 frame data
   std::vector<std::map<std::string, RefEntry>> refs;
   std::unordered_map<std::string, std::string> params;
 
   NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(NodeConfig, node, library,
                                               component, wcet, buf_size,
-                                              buf_count, refs, params)
+                                              keep_frame, refs, params)
 };
 
 struct ConnConfig : public BaseConfig<ConnConfig> {
