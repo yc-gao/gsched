@@ -18,7 +18,7 @@ int main(int argc, char *argv[]) {
 
   // load config
   auto cfg = gsched::AppConfig::FromFile(FLAGS_cfg);
-  GSCHED_INFO << "[server] cfg: " << cfg.ToString() << std::endl;
+  GSCHED_INFO << "[gsched-server] cfg: " << cfg.ToString() << std::endl;
 
   // init shm
   std::vector<std::shared_ptr<void>> shms;
@@ -30,7 +30,9 @@ int main(int argc, char *argv[]) {
                    gsched::util::ShmDestroy("gsched-" + cfg.node);
                    auto buf = gsched::util::ShmCreate<>("gsched-" + cfg.node,
                                                         cfg.buf_size);
-                   GSCHED_CHECK(buf);
+                   GSCHED_CHECK(buf)
+                       << "[gsched-server] create shm failed, node: "
+                       << cfg.node << ", buf size: " << cfg.buf_size;
                    return buf;
                  });
 

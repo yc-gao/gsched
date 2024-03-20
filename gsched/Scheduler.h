@@ -42,20 +42,18 @@ class SchedulerServer {
         ec_ = ec;
         return;
       }
-      DoAccept();
 
       auto client = SchedulerEndpoint::Create(std::move(peer));
       client->OnFault([this](const asio::error_code &ec) {
-        GSCHED_ERROR << "[gsched-server] recv msg from client failed: "
-                     << ec.message();
+        GSCHED_ERROR << "[gsched-server] recv msg failed: " << ec.message();
       });
       client->OnConnect([this, client = client.get()](std::string node) {
         node2client_.emplace(node, client->shared_from_this());
-        client->OnAskRun([this, node]() {
-          policy_.DoAskRun(node);
-          return true;
+        client->OnFault([this, node](const asio::error_code &ec) {
+          GSCHED_ERROR << "[gsched-server] recv msg failed, node: " << node
+                       << ", msg: " << ec.message();
+          node2client_.erase(node);
         });
-
         if (node2client_.size() == cfg_.nodes.size()) {
           for (auto &&item : node2client_) {
             item.second->Reply(
@@ -66,11 +64,17 @@ class SchedulerServer {
                     node2client_.erase(node);
                   }
                 });
+            item.second->OnAskRun([this, node = item.first]() {
+              policy_.DoAskRun(node);
+              return true;
+            });
           }
         }
         return true;
       });
       client->StartRecv();
+
+      DoAccept();
     });
   }
 
