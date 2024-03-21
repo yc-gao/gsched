@@ -92,7 +92,7 @@ struct ShmRingbuf {
 
     Segment *back = reinterpret_cast<Segment *>(data + cur->next);
     std::uint64_t back_pos = reinterpret_cast<char *>(&*back) - data;
-    std::uint64_t back_size = back->size + sizeof(Segment);
+    // std::uint64_t back_size = back->size + sizeof(Segment);
 
     if (front_pos < back_pos) {
       if (back_pos - front_pos - front_size >= size + sizeof(Segment)) {
