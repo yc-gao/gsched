@@ -6,6 +6,7 @@
 
 #include "gsched/AppConfig.h"
 #include "gsched/Component.h"
+#include "gsched/utils/ShmRingbuf.h"
 
 namespace gsched {
 
@@ -15,9 +16,9 @@ class Component::ComponentImpl {
 
   std::int64_t frame_{0};
 
-  std::shared_ptr<void> buf_;
+  std::shared_ptr<util::ShmRingbuf> buf_;
   // WARNING: unsupport multi node to one channel
-  std::unordered_map<std::string, std::shared_ptr<void>> node2buf_;
+  std::unordered_map<std::string, std::shared_ptr<util::ShmRingbuf>> node2buf_;
   std::unordered_map<std::string, std::string> channel2node_;
 
 public:

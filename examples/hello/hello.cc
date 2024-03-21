@@ -12,6 +12,10 @@ public:
   void Proc() {
     if (GetParam("name") == "hello") {
       void *buf = Prepare(sizeof(counter_));
+      if (!buf) {
+        std::cout << GetParam("name") << " send failed\n";
+        return;
+      }
       *reinterpret_cast<int *>(buf) = counter_;
       Commit("/num", sizeof(counter_));
       std::cout << GetParam("name") << ", frame: " << GetFrame()
