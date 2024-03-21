@@ -26,6 +26,10 @@ bool Component::Fetch(const std::string &channel, const void **addr,
                       std::size_t *size) {
   return impl_->Fetch(channel, addr, size);
 }
+bool Component::FetchLast(const std::string &channel, const void **addr,
+                          std::size_t *size) {
+  return impl_->Fetch(channel, addr, size);
+}
 
 ComponentRegister::~ComponentRegister() {
   ComponentRegistry::Instance()->UnRegisterComponent(name_);

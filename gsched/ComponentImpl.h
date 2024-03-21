@@ -46,6 +46,8 @@ public:
   void *Prepare(std::size_t size);
   bool Commit(const std::string &channel, std::size_t size);
   bool Fetch(const std::string &channel, const void **addr, std::size_t *size);
+  bool FetchLast(const std::string &channel, const void **addr,
+                 std::size_t *size);
 
   void PreProc();
   void PostProc();

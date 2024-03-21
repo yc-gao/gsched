@@ -130,6 +130,11 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
   }
   return false;
 }
+bool Component::ComponentImpl::FetchLast(const std::string &channel,
+                                         const void **addr, std::size_t *size) {
+  // TODO: impl
+  return false;
+}
 
 void Component::ComponentImpl::PreProc() {
   if (buf_) {
