@@ -38,33 +38,18 @@ int main(int argc, char *argv[]) {
 
   // wait for shutdown
   asio::io_context ctx;
-  std::weak_ptr<gsched::SchedulerServer> server{
-      std::make_shared<gsched::SchedulerServer>(&ctx, std::move(cfg))};
+  gsched::SchedulerServer server(&ctx, std::move(cfg));
 
   asio::signal_set signals(ctx, SIGTERM, SIGINT);
-  signals.async_wait([server](const asio::error_code &ec, int sig) {
+  signals.async_wait([&server](const asio::error_code &ec, int sig) {
     if (ec == asio::error::operation_aborted) {
       return;
     }
     GSCHED_INFO << "[gsched-server] recv signal " << sig
                 << ", prepare to shutdown";
-    if (auto ptr = server.lock()) {
-      ptr->Stop();
-    }
+    server.Stop();
   });
 
-  int ret = 0;
-  if (auto ptr = server.lock()) {
-    ptr->OnStop([&](const asio::error_code &ec) {
-      if (ec) {
-        GSCHED_ERROR << "[gsched-server] server exit with error, msg: "
-                     << ec.message();
-        ret = ec.value();
-      }
-      signals.cancel();
-    });
-  }
-
   ctx.run();
-  return ret;
+  return server.LastError().value();
 }

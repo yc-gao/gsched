@@ -19,7 +19,7 @@
 
 namespace gsched {
 
-class SchedulerServer : public std::enable_shared_from_this<SchedulerServer> {
+class SchedulerServer {
   asio::io_context *ctx_;
   const gsched::AppConfig cfg_;
 
@@ -31,7 +31,6 @@ class SchedulerServer : public std::enable_shared_from_this<SchedulerServer> {
       node2client_;
 
   std::error_code last_ec_;
-  std::function<void(const asio::error_code &)> stop_cb_;
 
   void DoAccept() {
     acceptor_.async_accept([this](const asio::error_code &ec, auto peer) {
@@ -82,18 +81,7 @@ class SchedulerServer : public std::enable_shared_from_this<SchedulerServer> {
     });
   }
 
-  void DoStop(const asio::error_code &ec) {
-    if (stop_cb_) {
-      stop_cb_(ec);
-    }
-  }
-
 public:
-  virtual ~SchedulerServer() {
-    if (stop_cb_) {
-      stop_cb_(last_ec_);
-    }
-  }
   SchedulerServer(asio::io_context *ctx, gsched::AppConfig cfg)
       : ctx_(ctx), cfg_(std::move(cfg)), policy_(ctx_, cfg_),
         acceptor_(*ctx_, (unlink(GSCHED_SERVER_PATH), GSCHED_SERVER_PATH)) {
@@ -132,9 +120,7 @@ public:
     acceptor_.cancel();
     policy_.Stop();
   }
-  void OnStop(std::function<void(const asio::error_code &)> cb) {
-    stop_cb_ = std::move(cb);
-  }
+  asio::error_code LastError() const { return last_ec_; }
 };
 
 } // namespace gsched
