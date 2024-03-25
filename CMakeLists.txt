@@ -11,22 +11,9 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -pipe")
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0 -rdynamic -fno-omit-frame-pointer -fno-optimize-sibling-calls -fno-inline")
 set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O3")
 
-find_package(asio REQUIRED)
-find_package(json REQUIRED)
-find_package(glog REQUIRED)
+include_directories("${CMAKE_CURRENT_SOURCE_DIR}/include;${CMAKE_CURRENT_SOURCE_DIR}/src")
 
-file(GLOB_RECURSE SRCS gsched/*.cc)
-add_library(gsched SHARED ${SRCS})
-target_include_directories(gsched PUBLIC
-    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include;${CMAKE_CURRENT_SOURCE_DIR}>"
-    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_FULL_INCLUDEDIR}>"
-)
-target_link_libraries(gsched PUBLIC
-    "$<BUILD_INTERFACE:dl;rt;nlohmann_json::nlohmann_json;asio::asio;glog::glog>"
-    "$<INSTALL_INTERFACE:dl>"
-)
-
-add_subdirectory(tools)
+add_subdirectory(src)
 add_subdirectory(examples)
 
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/gsched DESTINATION ${CMAKE_INSTALL_FULL_INCLUDEDIR})

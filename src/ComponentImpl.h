@@ -4,9 +4,9 @@
 #include <cstdlib>
 #include <unordered_map>
 
-#include "gsched/AppConfig.h"
+#include "AppConfig.h"
 #include "gsched/Component.h"
-#include "gsched/utils/ShmRingbuf.h"
+#include "utils/ShmRingbuf.h"
 
 namespace gsched {
 

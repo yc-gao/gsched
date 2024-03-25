@@ -4,9 +4,9 @@
 #include "asio/io_context.hpp"
 #include "gflags/gflags.h"
 
-#include "gsched/Scheduler.h"
-#include "gsched/gsched.h"
-#include "gsched/utils/StringUtils.h"
+#include "Scheduler.h"
+#include "gsched.h"
+#include "utils/StringUtils.h"
 
 DEFINE_string(cfg, "", "app config");
 DEFINE_string(nodes, "", "node list");

@@ -2,8 +2,8 @@
 
 #include <string>
 
-#include "gsched/logging.h"
-#include "gsched/utils/ShmUtils.h"
+#include "utils/ShmUtils.h"
+#include "logging.h"
 
 namespace {
 
@@ -133,6 +133,9 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
 bool Component::ComponentImpl::FetchLast(const std::string &channel,
                                          const void **addr, std::size_t *size) {
   // TODO: impl
+  (void)channel;
+  (void)addr;
+  (void)size;
   return false;
 }
 

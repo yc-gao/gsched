@@ -1,11 +1,11 @@
-#include "gsched/gsched.h"
+#include "gsched.h"
 
 #include <dlfcn.h>
 #include <execinfo.h>
 
 #include <iostream>
 
-#include "gsched/logging.h"
+#include "logging.h"
 
 extern "C" void *__cxa_allocate_exception(std::size_t thrown_size) noexcept {
   static void *(*func)(std::size_t) =

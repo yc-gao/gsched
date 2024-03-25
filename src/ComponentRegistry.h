@@ -7,8 +7,8 @@
 #include <dlfcn.h>
 
 #include "gsched/Component.h"
-#include "gsched/common.h"
-#include "gsched/logging.h"
+#include "common.h"
+#include "logging.h"
 
 namespace gsched {
 

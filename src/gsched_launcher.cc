@@ -10,9 +10,9 @@
 #include "gflags/gflags.h"
 #include "glog/logging.h"
 
-#include "gsched/AppConfig.h"
-#include "gsched/logging.h"
-#include "gsched/utils/StringUtils.h"
+#include "AppConfig.h"
+#include "logging.h"
+#include "utils/StringUtils.h"
 
 DEFINE_string(cfg, "", "app config");
 

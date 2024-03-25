@@ -3,7 +3,6 @@
 #include <thread>
 
 #include "gsched/Component.h"
-#include "gsched/gsched.h"
 
 class HelloComponent : public gsched::Component {
   int counter_{0};

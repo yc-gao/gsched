@@ -1,7 +1,7 @@
 #include "gsched/Component.h"
 
-#include "gsched/ComponentImpl.h"
-#include "gsched/ComponentRegistry.h"
+#include "ComponentImpl.h"
+#include "ComponentRegistry.h"
 
 namespace gsched {
 

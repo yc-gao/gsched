@@ -5,10 +5,10 @@
 #include "asio/signal_set.hpp"
 #include "gflags/gflags.h"
 
-#include "gsched/Scheduler.h"
-#include "gsched/gsched.h"
-#include "gsched/logging.h"
-#include "gsched/utils/ShmUtils.h"
+#include "Scheduler.h"
+#include "gsched.h"
+#include "logging.h"
+#include "utils/ShmUtils.h"
 
 DEFINE_string(cfg, "", "app config");
 
