@@ -4,7 +4,7 @@
 #include "asio/io_context.hpp"
 #include "gflags/gflags.h"
 
-#include "Scheduler.h"
+#include "SchedulerClient.h"
 #include "gsched.h"
 #include "utils/StringUtils.h"
 
@@ -27,20 +27,23 @@ int main(int argc, char *argv[]) {
   std::signal(SIGINT, SIG_IGN);
   std::signal(SIGTERM, SIG_IGN);
   asio::io_context ctx;
-  std::vector<std::unique_ptr<gsched::SchedulerClient>> clients;
-  std::transform(
-      nodes.begin(), nodes.end(), std::back_inserter(clients),
-      [&](const std::string &node) -> std::unique_ptr<gsched::SchedulerClient> {
-        auto iter = std::find_if(
-            cfg.nodes.begin(), cfg.nodes.end(),
-            [&](const auto &node_cfg) { return node_cfg.node == node; });
-        GSCHED_CHECK(iter != cfg.nodes.end())
-            << "[gsched-loader] can not find node " << node;
-        return std::make_unique<gsched::SchedulerClient>(&ctx, cfg, *iter);
-      });
+  std::vector<gsched::SchedulerClient> clients;
+  for (const auto &node : nodes) {
+    auto iter = std::find_if(
+        cfg.nodes.begin(), cfg.nodes.end(),
+        [&](const auto &node_cfg) { return node_cfg.node == node; });
+    if (iter == cfg.nodes.end()) {
+      GSCHED_ERROR << "[gsched-loader] can not launch, node: " << node;
+      continue;
+    }
+    gsched::SchedulerClient client(&ctx, cfg, *iter);
+    clients.emplace_back(std::move(client));
+  }
+
   ctx.run();
 
-  return std::accumulate(
+  int code = std::accumulate(
       clients.begin(), clients.end(), 0,
-      [](int n, auto &client) { return n + (client->GetLastError() ? 1 : 0); });
+      [](int c, const auto &client) { return c + client.ExitCode(); });
+  return code;
 }
