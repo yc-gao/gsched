@@ -12,6 +12,9 @@ DEFINE_string(cfg, "", "app config");
 DEFINE_string(nodes, "", "node list");
 
 int main(int argc, char *argv[]) {
+  std::signal(SIGINT, SIG_IGN);
+  std::signal(SIGTERM, SIG_IGN);
+
   gflags::ParseCommandLineFlags(&argc, &argv, true);
   gsched::Init(argv[0]);
 
@@ -24,8 +27,7 @@ int main(int argc, char *argv[]) {
   GSCHED_INFO << "[gsched-loader] cfg: " << cfg.ToString() << std::endl;
 
   // wait for shutdown
-  std::signal(SIGINT, SIG_IGN);
-  std::signal(SIGTERM, SIG_IGN);
+  bool any_error = false;
   asio::io_context ctx;
   std::vector<gsched::SchedulerClient> clients;
   for (auto &&node : nodes) {
@@ -34,14 +36,17 @@ int main(int argc, char *argv[]) {
         [&](const auto &node_cfg) { return node_cfg.node == node; });
     if (iter == cfg.nodes.end()) {
       GSCHED_ERROR << "[gsched-loader] can not load node, name: " << node;
+      any_error = true;
     } else {
       clients.emplace_back(&ctx, cfg, *iter);
     }
   }
 
   ctx.run();
-
-  return std::accumulate(
-      clients.begin(), clients.end(), 0,
-      [](int n, auto &client) { return n + (client.GetLastError() ? 1 : 0); });
+  any_error =
+      any_error || std::accumulate(clients.begin(), clients.end(), false,
+                                   [](bool flag, const auto &client) {
+                                     return flag || client.GetLastError();
+                                   });
+  return any_error;
 }
