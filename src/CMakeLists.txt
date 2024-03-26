@@ -12,6 +12,16 @@ target_link_libraries(gsched PUBLIC
     "$<BUILD_INTERFACE:dl;rt;nlohmann_json::nlohmann_json;asio::asio;glog::glog>"
     "$<INSTALL_INTERFACE:dl>"
 )
+install(TARGETS gsched
+    EXPORT gschedTargets
+    LIBRARY DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_FULL_BINDIR}
+)
+install(EXPORT gschedTargets
+    FILE gschedConfig.cmake
+    DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}/cmake/gsched
+)
 
 add_executable(gsched-launcher gsched_launcher.cc)
 target_link_libraries(gsched-launcher gsched gflags)
@@ -21,3 +31,9 @@ target_link_libraries(gsched-server gsched gflags)
 
 add_executable(gsched-loader gsched_loader.cc)
 target_link_libraries(gsched-loader gsched gflags)
+
+install(TARGETS gsched-launcher gsched-server gsched-loader
+    LIBRARY DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_FULL_BINDIR}
+)

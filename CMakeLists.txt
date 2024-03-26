@@ -16,16 +16,6 @@ include_directories("${CMAKE_CURRENT_SOURCE_DIR}/include;${CMAKE_CURRENT_SOURCE_
 add_subdirectory(src)
 add_subdirectory(examples)
 
-install(TARGETS gsched gsched-launcher gsched-loader gsched-server
-    EXPORT gschedTargets
-    LIBRARY DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}
-    ARCHIVE DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_FULL_BINDIR}
-)
-install(EXPORT gschedTargets
-    FILE gschedConfig.cmake
-    DESTINATION ${CMAKE_INSTALL_FULL_LIBDIR}/cmake/gsched
-)
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/gsched DESTINATION ${CMAKE_INSTALL_FULL_INCLUDEDIR})
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/assets/setup.bash DESTINATION ${CMAKE_INSTALL_PREFIX})
 
