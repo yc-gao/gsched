@@ -1,20 +1,19 @@
 #pragma once
-#include <cstdint>
-#include <system_error>
 #include <unistd.h>
 
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <unordered_map>
-
-#include "asio/io_context.hpp"
-#include "asio/local/stream_protocol.hpp"
 
 #include "AppConfig.h"
 #include "ComponentImpl.h"
 #include "ComponentRegistry.h"
 #include "SchedulerEndpoint.h"
 #include "SchedulerPolicy.h"
+#include "asio/io_context.hpp"
+#include "asio/local/stream_protocol.hpp"
 #include "common.h"
 #include "gsched/Component.h"
 #include "logging.h"
@@ -33,7 +32,7 @@ class SchedulerClient {
 
   template <typename F>
   void DoConnect(asio::local::stream_protocol::endpoint endpoint, F &&cb,
-                 int retry = 10) {
+                 int retry = 100) {
     auto server = SchedulerEndpoint::Create(ctx_);
     server->Socket().async_connect(
         endpoint, [this, server, endpoint, cb = std::forward<F>(cb),
@@ -58,28 +57,31 @@ class SchedulerClient {
         });
   }
 
-  void DoAskRunLoop(std::shared_ptr<SchedulerEndpoint> server) {
-    server->OnReply([this, server = server.get()](std::int64_t frame) mutable {
+  void DoAskRunLoop(SchedulerEndpoint *server) {
+    server->OnReply([this, server](std::int64_t frame) mutable {
       auto impl = comp_->GetImpl();
       impl->SetFrame(frame);
       impl->PreProc();
       comp_->Proc();
       impl->PostProc();
-      DoAskRunLoop(server->shared_from_this());
+      DoAskRunLoop(server);
       return true;
     });
     server->AskRun([this](const asio::error_code &ec) {
       if (ec) {
         ec_ = ec;
-        GSCHED_ERROR << "[gsched-loader] askrun failed: " << ec.message();
+        GSCHED_ERROR << "[gsched-loader] askrun failed, msg: " << ec.message();
       }
     });
   }
 
-public:
+ public:
   SchedulerClient(asio::io_context *ctx, gsched::AppConfig cfg,
                   gsched::NodeConfig node)
-      : ctx_(ctx), cfg_(std::move(cfg)), node_(std::move(node)), timer_(*ctx_),
+      : ctx_(ctx),
+        cfg_(std::move(cfg)),
+        node_(std::move(node)),
+        timer_(*ctx_),
         comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
                                                              node_.component)) {
     DoConnect(
@@ -89,11 +91,13 @@ public:
             ec_ = ec;
             return;
           } else {
-            server->OnFault([this](const asio::error_code &ec) {
-              ec_ = ec;
-              GSCHED_ERROR << "[gsched-loader] recv msg from server failed: "
-                           << ec.message();
-            });
+            server->OnFault(
+                [this](const asio::error_code &ec) {
+                  ec_ = ec;
+                  GSCHED_ERROR
+                      << "[gsched-loader] recv msg from server failed, msg: "
+                      << ec.message();
+                });
             server->OnClose([server = server.get()]() {
               server->Close([](auto &&) {});
               return false;
@@ -102,13 +106,13 @@ public:
 
             server->OnReply([this, server = server.get()](auto) {
               comp_->GetImpl()->Init(cfg_, node_);
-              DoAskRunLoop(server->shared_from_this());
+              DoAskRunLoop(server);
               return true;
             });
             server->Connect(node_.node, [this](const asio::error_code &ec) {
               if (ec) {
                 ec_ = ec;
-                GSCHED_ERROR << "[gsched-loader] connect failed: "
+                GSCHED_ERROR << "[gsched-loader] connect failed, msg: "
                              << ec.message();
               }
             });
@@ -118,4 +122,4 @@ public:
   std::error_code GetLastError() const { return ec_; }
 };
 
-} // namespace gsched
+}  // namespace gsched
