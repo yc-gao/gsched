@@ -5,7 +5,7 @@
 #include "asio/signal_set.hpp"
 #include "gflags/gflags.h"
 
-#include "Scheduler.h"
+#include "SchedulerServer.h"
 #include "gsched.h"
 #include "logging.h"
 #include "utils/ShmUtils.h"

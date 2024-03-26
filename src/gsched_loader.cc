@@ -4,7 +4,7 @@
 #include "asio/io_context.hpp"
 #include "gflags/gflags.h"
 
-#include "Scheduler.h"
+#include "SchedulerClient.h"
 #include "gsched.h"
 #include "utils/StringUtils.h"
 
