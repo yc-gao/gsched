@@ -1,20 +1,19 @@
 #pragma once
-#include <cstdint>
-#include <system_error>
 #include <unistd.h>
 
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <unordered_map>
-
-#include "asio/io_context.hpp"
-#include "asio/local/stream_protocol.hpp"
 
 #include "AppConfig.h"
 #include "ComponentImpl.h"
 #include "ComponentRegistry.h"
 #include "SchedulerEndpoint.h"
 #include "SchedulerPolicy.h"
+#include "asio/io_context.hpp"
+#include "asio/local/stream_protocol.hpp"
 #include "common.h"
 #include "gsched/Component.h"
 #include "logging.h"
@@ -45,29 +44,34 @@ class SchedulerServer {
 
       auto client = SchedulerEndpoint::Create(std::move(peer));
       client->OnFault([this](const asio::error_code &ec) {
-        GSCHED_ERROR << "[gsched-server] recv msg failed: " << ec.message();
+        ec_ = ec;
+        GSCHED_ERROR << "[gsched-server] recv msg failed, msg: "
+                     << ec.message();
       });
       client->OnConnect([this, client = client.get()](std::string node) {
-        node2client_.emplace(node, client->shared_from_this());
         client->OnFault([this, node](const asio::error_code &ec) {
+          ec_ = ec;
           GSCHED_ERROR << "[gsched-server] recv msg failed, node: " << node
                        << ", msg: " << ec.message();
           node2client_.erase(node);
         });
+        node2client_.emplace(node, client->shared_from_this());
         if (node2client_.size() == cfg_.nodes.size()) {
           for (auto &&item : node2client_) {
-            item.second->Reply(
-                -1, [this, node = item.first](const asio::error_code &ec) {
-                  if (ec) {
-                    GSCHED_ERROR << "[gsched-server] reply connect failed: "
-                                 << ec.message();
-                    node2client_.erase(node);
-                  }
-                });
             item.second->OnAskRun([this, node = item.first]() {
               policy_.DoAskRun(node);
               return true;
             });
+            item.second->Reply(
+                -1, [this, node = item.first](const asio::error_code &ec) {
+                  if (ec) {
+                    ec_ = ec;
+                    GSCHED_ERROR
+                        << "[gsched-server] reply connect failed, node: "
+                        << node << ", msg: " << ec.message();
+                    node2client_.erase(node);
+                  }
+                });
           }
         }
         return true;
@@ -78,9 +82,11 @@ class SchedulerServer {
     });
   }
 
-public:
+ public:
   SchedulerServer(asio::io_context *ctx, gsched::AppConfig cfg)
-      : ctx_(ctx), cfg_(std::move(cfg)), policy_(ctx_, cfg_),
+      : ctx_(ctx),
+        cfg_(std::move(cfg)),
+        policy_(ctx_, cfg_),
         acceptor_(*ctx_, (unlink(GSCHED_SERVER_PATH), GSCHED_SERVER_PATH)) {
     policy_.OnRun([this](const std::string &node, std::int64_t frame) {
       auto client = node2client_.at(node);
@@ -90,8 +96,9 @@ public:
       });
       client->Reply(frame, [this, node](const asio::error_code &ec) {
         if (ec) {
-          GSCHED_ERROR << "[gsched-server] reply askrun failed: "
-                       << ec.message();
+          ec_ = ec;
+          GSCHED_ERROR << "[gsched-server] reply askrun failed, node: " << node
+                       << ", msg: " << ec.message();
           node2client_.erase(node);
         }
       });
@@ -104,7 +111,9 @@ public:
       });
       client->Close([this, node](const asio::error_code &ec) {
         if (ec) {
-          GSCHED_ERROR << "[gsched-server] close failed: " << ec.message();
+          ec_ = ec;
+          GSCHED_ERROR << "[gsched-server] close failed, node: " << node
+                       << ", msg: " << ec.message();
           node2client_.erase(node);
         }
       });
@@ -118,4 +127,4 @@ public:
   }
 };
 
-} // namespace gsched
+}  // namespace gsched

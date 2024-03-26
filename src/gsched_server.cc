@@ -1,11 +1,10 @@
 #include <memory>
 #include <vector>
 
+#include "SchedulerServer.h"
 #include "asio/io_context.hpp"
 #include "asio/signal_set.hpp"
 #include "gflags/gflags.h"
-
-#include "SchedulerServer.h"
 #include "gsched.h"
 #include "logging.h"
 #include "utils/ShmUtils.h"
@@ -22,36 +21,32 @@ int main(int argc, char *argv[]) {
 
   // init shm
   std::vector<std::shared_ptr<void>> shms;
-  std::transform(cfg.nodes.begin(), cfg.nodes.end(), std::back_inserter(shms),
-                 [](const gsched::NodeConfig &cfg) -> std::shared_ptr<void> {
-                   if (!cfg.buf_size) {
-                     return nullptr;
-                   }
-                   gsched::util::ShmDestroy("gsched-" + cfg.node);
-                   auto buf = gsched::util::ShmCreate<>("gsched-" + cfg.node,
-                                                        cfg.buf_size);
-                   GSCHED_CHECK(buf)
-                       << "[gsched-server] create shm failed, node: "
-                       << cfg.node << ", buf size: " << cfg.buf_size;
-                   return buf;
-                 });
+  for (const auto &node : cfg.nodes) {
+    if (!node.buf_size) {
+      continue;
+    }
+    std::string slot = "gsched-" + node.node;
+    gsched::util::ShmDestroy(slot);
+    auto buf = gsched::util::ShmCreate<>(slot, node.buf_size);
+    if (!buf) {
+      GSCHED_ERROR << "[gsched-server] create shm failed, node: " << node.node
+                   << ", size: " << node.buf_size;
+      return 1;
+    }
+    shms.emplace_back(std::move(buf));
+  }
 
   // wait for shutdown
   asio::io_context ctx;
   asio::signal_set signals(ctx, SIGTERM, SIGINT);
   gsched::SchedulerServer server(&ctx, std::move(cfg));
-  signals.async_wait([&](const asio::error_code &ec, int sig) {
-    GSCHED_CHECK(!ec) << ec.message();
+  signals.async_wait([&](const asio::error_code &, int sig) {
     GSCHED_INFO << "[gsched-server] recv signal " << sig
                 << ", prepare to shutdown";
     server.Stop();
   });
 
   ctx.run();
-  auto ec = server.GetLastError();
-  if (ec) {
-    GSCHED_ERROR << "[gsched-server] something failed: " << ec.message();
-    return 1;
-  }
-  return 0;
+
+  return server.GetLastError().value();
 }
