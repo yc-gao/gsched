@@ -8,14 +8,20 @@ namespace util {
 
 struct ShmRingbuf {
   struct Segment {
-    template <typename T = char> T *Addr() {
+    template <typename T = char>
+    T *Addr() {
       return reinterpret_cast<T *>(data);
     }
-    template <typename T = char> const T *Addr() const {
+    template <typename T = char>
+    const T *Addr() const {
       return reinterpret_cast<const T *>(data);
     }
-    template <typename T> T &Value() { return *reinterpret_cast<T *>(data); }
-    template <typename T> const T &Value() const {
+    template <typename T>
+    T &Value() {
+      return *reinterpret_cast<T *>(data);
+    }
+    template <typename T>
+    const T &Value() const {
       return *reinterpret_cast<const T *>(data);
     }
 
@@ -75,6 +81,9 @@ struct ShmRingbuf {
     head->size = 0;
   }
   static ShmRingbuf *Init(void *buf, std::uint64_t size) {
+    if (size < sizeof(ShmRingbuf)) {
+      throw std::bad_alloc();
+    }
     return new (buf) ShmRingbuf(size - sizeof(ShmRingbuf));
   }
 
@@ -142,5 +151,5 @@ struct ShmRingbuf {
   char data[];
 };
 
-} // namespace util
-} // namespace gsched
+}  // namespace util
+}  // namespace gsched

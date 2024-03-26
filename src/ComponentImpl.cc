@@ -2,8 +2,8 @@
 
 #include <string>
 
-#include "utils/ShmUtils.h"
 #include "logging.h"
+#include "utils/ShmUtils.h"
 
 namespace {
 
@@ -14,7 +14,7 @@ struct Message {
   char data[];
 };
 
-} // namespace
+}  // namespace
 
 namespace gsched {
 void Component::ComponentImpl::Init(gsched::AppConfig cfg,
@@ -25,7 +25,7 @@ void Component::ComponentImpl::Init(gsched::AppConfig cfg,
     auto shm = util::ShmAttach<>("gsched-" + node_.node, node_.buf_size);
     if (!shm) {
       GSCHED_ERROR << "[gsched-loader] attach shm failed, node: " << node_.node
-                   << ", buf size: " << node_.buf_size;
+                   << ", size: " << node_.buf_size;
     } else {
       buf_ = std::shared_ptr<util::ShmRingbuf>(
           util::ShmRingbuf::Init(shm.get(), node_.buf_size), [shm](auto) {});
@@ -40,7 +40,7 @@ void Component::ComponentImpl::Init(gsched::AppConfig cfg,
           cfg_.nodes.begin(), cfg_.nodes.end(),
           [&conn](const auto &item) { return item.node == conn.src; });
       if (iter == cfg_.nodes.end()) {
-        GSCHED_ERROR << "[gsched-loader] can not map output buf for "
+        GSCHED_ERROR << "[gsched-loader] can not map input shm, node: "
                      << conn.src;
       } else {
         auto shm = util::ShmAttach<>("gsched-" + iter->node, iter->buf_size);
@@ -72,11 +72,13 @@ void *Component::ComponentImpl::Prepare(std::size_t size) {
 }
 bool Component::ComponentImpl::Commit(const std::string &channel,
                                       std::size_t size) {
-  Message *msg = (Message *)((char *)Prepare(size) - sizeof(Message));
-  if (!msg) {
+  void *addr = Prepare(size);
+  if (!addr) {
     GSCHED_ERROR << "[gsched-loader] commit failed, no enough space";
     return false;
   }
+  Message *msg = (Message *)((char *)addr - sizeof(Message));
+
   if (channel.size() > sizeof(Message::channel) + 1) {
     GSCHED_ERROR << "[gsched-loader] commit failed, channel to long";
     return false;
@@ -90,7 +92,7 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
                                      const void **addr, std::size_t *size) {
   auto iter = channel2node_.find(channel);
   if (iter == channel2node_.end()) {
-    GSCHED_ERROR << "[gsched-loader] can not find channel " << channel;
+    GSCHED_ERROR << "[gsched-loader] can not find channel, channel:  " << channel;
     return false;
   }
   const std::string &node = iter->second;
@@ -161,4 +163,4 @@ void Component::ComponentImpl::PostProc() {
   Commit("", 0);
 }
 
-} // namespace gsched
+}  // namespace gsched
