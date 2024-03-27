@@ -92,7 +92,8 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
                                      const void **addr, std::size_t *size) {
   auto iter = channel2node_.find(channel);
   if (iter == channel2node_.end()) {
-    GSCHED_ERROR << "[gsched-loader] can not find channel, channel:  " << channel;
+    GSCHED_ERROR << "[gsched-loader] can not find channel, channel:  "
+                 << channel;
     return false;
   }
   const std::string &node = iter->second;
@@ -130,14 +131,6 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
       break;
     }
   }
-  return false;
-}
-bool Component::ComponentImpl::FetchLast(const std::string &channel,
-                                         const void **addr, std::size_t *size) {
-  // TODO: impl
-  (void)channel;
-  (void)addr;
-  (void)size;
   return false;
 }
 
