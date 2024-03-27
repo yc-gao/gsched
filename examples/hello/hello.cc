@@ -1,32 +1,38 @@
 #include <cassert>
 #include <iostream>
-#include <thread>
 
 #include "gsched/Component.h"
 
 class HelloComponent : public gsched::Component {
   int counter_{0};
 
-public:
+  void DoProducer() {
+    void *buf = Prepare(sizeof(counter_));
+    if (!buf) {
+      std::cout << "producer send failed\n";
+      return;
+    }
+    *reinterpret_cast<int *>(buf) = counter_;
+    Commit("/num", sizeof(counter_));
+    std::cout << "producer, frame: " << GetFrame() << ", num: " << counter_++
+              << std::endl;
+  }
+  void DoConsumer() {
+    const void *val;
+    std::size_t size;
+    if (Fetch("/num", &val, &size)) {
+      assert(sizeof(int) == size);
+      std::cout << "consumer, frame: " << GetFrame()
+                << ", num: " << *(const int *)(val) << std::endl;
+    }
+  }
+
+ public:
   void Proc() {
-    if (GetParam("name") == "hello") {
-      void *buf = Prepare(sizeof(counter_));
-      if (!buf) {
-        std::cout << GetParam("name") << " send failed\n";
-        return;
-      }
-      *reinterpret_cast<int *>(buf) = counter_;
-      Commit("/num", sizeof(counter_));
-      std::cout << GetParam("name") << ", frame: " << GetFrame()
-                << ", num: " << counter_++ << std::endl;
+    if (GetParam("role") == "producer") {
+      DoProducer();
     } else {
-      const void *val;
-      std::size_t size;
-      if (Fetch("/num", &val, &size)) {
-        assert(sizeof(int) == size);
-        std::cout << GetParam("name") << ", frame: " << GetFrame()
-                  << ", num: " << *(const int *)(val) << std::endl;
-      }
+      DoConsumer();
     }
   }
 };

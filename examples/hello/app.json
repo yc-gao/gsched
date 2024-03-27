@@ -1,17 +1,17 @@
 {
   "name": "hello",
   "nodes": {
-    "hello": {
+    "producer": {
       "library": "libhello.so",
       "component": "hello",
       "wcet": 1000000000,
       "buf_size": 1100,
       "keep_frame": 2,
       "params": {
-        "name": "hello"
+        "role": "producer"
       }
     },
-    "hello1": {
+    "consumer": {
       "library": "libhello.so",
       "component": "hello",
       "wcet": 100000000,
@@ -19,30 +19,30 @@
       "keep_frame": 2,
       "refs": [
         {
-          "hello": {
+          "producer": {
             "factor": 1,
             "pfactor": 1
           }
         }
       ],
       "params": {
-        "name": "hello1"
+        "role": "consumer"
       }
     }
   },
   "conns": [
     {
       "channel": "/num",
-      "src": "hello",
+      "src": "producer",
       "dsts": [
-        "hello1"
+        "consumer"
       ]
     }
   ],
   "pipeline": {
     "startup": [
       {
-        "node": "hello"
+        "node": "producer"
       },
       {
         "timestamp": 10000000
@@ -50,10 +50,10 @@
     ],
     "loop": [
       {
-        "node": "hello"
+        "node": "producer"
       },
       {
-        "node": "hello1"
+        "node": "consumer"
       },
       {
         "timestamp": 10000000
@@ -67,7 +67,7 @@
     "hello": {
       "type": "client",
       "nodes": [
-        "hello"
+        "producer"
       ],
       "cpus": [
         "0"
@@ -76,7 +76,7 @@
     "hello1": {
       "type": "client",
       "nodes": [
-        "hello1"
+        "consumer"
       ],
       "cpus": [
         "1"
