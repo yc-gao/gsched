@@ -6,10 +6,9 @@
 #include <string>
 #include <vector>
 
+#include "AppConfig.h"
 #include "asio/io_context.hpp"
 #include "asio/steady_timer.hpp"
-
-#include "AppConfig.h"
 #include "logging.h"
 
 namespace gsched {
@@ -20,7 +19,7 @@ class SchedulerPolicy {
     std::uint64_t wcet;
     std::vector<std::map<std::string, NodeConfig::RefEntry>> refs;
 
-    std::int64_t frame; // how many frames have done
+    std::int64_t frame;  // how many frames have done
     bool free;
   };
 
@@ -95,21 +94,12 @@ class SchedulerPolicy {
     }
   }
 
-  void DoStartup() {
-    DoRun(cfg_.pipeline.startup, [&]() {
-      if (running_) {
-        DoLoop();
-      } else {
-        DoShutdown();
-      }
-    });
-  }
   void DoLoop() {
     DoRun(cfg_.pipeline.loop, [&]() {
       if (running_) {
         DoLoop();
       } else {
-        DoShutdown();
+        TryShutdown();
       }
     });
   }
@@ -123,11 +113,8 @@ class SchedulerPolicy {
       free_cb_ = [this]() { TryShutdown(); };
     }
   }
-  void DoShutdown() {
-    DoRun(cfg_.pipeline.shutdown, [&]() { TryShutdown(); });
-  }
 
-public:
+ public:
   SchedulerPolicy(asio::io_context *ctx, gsched::AppConfig cfg)
       : ctx_(ctx), cfg_(std::move(cfg)), timer_(*ctx_) {}
 
@@ -141,15 +128,21 @@ public:
       node2ctx_.emplace(
           node, NodeContext{node, node_cfg.wcet, node_cfg.refs, 0, true});
       if (node2ctx_.size() == cfg_.nodes.size()) {
-        DoStartup();
+        DoLoop();
       }
     } else {
       DoFree(node);
     }
   }
 
-  template <typename F> void OnRun(F &&f) { run_cb_ = std::forward<F>(f); }
-  template <typename F> void OnStop(F &&f) { stop_cb_ = std::forward<F>(f); }
+  template <typename F>
+  void OnRun(F &&f) {
+    run_cb_ = std::forward<F>(f);
+  }
+  template <typename F>
+  void OnStop(F &&f) {
+    stop_cb_ = std::forward<F>(f);
+  }
 };
 
-} // namespace gsched
+}  // namespace gsched

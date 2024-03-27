@@ -6,7 +6,8 @@
 
 namespace gsched {
 
-template <typename T> struct BaseConfig {
+template <typename T>
+struct BaseConfig {
   virtual ~BaseConfig() = default;
 
   std::string ToString(const int indent = 2) {
@@ -45,7 +46,7 @@ struct NodeConfig : public BaseConfig<NodeConfig> {
   std::string component;
   std::uint64_t wcet;
   std::uint64_t buf_size;
-  std::uint64_t keep_frame{5}; // WARNING: default keep 5 frame data
+  std::uint64_t keep_frame{5};  // WARNING: default keep 5 frame data
   std::vector<std::map<std::string, RefEntry>> refs;
   std::unordered_map<std::string, std::string> params;
 
@@ -69,12 +70,9 @@ struct PipelineConfig : public BaseConfig<PipelineConfig> {
     NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineEntry, node, timestamp)
   };
 
-  std::vector<PipelineEntry> startup;
   std::vector<PipelineEntry> loop;
-  std::vector<PipelineEntry> shutdown;
 
-  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineConfig, startup, loop,
-                                              shutdown)
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineConfig, loop)
 };
 
 struct ProcessConfig : public BaseConfig<ProcessConfig> {
@@ -99,7 +97,7 @@ struct AppConfig : public BaseConfig<AppConfig> {
                                               pipeline, processes)
 };
 
-} // namespace gsched
+}  // namespace gsched
 
 namespace std {
 
@@ -139,4 +137,4 @@ inline void from_json(const nlohmann::json &j,
   }
 }
 
-}; // namespace std
+};  // namespace std

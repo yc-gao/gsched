@@ -20,8 +20,7 @@
       "refs": [
         {
           "producer": {
-            "factor": 1,
-            "pfactor": 1
+            "poff": -1
           }
         }
       ],
@@ -40,14 +39,6 @@
     }
   ],
   "pipeline": {
-    "startup": [
-      {
-        "node": "producer"
-      },
-      {
-        "timestamp": 10000000
-      }
-    ],
     "loop": [
       {
         "node": "producer"
