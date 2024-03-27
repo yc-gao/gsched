@@ -21,6 +21,11 @@ void Component::ComponentImpl::Init(gsched::AppConfig cfg,
                                     gsched::NodeConfig node_cfg) {
   cfg_ = std::move(cfg);
   node_ = std::move(node_cfg);
+  for (auto &item : cfg_.pipeline.loop) {
+    if (item.node == node_.node) {
+      refs_.emplace_back(item.refs);
+    }
+  }
   if (node_.buf_size) {
     auto shm = util::ShmAttach<>("gsched-" + node_.node, node_.buf_size);
     if (!shm) {
@@ -98,8 +103,8 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
   }
   const std::string &node = iter->second;
   std::int64_t rframe = frame_;
-  if (node_.refs.size()) {
-    auto &ref = node_.refs[frame_ % node_.refs.size()];
+  if (refs_.size()) {
+    auto &ref = refs_[frame_ % refs_.size()];
     auto iter = ref.find(node);
     if (iter != ref.end()) {
       rframe = (frame_ - iter->second.off) / iter->second.factor *

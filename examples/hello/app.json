@@ -17,13 +17,6 @@
       "wcet": 100000000,
       "buf_size": 1000,
       "keep_frame": 2,
-      "refs": [
-        {
-          "producer": {
-            "poff": -1
-          }
-        }
-      ],
       "params": {
         "role": "consumer"
       }

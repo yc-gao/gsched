@@ -14,6 +14,9 @@ class Component::ComponentImpl {
   gsched::AppConfig cfg_;
   gsched::NodeConfig node_;
 
+  std::vector<std::map<std::string, PipelineConfig::PipelineEntry::RefEntry>>
+      refs_;
+
   std::int64_t frame_{0};
 
   std::shared_ptr<util::ShmRingbuf> buf_;
@@ -21,7 +24,7 @@ class Component::ComponentImpl {
   std::unordered_map<std::string, std::shared_ptr<util::ShmRingbuf>> node2buf_;
   std::unordered_map<std::string, std::string> channel2node_;
 
-public:
+ public:
   void Init(gsched::AppConfig cfg, gsched::NodeConfig node_cfg);
 
   void SetFrame(std::int64_t frame) { frame_ = frame; }
@@ -51,4 +54,4 @@ public:
   void PostProc();
 };
 
-} // namespace gsched
+}  // namespace gsched
