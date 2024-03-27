@@ -66,10 +66,10 @@ struct PipelineConfig : public BaseConfig<PipelineConfig> {
   struct PipelineEntry : public BaseConfig<PipelineEntry> {
     struct RefEntry : public BaseConfig<RefEntry> {
       std::int64_t off{0};
-      std::uint64_t factor{1};
+      std::int64_t factor{1};
       std::int64_t poff{0};
-      std::uint64_t pfactor{1};
-      std::uint64_t limit{1};
+      std::int64_t pfactor{1};
+      std::int64_t limit{1};
 
       NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(RefEntry, off, factor, poff,
                                                   pfactor, limit)
@@ -77,7 +77,7 @@ struct PipelineConfig : public BaseConfig<PipelineConfig> {
     std::string node;
     std::uint64_t timestamp;
 
-    std::vector<std::map<std::string, RefEntry>> refs;
+    std::map<std::string, RefEntry> refs;
 
     NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineEntry, node, timestamp,
                                                 refs)

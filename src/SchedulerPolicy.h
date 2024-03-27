@@ -17,7 +17,6 @@ class SchedulerPolicy {
   struct NodeContext {
     std::string node;
     std::uint64_t wcet;
-    std::vector<std::map<std::string, NodeConfig::RefEntry>> refs;
 
     std::int64_t frame;  // how many frames have done
     bool free;
@@ -68,16 +67,14 @@ class SchedulerPolicy {
         } else {
           auto &node_ctx = node2ctx_.at(task.node);
           if (node_ctx.free &&
-              (node_ctx.refs.empty() ||
-               std::all_of(
-                   node_ctx.refs[node_ctx.frame % node_ctx.refs.size()].begin(),
-                   node_ctx.refs[node_ctx.frame % node_ctx.refs.size()].end(),
-                   [&](const auto &sync) {
-                     return node2ctx_.at(sync.first).frame >
-                            ((node_ctx.frame - sync.second.off) /
-                                 sync.second.factor * sync.second.pfactor +
-                             sync.second.poff);
-                   }))) {
+              std::all_of(task.refs.begin(), task.refs.end(),
+                          [&](const auto &sync) {
+                            auto rframe =
+                                ((node_ctx.frame - sync.second.off) /
+                                     sync.second.factor * sync.second.pfactor +
+                                 sync.second.poff);
+                            return node2ctx_.at(sync.first).frame - rframe > 0;
+                          })) {
             run_cb_(node_ctx.node, node_ctx.frame);
             node_ctx.free = false;
             DoRun(entries, std::forward<F>(f), timestamp, idx + 1);
@@ -118,8 +115,7 @@ class SchedulerPolicy {
     auto &node_cfg =
         *std::find_if(cfg_.nodes.begin(), cfg_.nodes.end(),
                       [&](const auto &item) { return item.node == node; });
-    node2ctx_.emplace(node,
-                      NodeContext{node, node_cfg.wcet, node_cfg.refs, 0, true});
+    node2ctx_.emplace(node, NodeContext{node, node_cfg.wcet, 0, true});
     if (node2ctx_.size() == cfg_.nodes.size()) {
       DoLoop();
     }

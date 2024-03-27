@@ -45,13 +45,11 @@
       },
       {
         "node": "consumer",
-        "refs": [
-          {
-            "producer": {
-              "poff": -1
-            }
+        "refs": {
+          "producer": {
+            "poff": -1
           }
-        ]
+        }
       },
       {
         "timestamp": 10000000
