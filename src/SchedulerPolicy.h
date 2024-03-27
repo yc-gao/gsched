@@ -67,7 +67,7 @@ class SchedulerPolicy {
         } else {
           auto &node_ctx = node2ctx_.at(task.node);
           if (node_ctx.free &&
-              std::all_of(task.refs.begin(), task.refs.end(),
+              std::all_of(task.ref.begin(), task.ref.end(),
                           [&](const auto &sync) {
                             auto rframe =
                                 ((node_ctx.frame - sync.second.off) /

@@ -64,11 +64,10 @@ struct PipelineConfig : public BaseConfig<PipelineConfig> {
     };
     std::string node;
     std::uint64_t timestamp;
-
-    std::map<std::string, RefEntry> refs;
+    std::map<std::string, RefEntry> ref;
 
     NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineEntry, node, timestamp,
-                                                refs)
+                                                ref)
   };
 
   std::vector<PipelineEntry> loop;

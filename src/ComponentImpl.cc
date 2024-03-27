@@ -23,7 +23,7 @@ void Component::ComponentImpl::Init(gsched::AppConfig cfg,
   node_ = std::move(node_cfg);
   for (auto &item : cfg_.pipeline.loop) {
     if (item.node == node_.node) {
-      refs_.emplace_back(item.refs);
+      refs_.emplace_back(item.ref);
     }
   }
   if (node_.buf_size) {
