@@ -3,15 +3,12 @@
 
 #include <cstdint>
 #include <memory>
-#include <string>
 #include <system_error>
-#include <unordered_map>
 
 #include "AppConfig.h"
 #include "ComponentImpl.h"
 #include "ComponentRegistry.h"
 #include "SchedulerEndpoint.h"
-#include "SchedulerPolicy.h"
 #include "asio/io_context.hpp"
 #include "asio/local/stream_protocol.hpp"
 #include "common.h"
