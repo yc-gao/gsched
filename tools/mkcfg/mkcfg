@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import sys
+
+from functools import reduce
+
+
+def load_json(fname):
+    with open(fname, 'r') as f:
+        return json.load(f)
+
+
+def make_node(name, input_channels, output_channels, **kwargs):
+    return {
+        'name': name,
+        'input_channels': input_channels,
+        'output_channels': output_channels,
+        **kwargs
+    }
+
+
+def auto_conn(nodes):
+    all_channels = set(reduce(
+        lambda a, b:
+        a + b['input_channels'] + b['output_channels'],
+        nodes.values(), []))
+
+    channel2src = {}
+    channel2dsts = {}
+    for node in nodes.values():
+        for c in node['input_channels']:
+            if c not in channel2dsts:
+                channel2dsts[c] = []
+            channel2dsts[c].append(node['name'])
+        for c in node['output_channels']:
+            channel2src[c] = node['name']
+
+    conns = {}
+    for channel in all_channels:
+        conns[channel] = {
+            'channel': channel,
+            'src': channel2src[channel],
+            'dsts': channel2dsts[channel]
+        }
+
+    return conns
+
+
+def auto_pipeline(nodes, conns):
+    dst2srcs = {}
+    src2dsts = {}
+    for conn in conns.values():
+        src = conn['src']
+        dsts = conn['dsts']
+        if src not in src2dsts:
+            src2dsts[src] = []
+        src2dsts[src].extend(dsts)
+        for dst in dsts:
+            if dst not in dst2srcs:
+                dst2srcs[dst] = []
+            dst2srcs[dst].append(src)
+
+    dst2srcs = {x: set(y) for x, y in dst2srcs.items()}
+    src2dsts = {x: set(y) for x, y in src2dsts.items()}
+
+    # TODO: impl
+    return {}
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--name', type=str, default='app')
+    parser.add_argument('--bnode', action='extend', nargs=1, type=str)
+    parser.add_argument('node', nargs='+', action='extend', type=str)
+    return parser.parse_args(argv)
+
+
+def main(args):
+    nodes = {x['name']: x for x in [load_json(n) for n in args.node]}
+
+    # broadcast node, append fake output node
+    for n in args.bnode:
+        node = nodes[n]
+        fake_node = make_node(n + '_', node['output_channels'], [])
+        nodes[n + '_'] = fake_node
+
+    conns = auto_conn(nodes)
+    pipeline = auto_pipeline(nodes, conns)
+
+    cfg = {
+        'name': args.name,
+        'nodes': nodes,
+        'conns': list(conns.values()),
+        'pipeline': pipeline
+    }
+    print(json.dumps(cfg))
+
+
+if __name__ == "__main__":
+    main(parse_args(sys.argv[1:]))
