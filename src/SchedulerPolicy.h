@@ -114,6 +114,17 @@ class SchedulerPolicy {
     }
   }
 
+  void DoStartSync(const std::string &node) {
+    auto &node_cfg =
+        *std::find_if(cfg_.nodes.begin(), cfg_.nodes.end(),
+                      [&](const auto &item) { return item.node == node; });
+    node2ctx_.emplace(node,
+                      NodeContext{node, node_cfg.wcet, node_cfg.refs, 0, true});
+    if (node2ctx_.size() == cfg_.nodes.size()) {
+      DoLoop();
+    }
+  }
+
  public:
   SchedulerPolicy(asio::io_context *ctx, gsched::AppConfig cfg)
       : ctx_(ctx), cfg_(std::move(cfg)), timer_(*ctx_) {}
@@ -122,14 +133,7 @@ class SchedulerPolicy {
 
   void DoAskRun(const std::string &node) {
     if (node2ctx_.size() < cfg_.nodes.size()) {
-      auto &node_cfg =
-          *std::find_if(cfg_.nodes.begin(), cfg_.nodes.end(),
-                        [&](const auto &item) { return item.node == node; });
-      node2ctx_.emplace(
-          node, NodeContext{node, node_cfg.wcet, node_cfg.refs, 0, true});
-      if (node2ctx_.size() == cfg_.nodes.size()) {
-        DoLoop();
-      }
+      DoStartSync(node);
     } else {
       DoFree(node);
     }

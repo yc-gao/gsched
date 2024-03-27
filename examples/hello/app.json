@@ -44,7 +44,14 @@
         "node": "producer"
       },
       {
-        "node": "consumer"
+        "node": "consumer",
+        "refs": [
+          {
+            "producer": {
+              "poff": -1
+            }
+          }
+        ]
       },
       {
         "timestamp": 10000000
