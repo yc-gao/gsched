@@ -24,6 +24,8 @@ class HelloComponent : public gsched::Component {
       assert(sizeof(int) == size);
       std::cout << "consumer, frame: " << GetFrame()
                 << ", num: " << *(const int *)(val) << std::endl;
+    } else {
+      std::cout << "consumer, fetch none" << std::endl;
     }
   }
 
