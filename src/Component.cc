@@ -26,6 +26,10 @@ bool Component::Fetch(const std::string &channel, const void **addr,
                       std::size_t *size) {
   return impl_->Fetch(channel, addr, size);
 }
+void Component::FetchAll(const std::string &channel,
+                         std::function<void(const void *, std::size_t)> cb) {
+  impl_->FetchAll(channel, std::move(cb));
+}
 
 ComponentRegister::~ComponentRegister() {
   ComponentRegistry::Instance()->UnRegisterComponent(node_);

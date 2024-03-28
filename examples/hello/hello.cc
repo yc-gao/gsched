@@ -18,15 +18,21 @@ class HelloComponent : public gsched::Component {
               << std::endl;
   }
   void DoConsumer() {
-    const void *val;
-    std::size_t size;
-    if (Fetch("/num", &val, &size)) {
+    std::cout << "consumer fetch all" << std::endl;
+    FetchAll("/num", [this](const void *val, std::size_t size) {
       assert(sizeof(int) == size);
       std::cout << "consumer, frame: " << GetFrame()
                 << ", num: " << *(const int *)(val) << std::endl;
-    } else {
-      std::cout << "consumer, fetch none" << std::endl;
-    }
+    });
+    // const void *val;
+    // std::size_t size;
+    // if (Fetch("/num", &val, &size)) {
+    //   assert(sizeof(int) == size);
+    //   std::cout << "consumer, frame: " << GetFrame()
+    //             << ", num: " << *(const int *)(val) << std::endl;
+    // } else {
+    //   std::cout << "consumer, fetch none" << std::endl;
+    // }
   }
 
  public:

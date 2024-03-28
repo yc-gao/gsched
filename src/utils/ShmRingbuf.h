@@ -10,19 +10,25 @@ struct ShmRingbuf {
   struct Segment {
     template <typename T = char>
     T *Addr() {
+      if (!size) {
+        return nullptr;
+      }
       return reinterpret_cast<T *>(data);
     }
     template <typename T = char>
     const T *Addr() const {
+      if (!size) {
+        return nullptr;
+      }
       return reinterpret_cast<const T *>(data);
     }
     template <typename T>
     T &Value() {
-      return *reinterpret_cast<T *>(data);
+      return *Addr();
     }
     template <typename T>
     const T &Value() const {
-      return *reinterpret_cast<const T *>(data);
+      return *Addr();
     }
 
     std::uint64_t prev;
@@ -90,10 +96,8 @@ struct ShmRingbuf {
   SegmentIterator begin() { return std::next(SegmentIterator{data, head}); }
   SegmentIterator end() { return SegmentIterator{data, head}; }
 
-  auto rbegin() { return std::make_reverse_iterator(end()); }
-  auto rend() { return std::make_reverse_iterator(begin()); }
-
   Segment *prepare(std::uint64_t size) {
+    Segment *tmp = nullptr;
     Segment *cur = reinterpret_cast<Segment *>(data + head);
     Segment *front = reinterpret_cast<Segment *>(data + cur->prev);
     std::uint64_t front_pos = reinterpret_cast<char *>(&*front) - data;
@@ -105,18 +109,20 @@ struct ShmRingbuf {
 
     if (front_pos < back_pos) {
       if (back_pos - front_pos - front_size >= size + sizeof(Segment)) {
-        return reinterpret_cast<Segment *>(data + front_pos + front_size);
+        tmp = reinterpret_cast<Segment *>(data + front_pos + front_size);
       }
-      return nullptr;
     } else {
       if (capacity - front_pos - front_size >= size + sizeof(Segment)) {
-        return reinterpret_cast<Segment *>(data + front_pos + front_size);
+        tmp = reinterpret_cast<Segment *>(data + front_pos + front_size);
       }
       if (back_pos - sizeof(Segment) >= size + sizeof(Segment)) {
-        return reinterpret_cast<Segment *>(data + sizeof(Segment));
+        tmp = reinterpret_cast<Segment *>(data + sizeof(Segment));
       }
-      return nullptr;
     }
+    if (tmp) {
+      tmp->size = size;
+    }
+    return tmp;
   }
   void commit(Segment *segment, std::uint64_t size) {
     segment->size = size;

@@ -33,6 +33,8 @@ class Component {
   void *Prepare(std::size_t size);
   bool Commit(const std::string &channel, std::size_t size);
   bool Fetch(const std::string &channel, const void **addr, std::size_t *size);
+  void FetchAll(const std::string &channel,
+                std::function<void(const void *, std::size_t)> cb);
 
   virtual void Proc() = 0;
 };

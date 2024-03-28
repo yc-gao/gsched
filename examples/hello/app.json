@@ -5,8 +5,8 @@
       "library": "libhello.so",
       "component": "hello",
       "wcet": 1000000000,
-      "buf_size": 1100,
-      "keep_frame": 1,
+      "buf_size": 10000,
+      "keep_frame": 3,
       "params": {
         "role": "producer"
       }
@@ -32,18 +32,26 @@
   ],
   "pipeline": [
     {
-      "node": "producer"
+      "node": "producer",
+      "timestamp": 0
+    },
+    {
+      "node": "producer",
+      "timestamp": 1000000000
     },
     {
       "node": "consumer",
+      "timestamp": 1000000000,
       "ref": {
         "producer": {
-          "poff": -1
+          "pfactor": 2,
+          "poff": 0,
+          "limit": 3
         }
       }
     },
     {
-      "timestamp": 10000000
+      "timestamp": 2000000000
     }
   ],
   "processes": {

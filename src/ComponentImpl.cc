@@ -1,5 +1,6 @@
 #include "ComponentImpl.h"
 
+#include <algorithm>
 #include <string>
 
 #include "logging.h"
@@ -102,16 +103,6 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
     return false;
   }
   const std::string &node = iter->second;
-  std::int64_t rframe = frame_;
-  if (refs_.size()) {
-    auto &ref = refs_[frame_ % refs_.size()];
-    auto iter = ref.find(node);
-    if (iter != ref.end()) {
-      rframe = (frame_ - iter->second.off) / iter->second.factor *
-                   iter->second.pfactor +
-               iter->second.poff;
-    }
-  }
   util::ShmRingbuf *buf = nullptr;
   {
     auto iter = node2buf_.find(node);
@@ -122,7 +113,18 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
     buf = iter->second.get();
   }
 
-  for (auto beg = buf->rbegin(), end = buf->rend(); beg != end; ++beg) {
+  std::int64_t rframe = frame_;
+  if (refs_.size()) {
+    auto &ref = refs_[frame_ % refs_.size()];
+    auto iter = ref.find(node);
+    if (iter != ref.end()) {
+      rframe = (frame_ - iter->second.off) / iter->second.factor *
+                   iter->second.pfactor +
+               iter->second.poff;
+    }
+  }
+
+  for (auto beg = std::prev(buf->end()), end = buf->end(); beg != end; --beg) {
     Message *msg = beg->Addr<Message>();
     if (rframe == msg->frame && channel == msg->channel) {
       if (addr) {
@@ -137,6 +139,65 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
     }
   }
   return false;
+}
+void Component::ComponentImpl::FetchAll(
+    const std::string &channel,
+    std::function<void(const void *, std::size_t)> cb) {
+  auto iter = channel2node_.find(channel);
+  if (iter == channel2node_.end()) {
+    GSCHED_ERROR << "[gsched-loader] can not find channel, channel:  "
+                 << channel;
+    return;
+  }
+  const std::string &node = iter->second;
+  util::ShmRingbuf *buf = nullptr;
+  {
+    auto iter = node2buf_.find(node);
+    if (iter == node2buf_.end()) {
+      GSCHED_ERROR << "[gsched-loader] can not find msg shm, src" << node;
+      return;
+    }
+    buf = iter->second.get();
+  }
+
+  std::int64_t eframe = frame_;
+  std::int64_t bframe = eframe - 1;
+  if (refs_.size()) {
+    auto &ref = refs_[frame_ % refs_.size()];
+    auto iter = ref.find(node);
+    if (iter != ref.end()) {
+      eframe = (frame_ - iter->second.off) / iter->second.factor *
+                   iter->second.pfactor +
+               iter->second.poff;
+      bframe = eframe - iter->second.limit;
+    }
+  }
+
+  auto iter_end = std::prev(buf->end());
+  while (iter_end != buf->end()) {
+    const Message *msg = iter_end->template Addr<Message>();
+    if (msg->frame == eframe) {
+      break;
+    }
+    --iter_end;
+  }
+  auto iter_beg = iter_end;
+  while (iter_beg != buf->end()) {
+    const Message *msg = iter_beg->template Addr<Message>();
+    if (msg->frame == bframe) {
+      break;
+    }
+    --iter_beg;
+  }
+  for (auto iter = std::next(iter_beg); iter != buf->end(); ++iter) {
+    const Message *msg = iter->template Addr<Message>();
+    if (channel == msg->channel) {
+      cb(msg->data, msg->size);
+    }
+    if (iter == iter_end) {
+      break;
+    }
+  }
 }
 
 void Component::ComponentImpl::PreProc() {
