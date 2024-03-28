@@ -3,6 +3,7 @@
     "library": "libnum.so",
     "component": "num",
     "wcet": 1000000000,
+    "frame": 2,
     "buf_size": 10000,
     "keep_frame": 2,
     "output_channels": [

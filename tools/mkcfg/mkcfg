@@ -17,6 +17,8 @@ def make_node(**kwargs):
         'node': 'undefined',
         'input_channels': [],
         'output_channels': [],
+        'frame': 1,
+        'wcet': 10000000,
     }
     tmp = copy.deepcopy(temp)
     tmp.update(kwargs)
@@ -67,15 +69,32 @@ def auto_pipeline(nodes, conns):
     dst2srcs = {x: list(set(y)) for x, y in dst2srcs.items()}
     src2dsts = {x: list(set(y)) for x, y in src2dsts.items()}
 
-    # TODO: impl
-    return [src2dsts, dst2srcs]
+    node2pipeline = {}
+    for node in nodes.values():
+        npipeline = []
+        for i, _ in enumerate(range(node['frame'])):
+            npipeline.append({
+                'node': node['node'],
+                'timestamp': node['wcet'] * i
+            })
+            pass
+        node2pipeline[node['node']] = npipeline
+
+    # TODO: update timestamp
+    while True:
+        break
+
+    # TODO: setup frame ref
+
+    # TODO: calc frame limit
+
+    pipeline = reduce(lambda x, y: x + y, node2pipeline.values())
+    pipeline = sorted(pipeline, key=lambda x: x['timestamp'])
+    return pipeline
 
 
 def parse_args(argv):
     parser = argparse.ArgumentParser()
-    parser.add_argument('--name', type=str, default='app')
-    parser.add_argument('--bnode', action='extend',
-                        nargs=1, type=str, default=[])
     parser.add_argument('node', nargs='+', action='extend', type=str)
     return parser.parse_args(argv)
 
@@ -84,18 +103,10 @@ def main(args):
     nodes = {x['node']: make_node(**x)
              for x in [load_json(n) for n in args.node]}
 
-    # broadcast node, append fake output node
-    for n in args.bnode:
-        node = nodes[n]
-        fake_node = make_node(
-            node=n + '_', input_channels=node['output_channels'])
-        nodes[n + '_'] = fake_node
-
     conns = auto_conn(nodes)
     pipeline = auto_pipeline(nodes, conns)
 
     cfg = {
-        'name': args.name,
         'nodes': nodes,
         'conns': list(conns.values()),
         'pipeline': pipeline
