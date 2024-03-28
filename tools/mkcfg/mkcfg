@@ -75,14 +75,19 @@ def auto_pipeline(nodes, conns):
         for i, _ in enumerate(range(node['frame'])):
             npipeline.append({
                 'node': node['node'],
-                'timestamp': node['wcet'] * i
+                'timestamp': node['wcet'] * i,
+                'ref': {x: {
+                    'factor': node['frame'],
+                    'pfactor': nodes[x]['frame']
+                } for x in dst2srcs.get(node['node'], [])}
             })
             pass
         node2pipeline[node['node']] = npipeline
 
     # TODO: update timestamp
-    while True:
-        break
+    flag = True
+    while flag:
+        flag = False
 
     # TODO: setup frame ref
 
