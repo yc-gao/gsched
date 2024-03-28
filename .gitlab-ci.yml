@@ -55,7 +55,7 @@ test:x86:
     - source /opt/deeproute/gsched/setup.bash
     - gsched-launcher -cfg examples/hello/app.json > hello.log &
     - sleep 5 && pkill -15 gsched-launcher
-    - grep hello hello.log
+    - grep num hello.log
 
 test:arm64:
   tags:
@@ -71,7 +71,7 @@ test:arm64:
     - source /opt/deeproute/gsched/setup.bash
     - gsched-launcher -cfg examples/hello/app.json > hello.log &
     - sleep 5 && pkill -15 gsched-launcher
-    - grep hello hello.log
+    - grep num hello.log
 
 # snapshot
 snapshot:x86:
