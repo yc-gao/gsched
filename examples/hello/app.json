@@ -31,24 +31,22 @@
       ]
     }
   ],
-  "pipeline": {
-    "loop": [
-      {
-        "node": "producer"
-      },
-      {
-        "node": "consumer",
-        "ref": {
-          "producer": {
-            "poff": -1
-          }
+  "pipeline": [
+    {
+      "node": "producer"
+    },
+    {
+      "node": "consumer",
+      "ref": {
+        "producer": {
+          "poff": -1
         }
-      },
-      {
-        "timestamp": 10000000
       }
-    ]
-  },
+    },
+    {
+      "timestamp": 10000000
+    }
+  ],
   "processes": {
     "gsched_master": {
       "type": "master"

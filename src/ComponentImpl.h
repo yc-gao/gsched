@@ -14,8 +14,7 @@ class Component::ComponentImpl {
   gsched::AppConfig cfg_;
   gsched::NodeConfig node_;
 
-  std::vector<std::map<std::string, PipelineConfig::PipelineEntry::RefEntry>>
-      refs_;
+  std::vector<std::map<std::string, PipelineEntry::RefEntry>> refs_;
 
   std::int64_t frame_{0};
 

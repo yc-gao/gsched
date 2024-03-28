@@ -46,8 +46,8 @@ class SchedulerPolicy {
   }
 
   template <typename F>
-  void DoRun(const std::vector<gsched::PipelineConfig::PipelineEntry> &entries,
-             F &&f, std::uint64_t timestamp = 0, std::size_t idx = 0) {
+  void DoRun(const gsched::PipelineConfig &entries, F &&f,
+             std::uint64_t timestamp = 0, std::size_t idx = 0) {
     if (idx >= entries.size()) {
       f();
     } else {
@@ -91,7 +91,7 @@ class SchedulerPolicy {
   }
 
   void DoLoop() {
-    DoRun(cfg_.pipeline.loop, [&]() {
+    DoRun(cfg_.pipeline, [&]() {
       if (running_) {
         DoLoop();
       } else {

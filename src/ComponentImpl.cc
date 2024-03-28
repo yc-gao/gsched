@@ -21,7 +21,7 @@ void Component::ComponentImpl::Init(gsched::AppConfig cfg,
                                     gsched::NodeConfig node_cfg) {
   cfg_ = std::move(cfg);
   node_ = std::move(node_cfg);
-  for (auto &item : cfg_.pipeline.loop) {
+  for (auto &item : cfg_.pipeline) {
     if (item.node == node_.node) {
       refs_.emplace_back(item.ref);
     }

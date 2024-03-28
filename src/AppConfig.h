@@ -43,41 +43,38 @@ struct NodeConfig : public BaseConfig<NodeConfig> {
                                               keep_frame, params)
 };
 
-struct ConnConfig : public BaseConfig<ConnConfig> {
+struct ConnEntry : public BaseConfig<ConnEntry> {
   std::string channel;
   std::string src;
   std::vector<std::string> dsts;
-  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ConnConfig, channel, src, dsts)
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ConnEntry, channel, src, dsts)
 };
+using ConnConfig = std::vector<ConnEntry>;
 
-struct PipelineConfig : public BaseConfig<PipelineConfig> {
-  struct PipelineEntry : public BaseConfig<PipelineEntry> {
-    struct RefEntry : public BaseConfig<RefEntry> {
-      std::int64_t off{0};
-      std::int64_t factor{1};
-      std::int64_t poff{0};
-      std::int64_t pfactor{1};
-      std::int64_t limit{1};
+struct PipelineEntry : public BaseConfig<PipelineEntry> {
+  struct RefEntry : public BaseConfig<RefEntry> {
+    std::int64_t off{0};
+    std::int64_t factor{1};
+    std::int64_t poff{0};
+    std::int64_t pfactor{1};
+    std::int64_t limit{1};
 
-      NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(RefEntry, off, factor, poff,
-                                                  pfactor, limit)
-    };
-    std::string node;
-    std::uint64_t timestamp;
-    std::map<std::string, RefEntry> ref;
-
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineEntry, node, timestamp,
-                                                ref)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(RefEntry, off, factor, poff,
+                                                pfactor, limit)
   };
+  std::string node;
+  std::uint64_t timestamp;
+  std::map<std::string, RefEntry> ref;
 
-  std::vector<PipelineEntry> loop;
-
-  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineConfig, loop)
+  NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(PipelineEntry, node, timestamp,
+                                              ref)
 };
+using PipelineConfig = std::vector<PipelineEntry>;
 
 struct ProcessConfig : public BaseConfig<ProcessConfig> {
   std::string name;
   std::vector<std::string> argv;
+
   std::string type{"custom"};
   std::vector<std::string> nodes;
   std::vector<std::string> environ;
@@ -89,7 +86,7 @@ struct ProcessConfig : public BaseConfig<ProcessConfig> {
 struct AppConfig : public BaseConfig<AppConfig> {
   std::string name;
   std::vector<NodeConfig> nodes;
-  std::vector<ConnConfig> conns;
+  ConnConfig conns;
   PipelineConfig pipeline;
   std::vector<ProcessConfig> processes;
 
