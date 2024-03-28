@@ -28,12 +28,12 @@ bool Component::Fetch(const std::string &channel, const void **addr,
 }
 
 ComponentRegister::~ComponentRegister() {
-  ComponentRegistry::Instance()->UnRegisterComponent(name_);
+  ComponentRegistry::Instance()->UnRegisterComponent(node_);
 }
 
 ComponentRegister::ComponentRegister(
-    std::string name, std::function<std::unique_ptr<Component>()> creator)
-    : name_(std::move(name)) {
-  ComponentRegistry::Instance()->RegisterComponent(name_, std::move(creator));
+    std::string node, std::function<std::unique_ptr<Component>()> creator)
+    : node_(std::move(node)) {
+  ComponentRegistry::Instance()->RegisterComponent(node_, std::move(creator));
 }
-} // namespace gsched
+}  // namespace gsched

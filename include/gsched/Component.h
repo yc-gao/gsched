@@ -38,11 +38,11 @@ class Component {
 };
 
 class ComponentRegister {
-  std::string name_;
+  std::string node_;
 
  public:
   ~ComponentRegister();
-  ComponentRegister(std::string name,
+  ComponentRegister(std::string node,
                     std::function<std::unique_ptr<Component>()> creator);
 };
 
@@ -51,10 +51,10 @@ class ComponentRegister {
 #define _GSCHED_CAT(x, y) x##y
 #define GSCHED_CAT(x, y) _GSCHED_CAT(x, y)
 
-#define GSCHED_COMPONENT(name, cls)                                       \
+#define GSCHED_COMPONENT(node, cls)                                       \
   namespace {                                                             \
   static ::gsched::ComponentRegister GSCHED_CAT(g_comp_register__,        \
-                                                __COUNTER__)(name, []() { \
+                                                __COUNTER__)(node, []() { \
     return std::make_unique<cls>();                                       \
   });                                                                     \
   }
