@@ -11,9 +11,9 @@ def load_json(fname):
         return json.load(f)
 
 
-def make_node(name, input_channels, output_channels, **kwargs):
+def make_node(node, input_channels, output_channels, **kwargs):
     return {
-        'name': name,
+        'node': node,
         'input_channels': input_channels,
         'output_channels': output_channels,
         **kwargs
@@ -32,9 +32,9 @@ def auto_conn(nodes):
         for c in node['input_channels']:
             if c not in channel2dsts:
                 channel2dsts[c] = []
-            channel2dsts[c].append(node['name'])
+            channel2dsts[c].append(node['node'])
         for c in node['output_channels']:
-            channel2src[c] = node['name']
+            channel2src[c] = node['node']
 
     conns = {}
     for channel in all_channels:
@@ -65,7 +65,7 @@ def auto_pipeline(nodes, conns):
     src2dsts = {x: set(y) for x, y in src2dsts.items()}
 
     # TODO: impl
-    return {}
+    return []
 
 
 def parse_args(argv):
@@ -77,7 +77,7 @@ def parse_args(argv):
 
 
 def main(args):
-    nodes = {x['name']: x for x in [load_json(n) for n in args.node]}
+    nodes = {x['node']: x for x in [load_json(n) for n in args.node]}
 
     # broadcast node, append fake output node
     for n in args.bnode:
