@@ -1,9 +1,0 @@
-{
-    "node": "a",
-    "frame": 5,
-    "wcet": 1000000000,
-    "input_channels": [],
-    "output_channels": [
-        "/num"
-    ]
-}

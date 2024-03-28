@@ -3,6 +3,7 @@ import argparse
 import json
 import sys
 
+import copy
 from functools import reduce
 
 
@@ -11,13 +12,15 @@ def load_json(fname):
         return json.load(f)
 
 
-def make_node(node, input_channels, output_channels, **kwargs):
-    return {
-        'node': node,
-        'input_channels': input_channels,
-        'output_channels': output_channels,
-        **kwargs
+def make_node(**kwargs):
+    temp = {
+        'node': 'undefined',
+        'input_channels': [],
+        'output_channels': [],
     }
+    tmp = copy.deepcopy(temp)
+    tmp.update(kwargs)
+    return tmp
 
 
 def auto_conn(nodes):
@@ -41,7 +44,7 @@ def auto_conn(nodes):
         conns[channel] = {
             'channel': channel,
             'src': channel2src[channel],
-            'dsts': channel2dsts[channel]
+            'dsts': channel2dsts.get(channel, [])
         }
 
     return conns
@@ -61,28 +64,31 @@ def auto_pipeline(nodes, conns):
                 dst2srcs[dst] = []
             dst2srcs[dst].append(src)
 
-    dst2srcs = {x: set(y) for x, y in dst2srcs.items()}
-    src2dsts = {x: set(y) for x, y in src2dsts.items()}
+    dst2srcs = {x: list(set(y)) for x, y in dst2srcs.items()}
+    src2dsts = {x: list(set(y)) for x, y in src2dsts.items()}
 
     # TODO: impl
-    return []
+    return [src2dsts, dst2srcs]
 
 
 def parse_args(argv):
     parser = argparse.ArgumentParser()
     parser.add_argument('--name', type=str, default='app')
-    parser.add_argument('--bnode', action='extend', nargs=1, type=str)
+    parser.add_argument('--bnode', action='extend',
+                        nargs=1, type=str, default=[])
     parser.add_argument('node', nargs='+', action='extend', type=str)
     return parser.parse_args(argv)
 
 
 def main(args):
-    nodes = {x['node']: x for x in [load_json(n) for n in args.node]}
+    nodes = {x['node']: make_node(**x)
+             for x in [load_json(n) for n in args.node]}
 
     # broadcast node, append fake output node
     for n in args.bnode:
         node = nodes[n]
-        fake_node = make_node(n + '_', node['output_channels'], [])
+        fake_node = make_node(
+            node=n + '_', input_channels=node['output_channels'])
         nodes[n + '_'] = fake_node
 
     conns = auto_conn(nodes)
