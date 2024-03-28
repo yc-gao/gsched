@@ -176,7 +176,7 @@ void Component::ComponentImpl::FetchAll(
   auto iter_end = std::prev(buf->end());
   while (iter_end != buf->end()) {
     const Message *msg = iter_end->template Addr<Message>();
-    if (msg->frame == eframe) {
+    if (msg->frame <= eframe) {
       break;
     }
     --iter_end;
@@ -184,7 +184,7 @@ void Component::ComponentImpl::FetchAll(
   auto iter_beg = iter_end;
   while (iter_beg != buf->end()) {
     const Message *msg = iter_beg->template Addr<Message>();
-    if (msg->frame == bframe) {
+    if (msg->frame <= bframe) {
       break;
     }
     --iter_beg;

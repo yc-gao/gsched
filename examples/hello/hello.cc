@@ -18,7 +18,6 @@ class HelloComponent : public gsched::Component {
               << std::endl;
   }
   void DoConsumer() {
-    std::cout << "consumer fetch all" << std::endl;
     FetchAll("/num", [this](const void *val, std::size_t size) {
       assert(sizeof(int) == size);
       std::cout << "consumer, frame: " << GetFrame()
