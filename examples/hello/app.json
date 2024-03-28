@@ -6,7 +6,7 @@
       "component": "hello",
       "wcet": 1000000000,
       "buf_size": 1100,
-      "keep_frame": 2,
+      "keep_frame": 1,
       "params": {
         "role": "producer"
       }
@@ -16,7 +16,6 @@
       "component": "hello",
       "wcet": 100000000,
       "buf_size": 1000,
-      "keep_frame": 2,
       "params": {
         "role": "consumer"
       }

@@ -52,14 +52,14 @@ class SchedulerPolicy {
       f();
     } else {
       auto &task = entries[idx];
-      if (timestamp < task.timestamp) {
+      if (task.timestamp > timestamp) {
         timer_.expires_after(
             std::chrono::nanoseconds(task.timestamp - timestamp));
         timer_.async_wait([this, &entries, f = std::forward<F>(f),
-                           task_tm = task.timestamp,
+                           tm = task.timestamp,
                            idx](const asio::error_code &ec) mutable {
           GSCHED_CHECK(!ec) << ec.message();
-          DoRun(entries, std::forward<F>(f), task_tm, idx);
+          DoRun(entries, std::forward<F>(f), tm, idx);
         });
       } else {
         if (task.node.empty()) {
@@ -72,7 +72,16 @@ class SchedulerPolicy {
                     auto rframe = ((ctx.frame - ref.second.off) /
                                        ref.second.factor * ref.second.pfactor +
                                    ref.second.poff);
-                    return node2ctx_.at(ref.first).frame - rframe > 0;
+                    auto peer_ctx = node2ctx_.at(ref.first);
+                    if (peer_ctx.frame - rframe <= 0) {
+                      GSCHED_ERROR
+                          << "[gsched-server] can not dispatch peer node not ok"
+                          << ", node: " << ctx.node << ", frame: " << ctx.frame
+                          << ", req frame: " << rframe
+                          << ", peer node: " << ref.first
+                          << ", peer frame: " << peer_ctx.frame;
+                    }
+                    return peer_ctx.frame - rframe > 0;
                   })) {
             run_cb_(ctx.node, ctx.frame);
             ctx.free = false;

@@ -5,38 +5,21 @@
       "library": "libnum.so",
       "component": "num",
       "wcet": 1000000000,
-      "buf_size": 10000
+      "buf_size": 10000,
+      "keep_frame": 2
     },
     "inc": {
       "library": "libinc.so",
       "component": "inc",
       "wcet": 100000000,
       "buf_size": 10000,
-      "refs": [
-        {
-          "num": {
-            "factor": 1,
-            "pfactor": 1
-          }
-        }
-      ]
+      "keep_frame": 1
     },
     "print": {
       "library": "libprint.so",
       "component": "print",
       "wcet": 100000000,
-      "refs": [
-        {
-          "num": {
-            "factor": 1,
-            "pfactor": 1
-          },
-          "inc": {
-            "factor": 1,
-            "pfactor": 1
-          }
-        }
-      ]
+      "buf_size": 10000
     }
   },
   "conns": [
@@ -56,71 +39,43 @@
       ]
     }
   ],
-  "pipeline": {
-    "startup": [
-      {
-        "node": "num"
-      },
-      {
-        "node": "num",
-        "timestamp": 1000000000
-      },
-      {
-        "node": "inc",
-        "timestamp": 1000000000
-      },
-      {
-        "timestamp": 2000000000
+  "pipeline": [
+    {
+      "node": "num"
+    },
+    {
+      "node": "inc",
+      "ref": {
+        "num": {
+          "poff": -1
+        }
       }
-    ],
-    "loop": [
-      {
-        "node": "num"
-      },
-      {
-        "node": "inc"
-      },
-      {
-        "node": "print"
-      },
-      {
-        "timestamp": 1000000000
+    },
+    {
+      "node": "print",
+      "ref": {
+        "num": {
+          "poff": -2
+        },
+        "inc": {
+          "poff": -1
+        }
       }
-    ],
-    "shutdown": [
-      {
-        "node": "inc"
-      },
-      {
-        "node": "print"
-      },
-      {
-        "node": "print",
-        "timestamp": 1000000000
-      },
-      {
-        "timestamp": 2000000000
-      }
-    ]
-  },
+    },
+    {
+      "timestamp": 100000000
+    }
+  ],
   "processes": {
     "gsched_master": {
       "type": "master"
-    },
-    "num": {
-      "type": "client",
-      "nodes": [
-        "num"
-      ],
-      "cpus": [
-        "0"
-      ]
     },
     "inc": {
       "type": "client",
       "nodes": [
         "inc",
-        "print"
+        "print",
+        "num"
       ],
       "cpus": [
         "1"

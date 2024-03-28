@@ -73,6 +73,9 @@ class SchedulerClient {
   }
 
  public:
+  GSCHED_NOCOPY(SchedulerClient)
+  GSCHED_NOMOVE(SchedulerClient)
+
   SchedulerClient(asio::io_context *ctx, gsched::AppConfig cfg,
                   gsched::NodeConfig node)
       : ctx_(ctx),
@@ -81,6 +84,7 @@ class SchedulerClient {
         timer_(*ctx_),
         comp_(ComponentRegistry::Instance()->CreateComponent(node_.library,
                                                              node_.component)) {
+    GSCHED_INFO << "comp ptr: " << comp_.get() << ", node: " << node_.node;
     DoConnect(
         GSCHED_SERVER_PATH, [this](const asio::error_code &ec,
                                    std::shared_ptr<SchedulerEndpoint> server) {
@@ -102,6 +106,8 @@ class SchedulerClient {
             server->StartRecv();
 
             server->OnReply([this, server = server.get()](auto) {
+              GSCHED_INFO << "comp ptr: " << comp_.get()
+                          << ", node: " << node_.node;
               comp_->GetImpl()->Init(cfg_, node_);
               DoAskRunLoop(server);
               return true;

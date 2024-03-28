@@ -80,6 +80,9 @@ class SchedulerServer {
   }
 
  public:
+  GSCHED_NOCOPY(SchedulerServer)
+  GSCHED_NOMOVE(SchedulerServer)
+
   SchedulerServer(asio::io_context *ctx, gsched::AppConfig cfg)
       : ctx_(ctx),
         cfg_(std::move(cfg)),

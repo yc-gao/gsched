@@ -29,7 +29,7 @@ int main(int argc, char *argv[]) {
   // wait for shutdown
   bool any_error = false;
   asio::io_context ctx;
-  std::vector<gsched::SchedulerClient> clients;
+  std::vector<std::unique_ptr<gsched::SchedulerClient>> clients;  // cannot move
   for (auto &&node : nodes) {
     auto iter = std::find_if(
         cfg.nodes.begin(), cfg.nodes.end(),
@@ -38,7 +38,8 @@ int main(int argc, char *argv[]) {
       GSCHED_ERROR << "[gsched-loader] can not load node, name: " << node;
       any_error = true;
     } else {
-      clients.emplace_back(&ctx, cfg, *iter);
+      clients.emplace_back(
+          std::make_unique<gsched::SchedulerClient>(&ctx, cfg, *iter));
     }
   }
 
@@ -46,7 +47,7 @@ int main(int argc, char *argv[]) {
   any_error =
       any_error || std::accumulate(clients.begin(), clients.end(), false,
                                    [](bool flag, const auto &client) {
-                                     return flag || client.GetLastError();
+                                     return flag || client->GetLastError();
                                    });
   return any_error;
 }
