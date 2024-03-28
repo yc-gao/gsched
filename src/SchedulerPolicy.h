@@ -65,22 +65,21 @@ class SchedulerPolicy {
         if (task.node.empty()) {
           DoRun(entries, std::forward<F>(f), timestamp, idx + 1);
         } else {
-          auto &node_ctx = node2ctx_.at(task.node);
-          if (node_ctx.free &&
-              std::all_of(task.ref.begin(), task.ref.end(),
-                          [&](const auto &sync) {
-                            auto rframe =
-                                ((node_ctx.frame - sync.second.off) /
-                                     sync.second.factor * sync.second.pfactor +
-                                 sync.second.poff);
-                            return node2ctx_.at(sync.first).frame - rframe > 0;
-                          })) {
-            run_cb_(node_ctx.node, node_ctx.frame);
-            node_ctx.free = false;
+          auto &ctx = node2ctx_.at(task.node);
+          if (ctx.free &&
+              std::all_of(
+                  task.ref.begin(), task.ref.end(), [&](const auto &ref) {
+                    auto rframe = ((ctx.frame - ref.second.off) /
+                                       ref.second.factor * ref.second.pfactor +
+                                   ref.second.poff);
+                    return node2ctx_.at(ref.first).frame - rframe > 0;
+                  })) {
+            run_cb_(ctx.node, ctx.frame);
+            ctx.free = false;
             DoRun(entries, std::forward<F>(f), timestamp, idx + 1);
           } else {
-            GSCHED_ERROR << node_ctx.node << " can not dispatch"
-                         << ", free: " << node_ctx.free;
+            GSCHED_ERROR << "[gsched-server] can not dispatch"
+                         << ", node: " << ctx.node << ", free: " << ctx.free;
             free_cb_ = [this, &entries, f = std::forward<F>(f), timestamp,
                         idx]() mutable {
               DoRun(entries, std::move(f), timestamp, idx);
