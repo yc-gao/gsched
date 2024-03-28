@@ -88,7 +88,7 @@ bool Component::ComponentImpl::Commit(const std::string &channel,
     GSCHED_ERROR << "[gsched-loader] commit failed, channel to long";
     return false;
   }
-  std::strncpy(msg->data, channel.c_str(), channel.size());
+  std::strncpy(msg->channel, channel.c_str(), channel.size());
   msg->frame = frame_;
   msg->size = size;
   return buf_->commit(size + sizeof(Message));
@@ -126,10 +126,10 @@ bool Component::ComponentImpl::Fetch(const std::string &channel,
     Message *msg = beg->Addr<Message>();
     if (rframe == msg->frame && channel == msg->channel) {
       if (addr) {
-        *addr = beg->data;
+        *addr = msg->data;
       }
       if (size) {
-        *size = beg->size;
+        *size = msg->size;
       }
       return true;
     } else if (rframe > msg->frame) {

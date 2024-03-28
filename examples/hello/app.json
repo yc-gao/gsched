@@ -38,7 +38,7 @@
       },
       {
         "node": "consumer",
-        "refs": {
+        "ref": {
           "producer": {
             "poff": -1
           }
